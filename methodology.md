@@ -1,14 +1,17 @@
 # Guided LLM search for forecasting frameworks
 
-**Question.** Does LLM-driven search over agent frameworks, guided by feedback, find better forecasting frameworks than equal-budget search without feedback or random search, when tested on data sources it never saw?
+**Question.** Does LLM-driven search over agent frameworks, guided by feedback, find forecasting frameworks that are more efficient under a fixed budget than equal-budget search without feedback or random search, when tested on data sources it never saw?
 
 **Claim.** Guided LLM search finds frameworks that are more efficient under a fixed budget than equal-budget random search, on data sources the search never saw. Efficient means good throughout the budget, not only at the last iteration: $J_0$ averages the five checkpoint scores. Where the guided search wins, the same search with the feedback removed does not improve across iterations, so the gain is the feedback and not the number of tries. The L0-L1 protocol is not the contribution. It is the instrument that makes the comparison believable: one budget, a harness the agents do not grade themselves on, election on sources the search never used, and a test score on sources nobody used.
+
+**Why forecasting.** The question is about automated agent design, not about forecasting. Forecasting is the testbed because it is the one setting where the test set can be sealed in time. Every other benchmark used to evaluate design search (math, code, QA, agent tasks) may sit in the LLM's pretraining data, and no held-out split fixes that. A time series continues after the model's training cutoff. Scoring on a window that starts after that cutoff, on series with no competition, benchmark or published forecasting work, gives a test that neither the search nor the model can have seen. Forecasting also has a cheap, honest scale (relative MASE against seasonal naive) and a strong non-LLM reference (gradient boosting).
 
 **What is tested.**
 
 - **Primary, RQ1.** L0 against random search, on $J_0$, on clusters that were not in the search. This is the claim.
 - **Mechanism, RQ4.** L0 against the no-feedback arm, over iterations. This is why L0 wins RQ1, if it does.
 - **Diagnostics, RQ2 and RQ3.** Whether the election picks well, how optimistic it is, and whether the winner overfits the tasks it searched or elected on. One analysis section and the appendix. They are not further claims. Fifteen clusters cannot carry them as peer tests.
+- **Measured and interpreted whatever RQ1 shows (B.7).** Two results the paper reports in every outcome. (1) How large a gain the RQ1 interval rules out, against a smallest effect of interest fixed in the test plan, so that a null result reads as "no gain larger than δ" when the interval allows it. (2) How much a naive evaluation, without the task and time seals, overstates each arm's score and the gap between arms. These are measurements with intervals, not further tests.
 
 The page states the protocol first, because the claim is only as strong as that instrument. It then states the experiment: three arms, the test, and the budget. The score is a log relative MASE against seasonal naive. A gradient-boosting pipeline with a fixed grid is the absolute reference. Pretrained forecasters are left out.
 
@@ -24,6 +27,7 @@ The page states the protocol first, because the claim is only as strong as that 
 - [The L0-L1 protocol](#p)
   - [Objects, notation, task sets and data windows](#po)
   - [Steps 1 to 3: context, L0, L1 loop](#p13)
+  - [The agents' interface](#pi)
   - [Step 4: select models and score frameworks](#p4)
   - [The framework score $J_{\mathrm{sel}}$](#pj)
   - [Harness checks before scoring](#ph)
@@ -37,7 +41,8 @@ The page states the protocol first, because the claim is only as strong as that 
   - [B.3 Primary, RQ1: L0 against random search](#b3)
   - [B.4 Mechanism, RQ4: feedback against no feedback](#b4)
   - [B.5 Diagnostics, RQ2 and RQ3](#b5)
-  - [B.6 Budget](#b6)
+  - [B.6 Budget, compute and schedule](#b6)
+  - [B.7 What we report whatever RQ1 shows](#b7)
 - [Model registry](#reg)
 - [Our recommendations and open questions](#q)
 - [Glossary](#g)
@@ -49,9 +54,9 @@ The page states the protocol first, because the claim is only as strong as that 
 This is the instrument, not the contribution. It is how each search is run so that the claim compares search procedures under one budget, scored on sources the search did not use. The experiment (Part B) uses it. Normal text is validated. On this page, a box that starts with "Not settled:" is a proposal still open.
 
 1. **Context.** Output: the objective, the constraints (a cap per L1 run, and a cap B_run for the whole run), a description of the task type, and the budget.
-2. **L0 agent.** Output: frameworks L1_i, i = 1 to n, as code and prompts, hashed. L0 chooses T_1, the number of L1 inner iterations, within its budget.
-3. **L1 loop.** Output, for each (i, $\tau$, k): the list of models $M(i, \tau, k)$; the registry stores $M(i, \tau, k, c)$ = the models built in iteration $t(c)$, for the 5 checkpoints c (not cumulative); plus L1's inner report. Seeds are independent. S is fixed in the test plan; the experiment targets S = 5.
-4. **Select, score, $J_{\mathrm{sel}}$.** (a) Selection: $\hat{m}(i, \tau, k, c)$ = the best model on D1_sel among $M(i, \tau, k, c)$; exactly one model per (i, $\tau$, k, c), comparing only models of the same iteration. (b) Scoring of $\hat{m}$ on D1_score: $s(\hat{m}; \mathrm{score})$. (c) $J_{\mathrm{sel}}(i)$: one number per framework, plus diagnostics.
+2. **L0 agent.** Output: frameworks L1_i, i = 1 to n, as code and prompts, hashed. L0 chooses n, the number of frameworks per iteration, and T_1, the number of L1 inner iterations, within its budget. L0 edits three things in a framework: the shape of L1's context, L1's search method over models, and L1's training method.
+3. **L1 loop.** Output, for each (i, $\tau$, k): the list of models $M(i, \tau, k)$; the registry stores $M(i, \tau, k, c)$ = all models built up to and including iteration $t(c)$, for the 5 checkpoints c (cumulative, best so far); plus L1's inner report. Seeds are independent. S is fixed in the test plan; the experiment targets S = 3.
+4. **Select, score, $J_{\mathrm{sel}}$.** (a) Selection: $\hat{m}(i, \tau, k, c)$ = the best model on D1_sel among $M(i, \tau, k, c)$; exactly one model per (i, $\tau$, k, c), comparing every model built so far (best so far). (b) Scoring of $\hat{m}$ on D1_score: $s(\hat{m}; \mathrm{score})$. (c) $J_{\mathrm{sel}}(i)$: one number per framework, plus diagnostics.
 5. **Report.** Output: T_train results to L0. Back to step 2 until the provisioned iteration cap (the protocol's T, the budget's I). L0 may stop early. It does not continue past the cap, and every arm gets the same cap. After the last iteration: the frameworks of that iteration, and L0's final report (T_train only, hashed).
 6. **Eval L1.** Frameworks frozen, no L0 update (one pass of the outer loop). Each L1 runs its full inner loop of T_1 iterations on T_eval with the S independent seeds, then the same step 4. Output: $J_{\mathrm{sel}}(i; T_{\mathrm{eval}})$.
 7. **Elect $L1^{*}$.** Output of L0: $L1^{*}$ = the framework with the highest $J_{\mathrm{sel}}(i; T_{\mathrm{eval}})$. Also: L0's final report, saved and hashed (T_train only; for analysis, never to change the protocol). Scores within $10^{-6}$ are ties. Tie-break: lower evaluation cost, then the earlier framework in the iteration's fixed order.
@@ -60,8 +65,8 @@ This is the instrument, not the contribution. It is how each search is run so th
 flowchart TD
     ctx["1. Context: output: objective, constraints (cap per L1 run, B_run), task-type description, budget"]
     l0["2. L0 builds or updates frameworks: output: L1_i, i = 1 to n (code + prompts, hashed); T_1 chosen by L0"]
-    l1["3. L1 loop on T_train: output: M(i, τ, k) and M(i, τ, k, c) at 5 harness snapshots (models of iteration t(c) only). Separate run per seed k, S fixed in the test plan (target 5), T_1 rounds"]
-    sel["4a. Select models: output: m̂(i, τ, k, c) = best on D1_sel among M(i, τ, k, c); one model per (i, τ, k, c), same iteration only"]
+    l1["3. L1 loop on T_train: output: M(i, τ, k) and M(i, τ, k, c) at 5 harness snapshots (all models up to iteration t(c)). Separate run per seed k, S fixed in the test plan (target 3), T_1 rounds"]
+    sel["4a. Select models: output: m̂(i, τ, k, c) = best on D1_sel among M(i, τ, k, c); one model per (i, τ, k, c), best so far"]
     sc["4b. Score on D1_score: output: s(m̂(i, τ, k, c); score)"]
     js["4c. Framework score: output: Jₛₑₗ(i), one number per framework; diagnostics"]
     rep["5. Report to L0: output: T_train results only; after T, L0's final report (hashed)"]
@@ -88,17 +93,17 @@ Why we need this first: the protocol has only a few objects, and every later sen
 | --- | --- |
 | Task $\tau$ | One time series to forecast, with a fixed horizon, the error measure of its task type, and its baseline and reference models. |
 | Model m | A program that forecasts one task. |
-| Framework L1_i | Written instructions, context and a search method that tell an AI agent how to build models for a task. L0 writes frameworks; running a framework on a task gives an L1 agent that builds models. i is the framework index. |
+| Framework L1_i | Written instructions, context and a search method that tell an AI agent how to build models for a task. L0 writes frameworks; running a framework on a task gives an L1 agent that builds models. i is the framework index, i = 1 to n; L0 chooses n at each iteration. L0 edits the shape of L1's context, L1's search method over models, and L1's training method. |
 | L0 | The AI agent that writes and revises frameworks. It never forecasts. |
 | L1 | The AI agent that runs one framework on one task and seed, and builds models. |
 | Harness | Plain code, no AI. It holds the data windows, enforces the budget, runs the checks, selects models and does all the scoring, so no agent grades itself on data it should not see. |
-| Budget | Hard caps, in GPU-hours and LLM tokens: one per L1 run, and B_run for a whole run of the protocol (all L0 iterations, all L1 runs and the election). Every score is conditional on them. |
+| Budget | Hard caps, in GPU-hours and LLM tokens: one per L1 run, and B_run for a whole run of the protocol (all L0 iterations, all L1 runs and the election). Every score is conditional on them. GPU time is counted per process (GPU-seconds used), never as elapsed time, so other jobs on a shared GPU do not change an arm's budget. |
 | Iteration t = 1..T | One round of L0: it writes n frameworks, they run on T_train, and they are scored. T is the provisioned cap, the same for every arm. L0 may stop early and does not continue past it. |
-| Seed k = 1..S | S independent L1 runs for one framework, each with its own context. S is fixed in the test plan before any run; the experiment targets S = 5. Seeds never share information. In the protocol, the seeds are used where a decision depends on them (selection and election). |
-| Checkpoint c | A harness snapshot, taken outside L1, of the models built in iteration $t(c)$. Nothing in L1's loop changes at a checkpoint. The five values of c are the first L1 iteration, 1/3, 1/2 and 2/3 of the budget, and the last L1 iteration. |
+| Seed k = 1..S | S independent L1 runs for one framework, each with its own context. S is fixed in the test plan before any run; the experiment targets S = 3. Seeds never share information. In the protocol, the seeds are used where a decision depends on them (selection and election). |
+| Checkpoint c | A harness snapshot, taken outside L1, of all models built up to and including iteration $t(c)$. Nothing in L1's loop changes at a checkpoint. The five values of c are the first L1 iteration, 1/3, 1/2 and 2/3 of the budget, and the last L1 iteration. |
 | $t(c)$ | The last L1 iteration completed when spent budget first reaches fraction c. The first and last L1 iterations are checkpoints by definition. |
 | $M(i, \tau, k)$ | The list of all models of framework i on task $\tau$ and seed k, over the whole L1 loop. |
-| $M(i, \tau, k, c)$ | The models of that run built in iteration $t(c)$ only, not cumulative. Stored in the registry. Selection compares only these. |
+| $M(i, \tau, k, c)$ | All models of that run built up to and including iteration $t(c)$: cumulative, best so far. Stored in the registry. Selection compares these. |
 | L1 inner rounds, T_1 | Rounds in which L1 improves its own models. T_1 is chosen by L0 as part of its search strategy, within the budget cap. Checkpoints are budget fractions, so they stay defined whatever T_1 is. |
 | Meta-run r = 1..R | Used only in the experiment. One repetition of the protocol from an empty start, ending in one elected framework $L1^{*}(r)$. R measures how much a single real run would vary. |
 | L0's final report | At the end of each run, L0 writes its conclusion: its initial strategy, how it adapted, what L1 designs it tested, what worked and what failed. Saved and hashed per run, written before the test phase, T_train information only. Used for analysis (a qualitative section), never to change the protocol. |
@@ -115,13 +120,51 @@ The data windows of each task. Why: every decision uses up the data it looks at.
 
 | Window | Period | Who uses it | For what |
 | --- | --- | --- | --- |
-| D1_train | Before 2025-07-01, first 50% of D1 | L1 | L1 trains its models on it. |
-| D1_eval | Before 2025-07-01, next 20% of D1 | L1 | L1 scores and improves its models. Not used for selection. |
-| D1_sel | Before 2025-07-01, next 15% of D1 | Harness only. L1 never sees it. | Model selection only: the harness picks $\hat{m}$ here. Frameworks are elected later by $J_{\mathrm{sel}}$, which is computed on D1_score. |
-| D1_score | Before 2025-07-01, last 15% of D1; at least one forecast horizon long | Harness only. L1 never sees it. | Scoring: the selected model's s here is the score. On T_train it goes into L0's report; on T_eval it elects $L1^{*}$, and L0 never sees it. |
-| D0 | From 2025-07-01 for every task; same length (number of horizons) for every task | Nobody in the protocol | Final test, used only by the experiment (Part B). Only Tim sees it. Never used inside the protocol, even on other tasks or clusters. |
+| D1_train | First 50% of D1 | L1 | L1 trains its models on it. |
+| D1_eval | Next 20% of D1 | L1 | L1 scores and improves its models. Not used for selection. |
+| D1_sel | Next 15% of D1; at least 10 origins (target 20) | Harness only. L1 never sees it. | Model selection only: the harness picks $\hat{m}$ here. Frameworks are elected later by $J_{\mathrm{sel}}$, which is computed on D1_score. |
+| D1_score | Last 15% of D1, ending before 2025-07-01 | Harness only. L1 never sees it. | Scoring: the selected model's s here is the score. On T_train it goes into L0's report; on T_eval it elects $L1^{*}$, and L0 never sees it. |
+| D0 | 2025-07-01 to 2026-06-30 for every task; 12 origins for every task | Nobody in the protocol | Final test, used only by the experiment (Part B). Only Tim sees it. Never used inside the protocol, even on other tasks or clusters. |
 
-Where the windows sit. D0 starts at one fixed date for all tasks, 2025-07-01, and has the same length, in number of forecast horizons, for every task. Why: what matters is that no D1 window of any task overlaps any D0 window of any task. A single fixed D0 start guarantees this, so the D1 windows do not need common dates across tasks. How: inside each task, D1 (everything before D0) is split chronologically into four windows in time order: 50% D1_train, 20% D1_eval, 15% D1_sel and 15% D1_score. There is no shuffling. Between consecutive windows there is a gap of about one forecast horizon, so lagged features do not leak across a boundary, and D1_score must be at least one full forecast horizon long (the smoke test checks it). Then comes D0. In the experiment only, we also use the window "after": D1_score followed by D0.
+Where the windows sit. D0 starts at one fixed date for all tasks, 2025-07-01. Why: what matters is that no D1 window of any task overlaps any D0 window of any task. A single fixed D0 start guarantees this, so the D1 windows do not need common dates across tasks. How: inside each task, D1 runs from the task's start date (table below) to 2025-06-30 and is split chronologically into four windows in time order: 50% D1_train, 20% D1_eval, 15% D1_sel and 15% D1_score. There is no shuffling. Between consecutive windows there is a gap of one forecast horizon H. Then comes D0. In the experiment only, we also use the window "after": D1_score followed by D0.
+
+**Horizons and forecast origins.** An origin is a time from which the next H steps are forecast. A window's score averages the errors over all its origins.
+
+| Frequency | H | Origin stride | D1 start | Origins in D1_eval / D1_sel / D1_score |
+| --- | --- | --- | --- | --- |
+| Hourly (5 clusters) | 24 | 120 hours (5 days), origins at 00:00 | 2023-01-01 | about 37 / 27 / 27 |
+| Daily (7 clusters) | 7 | 7 days | 2022-01-01 | 35 / 26 / 26 |
+| Business-daily (TREASURY) | 5 | 5 business days | 2023-02-14 | 22 / 16–17 / 16–17 |
+| Weekly (BFE) | 4 | 4 weeks | 2015-01-01 | 26 / 19 / 19 |
+| Weekly (FLUNET) | 4 | 4 weeks | 2010-01-01 | about 30 / 29 / 29, after the series rules below |
+
+D0 has 12 origins for every task, spread evenly from 2025-07-01 to 2026-06-30, about one a month. The counts are confirmed when the task bank is built, and written into the test plan.
+
+Why these choices.
+
+- **H.** These are the horizons under which the v4 headroom gate admitted the 15 clusters. Another H would drop that guarantee. A longer weekly horizon (13) would leave about 3 origins in D1_sel.
+- **Stride H, non-overlapping.** Forecast windows do not overlap, so errors at different origins are close to independent, and no target value is counted twice.
+- **Hourly stride of 5 days, not 1.** With a daily stride an hourly task has about 135 origins in D1_sel. Origins one day apart in an hourly series are strongly correlated, so most of them add cost, not information. Every submitted model is scored on D1_sel, so the origin count multiplies the harness cost of the whole search. 5 days keeps about 27 origins, above the target of 20, and moves the origin across the days of the week.
+- **D1 start dates.** Each start gives D1_sel at least the target of 20 origins, except TREASURY, whose series begins on 2023-02-14 (the withheld-tax line moved to Table II then). Histories are kept no longer than that, so a model fit stays within the per-fit cap. FLUNET starts in 2010 for the reason in the series rules.
+- **Gap of H.** The model is refit once at the start of each window on data before the gap (next paragraph). The gap keeps the first forecast window of the next window from starting right at the end of the fit data, which would turn its first steps into an in-sample check.
+- **Floor and target.** A task needs at least 10 origins in D1_sel (the floor, as in v4), and 20 is the target. A task below the floor is dropped and logged as a deviation. TREASURY passes the floor and misses the target; it is kept because it is the only economics cluster.
+- **D0 spread over a year.** 12 origins, one a month, cover every season once, with the same count for every task. Contiguous origins would give an hourly series 12 summer days.
+
+**How a model is fit and scored.** A submitted model is an object with two methods, `fit(history)` and `predict(history, origin)`, which returns the next H values. L1 fits its own models on D1_train and checks them on D1_eval. For every scoring window, the harness refits the model once, then rolls forward without refitting:
+
+| Window scored | The harness fits on | Then, at each origin |
+| --- | --- | --- |
+| D1_sel | All data before D1_sel, minus the gap (D1_train and D1_eval) | `predict` with the history truncated at the origin |
+| D1_score | All data before D1_score, minus the gap | Same |
+| D0 | All of D1, minus the gap | Same |
+| after | D1_score part: the D1_score fit; D0 part: the D0 fit | Same |
+
+Why this design. Refitting once per window is what a practitioner does: refit on everything available before deploying, then forecast forward. It costs about three fits per model instead of one fit per origin, which is what makes the search fit the compute budget. The harness, not the model, controls what data a fit receives, so leakage is prevented by construction: `fit` receives only data before the window, `predict` only data before the origin. Data from D1_sel can enter a fit for D1_score; that is after selection, and L1 never sees it.
+
+**Series rules, fixed before any run.**
+
+- **Structural gaps.** Values a publisher does not report (for example FluNet France outside the flu season before 2021, about 20 weeks a year) are passed to the model as missing values and are never scored. They are not filled with zeros.
+- **Declared disruption periods.** An origin whose forecast window falls inside a declared disruption period is not scored. Those weeks still count as history for fitting. The list is fixed in the test plan, with its source. It has one entry: FLUNET, 2020-W10 to 2021-W26, when influenza barely circulated during the COVID-19 pandemic and reporting changed. Why: with any start that leaves 10 origins in D1_sel, this period falls inside FluNet's D1, and L1 would tune on a collapsed series. Starting in 2010 and not scoring the period keeps the only health cluster rather than dropping to 14. No other series needs an entry: the hourly and daily series start in 2022 or 2023, and BFE's reservoir series was not affected.
 
 A rule of the protocol: D0 is never used inside the protocol, even on other tasks or clusters. Anything from the test period would teach frameworks that period's shocks and regime. That is temporal contamination, whether or not the task or the cluster is the same.
 
@@ -131,19 +174,37 @@ A rule of the protocol: D0 is never used inside the protocol, even on other task
 
 Step 1, context. Why: L0 needs to know what it is aiming for. How: the context states the objective, which is to output the most efficient L1 framework for a task type under constraints. It holds the constraints, a description of the task type, and past performance if available. The constraints are a compute budget per L1 run, and a budget B_run for the whole run, both in GPU-hours and LLM tokens. The harness enforces them as hard caps and logs the actual use. Output: the objective, the constraints, a description of the task type, and the budget. Why this design: every framework works under the same caps, so every performance number in this protocol is conditional on these constraints. That is what "efficient" means here.
 
-Step 2, L0 agent. Why: how L1 is instructed decides how good its models are, and we let an AI search for the best instructions. How: L0 reasons from the context to define or update its research strategy over the space of L1 frameworks. It then builds or updates the frameworks: their context, or the shape of their search over model architectures. L0 also chooses T_1, the number of L1 inner iterations, as part of its search strategy, taking its budget into account. Output: frameworks L1_i, i = 1 to n, as code and prompts, hashed.
+Step 2, L0 agent. Why: how L1 is instructed decides how good its models are, and we let an AI search for the best instructions. How: L0 reasons from the context to define or update its research strategy over the space of L1 frameworks. It then builds or updates the frameworks. It edits three things: the shape of L1's context, L1's search method over models, and L1's training method. L0 also chooses n, the number of frameworks per iteration, and T_1, the number of L1 inner iterations, as part of its search strategy, taking its budget into account. Output: frameworks L1_i, i = 1 to n, as code and prompts, hashed.
 
-Step 3, L1 loop. Why: a framework is only instructions; to judge it we need the models it produces. How: for each framework i and each seed k in S, with S fixed in the test plan (target 5), there is a separate L1 run with its own context. In that run, for each training task $\tau$, L1 builds models, trains them on D1_train, evaluates them on D1_eval with a score u that L0 chooses for the framework (u may differ between frameworks), does its own checks, and updates its own context. That repeats for T_1 inner iterations, a number L0 chooses within the budget. Seeds never share information. The number of models depends on L1_i, the task and the seed, and there is no cap on it. Output, for each (i, $\tau$, k): the list of models $M(i, \tau, k)$, the checkpoint sets $M(i, \tau, k, c)$ (models built in iteration $t(c)$ only), and L1's inner report.
+Step 3, L1 loop. Why: a framework is only instructions; to judge it we need the models it produces. How: for each framework i and each seed k in S, with S fixed in the test plan (target 3), there is a separate L1 run with its own context. In that run, for each training task $\tau$, L1 builds models, trains them on D1_train, evaluates them on D1_eval with a score u that L0 chooses for the framework (u may differ between frameworks), does its own checks, and updates its own context. That repeats for T_1 inner iterations, a number L0 chooses within the budget. Seeds never share information. The number of models depends on L1_i, the task and the seed, and there is no cap on it. Output, for each (i, $\tau$, k): the list of models $M(i, \tau, k)$, the checkpoint sets $M(i, \tau, k, c)$ (all models built up to iteration $t(c)$), and L1's inner report.
 
 How the context is updated. L1 updates its context only from its own D1_eval scores, its own checks and its own inner report. It never sees D1_sel or D1_score, and there is no harness selection or scoring inside the loop. This is like a practitioner who uses a validation set at each iteration and looks at a held-out set only at the end. Selection and scoring happen later, in step 4, on the harness snapshots.
 
-Checkpoints. Nothing changes inside L1's loop at a checkpoint. A checkpoint is a harness snapshot, taken outside L1, of the models built in the iteration $t(c)$ that matches budget fraction c. $t(c)$ is the last L1 iteration completed when spent budget first reaches fraction c; the first and last L1 iterations are checkpoints by definition. The five values of c are the first L1 iteration, 1/3, 1/2 and 2/3 of the budget, and the last L1 iteration. The snapshot is the set $M(i, \tau, k, c)$: only the models built in that iteration, not all models so far. Because the checkpoints are budget fractions, they are defined whatever T_1 is. If that set is empty, or if two fractions land on the same iteration, the scoring rule in step 4 applies: carry forward the last valid model, or reuse the shared iteration's score, and record which of the two happened.
+Checkpoints. Nothing changes inside L1's loop at a checkpoint. A checkpoint is a harness snapshot, taken outside L1, of all models built up to and including the iteration $t(c)$ that matches budget fraction c. $t(c)$ is the last L1 iteration completed when spent budget first reaches fraction c; the first and last L1 iterations are checkpoints by definition. The five values of c are the first L1 iteration, 1/3, 1/2 and 2/3 of the budget, and the last L1 iteration. The snapshot is the set $M(i, \tau, k, c)$: every model built so far, so the checkpoint asks what a practitioner would have at that budget. Because the checkpoints are budget fractions, they are defined whatever T_1 is. If that set has no valid model, or if two fractions land on the same iteration, the scoring rule in step 4 applies: the failure value, or the shared iteration's score, and the registry records which happened.
 
 Why seeds stay independent. A real single run never has the other seeds' results. If L1 could see all S seeds at once, it would update its models from a pooled view, and the across-seed spread that the median in $J_{\mathrm{sel}}$ is meant to capture would collapse.
 
 Seeds in practice, and in this protocol. Researchers mostly use one seed while they are developing a method, and several seeds at decision and reporting time. The protocol itself is a single real run, the kind a practitioner would do to elect one L1 framework. The S seeds are used where a decision depends on them: selection and election, in steps 3 to 4 and 6. R, the number of repeated meta-runs, exists only in the experiment, to measure the variability of that single run. S and R are not interchangeable: S is noise inside one search, R is noise across searches.
 
 Inside an L1 round. Why: L1 must be able to improve its models. How: it trains on D1_train and evaluates on D1_eval. The framework itself handles the training process, the eval scoring, its own checks and the content of its own inner report, and comparing training and eval performance is up to it. Designing this well is L0's job. There are no harness checks inside L1 rounds. Why this design: any abuse of D1_eval produces models that overfit it, their D1_score scores drop, and $J_{\mathrm{sel}}$ penalises the framework. The incentives are aligned without policing each round.
+
+<a id="pi"></a>
+
+### The agents' interface
+
+Why we need it. The arms are compared at equal cost, and the comparison is fair only if every arm acts through the same interface, with the same tools, data and limits. The only differences between arms are the ones B.1 declares.
+
+**L1's tools.** A sandboxed Python with a pinned library set: numpy, pandas, scipy, scikit-learn, statsmodels, lightgbm and torch. No internet and no pretrained weights. Data comes only through three calls: `get_train()`, `get_eval()` and `task_spec()`, which gives the frequency, H, m and the calendar. `submit_model` takes an object with `fit(history)` and `predict(history, origin)`. The harness checks that it is valid (it fits, and returns H finite values, on D1_eval data) and returns pass or fail, never a score. Why: L1 can build any model a practitioner could with standard libraries, and no channel carries information from D1_sel, D1_score or D0. No pretrained weights for the same reason foundation models are out (B.1).
+
+**Limits.** 30 tool calls per L1 iteration and 10 minutes per model fit. The token, GPU and turn caps per L1 run are set from the smoke test's measurements and written into the test plan.
+
+**Bounds on L0's choices.** T_1 between 6 and 20, so the five checkpoints can fall on different L1 iterations. n between 2 and 6. L0's cost cap is set so that it always completes at least 5 outer iterations, the minimum for the five RQ4 points.
+
+**The LLM.** The pinned model, at temperature 0.7, for every arm and for L0 and L1. Each call carries a seed. Model Studio accepts a seed only on a best-effort basis, so reruns are not assumed identical. Why 0.7: at temperature 0 the S seeds would be near-copies, and seed noise would be measured as zero.
+
+**Shared starting context.** L0, no-feedback and random search start from the same text: the objective, the task type with frequency, H and m, how s, $J_{\mathrm{sel}}$ and the checkpoints are defined, the API, the budget, the libraries, the framework format and the rules. It contains no forecasting hints and no model suggestions. It is hashed with the test plan. Why: the arms differ only in what B.1 declares (scores, history), not in what they were told at the start.
+
+**Framework format.** One hashed directory: `framework.py`, which defines `run(api, budget, seed)`, the prompts, and a `config.yaml`. This is the object saved for the test phase.
 
 <a id="p4"></a>
 
@@ -161,7 +222,7 @@ s = 0 means no better than seasonal naive. A positive value means better. An imp
 
 A failed model is not a missing score. Its MASE is set to $2 \times e(\mathrm{base})$, so $s = -\log 2 \approx -0.69$. A real forecast that is worse than that keeps its real value; the assignment applies only to failures. The appendix repeats the analysis with $\times 1.5$ and $\times 4$ ($s = -\log 1.5$ and $s = -\log 4$). Failure rates are reported next to $J_0$, separately from the score.
 
-(a) Selection. For each framework, task, seed and checkpoint, the harness takes only the models built in that checkpoint's iteration, the set $M(i, \tau, k, c)$, and picks the model with the best s on D1_sel. Models from earlier iterations are not in the comparison. There is no cap on the number of models. The output is exactly one selected model per (i, $\tau$, k, c):
+(a) Selection. For each framework, task, seed and checkpoint, the harness takes every model built up to that checkpoint's iteration, the set $M(i, \tau, k, c)$, and picks the model with the best s on D1_sel (best so far). There is no cap on the number of models. The output is exactly one selected model per (i, $\tau$, k, c):
 
 $$
 \hat{m}(i, \tau, k, c) = \operatorname{argmax}_{m \in M(i, \tau, k, c)} s(m; \mathrm{sel})
@@ -171,7 +232,7 @@ $$
 
 (c) The framework score. Those scores are aggregated into one number per framework, $J_{\mathrm{sel}}(i)$, plus the diagnostics (next section). Models are selected on D1_sel; frameworks are elected later by $J_{\mathrm{sel}}$, which is computed from scores on D1_score.
 
-Why this design. Having more models does not inflate the score. The lucky draw happens on D1_sel, but the score is measured on D1_score, which played no part in the choice. So a framework that returns many models gains only if choosing from many really finds a better model; its winner's bias stays on D1_sel and does not reach the score. There is no overfitting to D1_eval either: D1_eval plays no part in selection, and L1 never sees D1_sel or D1_score. And it is faithful to practice: one hidden set to select, a final hidden set to check. The cost is that each window is shorter, so scores are noisier; the smoke test checks that noise against the two numbers in the smoke-test section. When a checkpoint's iteration saved models, selection uses only those models, so a later iteration that gets worse is scored as worse. An empty checkpoint is the exception in the next section.
+Why this design. Having more models does not inflate the score. The lucky draw happens on D1_sel, but the score is measured on D1_score, which played no part in the choice. So a framework that returns many models gains only if choosing from many really finds a better model; its winner's bias stays on D1_sel and does not reach the score. There is no overfitting to D1_eval either: D1_eval plays no part in selection, and L1 never sees D1_sel or D1_score. And it is faithful to practice: one hidden set to select, a final hidden set to check. The cost is that each window is shorter, so scores are noisier; the smoke test checks that noise against the two numbers in the smoke-test section. Selection is best so far: a later iteration that produces worse models does not erase an earlier good one, exactly as a practitioner keeps the best model found on validation. A framework that explores is not penalised for its failed experiments; it is penalised only if its best-so-far model scores badly on D1_score.
 
 Two alternatives we rejected. Taking the framework's first pick on D1_eval: it rewards models that overfit D1_eval, and it is not how a researcher would select. Capping the candidates at the top k: with k fixed, it still advantages frameworks that return many models, because the score is measured on the same data used for selection.
 
@@ -183,7 +244,7 @@ Why this measure. MASE divides the absolute forecast error by the in-sample erro
 
 **MASE, fixed before any run.**
 
-The scale is the in-sample MAE of seasonal naive on that task's D1_train only. Seasonal naive repeats the value from m steps earlier. One MASE per task: absolute errors are averaged over every horizon step and every forecast origin in the window, then divided by the scale. Horizon steps are not weighted differently. Missing target values are left out of both the numerator and the scale, and the count is logged.
+The scale is the in-sample MAE of seasonal naive on that task's D1_train only. Seasonal naive repeats the value from m steps earlier. One MASE per task: absolute errors are averaged over every horizon step and every forecast origin in the window, then divided by the scale. Horizon steps are not weighted differently. Missing target values, structural gaps and origins in a declared disruption period are left out of both the numerator and the scale, and the counts are logged. The scale is the same for a model and for seasonal naive on a task, so it cancels in s. It matters only for the MASE values reported and for the difficulty check.
 
 Season length m by frequency: hourly 24, daily 7, business-daily 5, weekly 52 (or 1 if the training history is shorter than $3 \times 52$), monthly 12, quarterly 4, yearly 1. All 15 clusters have a frequency and one m. The five hourly series all use m = 24, including ENERGINET. Lag 168 is an alternative baseline and a gradient-boosting lag. It is the same rule for every hourly series, and it is not the MASE period. TREASURY is business-daily, so m = 5. These periods are hashed with the test plan. If a series file later shows a different sampling rate, the plan is re-hashed before any run.
 
@@ -200,9 +261,9 @@ Season length m by frequency: hourly 24, daily 7, business-daily 5, weekly 52 (o
 
 If the scale is below $10^{-8}$, including a constant series, recompute it with m = 1. If it is still below $10^{-8}$, drop the task. The dropped list is written and hashed before any run.
 
-**Checkpoints with nothing to score.** A checkpoint with saved models is scored from those models only. A checkpoint with no saved model carries forward the most recent valid model saved before it: the checkpoint asks what you would have at this budget. If no earlier model is valid, the checkpoint gets the failure value $-\log 2$. If two budget fractions land on the same iteration, both checkpoints get that iteration's score, and the mean of five counts it twice. The registry records how often a checkpoint was carried forward, how often it took the failure value, and how often two checkpoints shared an iteration.
+**Checkpoints with nothing to score.** Selection is best so far, so a checkpoint has something to score as soon as any valid model exists up to $t(c)$. If no valid model exists yet, the checkpoint gets the failure value $-\log 2$. If two budget fractions land on the same iteration, both checkpoints get that iteration's score, and the mean of five counts it twice. The registry records how often a checkpoint took the failure value, and how often two checkpoints shared an iteration.
 
-What we deliberately do not monitor: every inner round. Scoring every model at each of the T_1 inner rounds is too expensive, and rewarding the best D1_eval score along the way would encourage overfitting. Instead, the harness takes five snapshots (the first L1 iteration, 1/3, 1/2 and 2/3 of the budget, and the last L1 iteration), each of the models built in that iteration only, and $J_{\mathrm{sel}}$ looks at those, which rewards speed to performance at a small fixed cost.
+What we deliberately do not monitor: every inner round. Scoring every model at each of the T_1 inner rounds is too expensive, and rewarding the best D1_eval score along the way would encourage overfitting. Instead, the harness takes five snapshots (the first L1 iteration, 1/3, 1/2 and 2/3 of the budget, and the last L1 iteration), each of all models built so far, and $J_{\mathrm{sel}}$ looks at those, which rewards speed to performance at a small fixed cost.
 
 Luck at the model level. A framework builds many models, and one may look good on D1_sel by chance. Because the selected model is scored on D1_score, a window it was not picked on, its score is noisy but not biased upward: a model that was lucky on D1_sel is not lucky again on D1_score on average.
 
@@ -216,13 +277,13 @@ $$
 J_{\mathrm{sel}}(i; \mathcal{T}) = \frac{1}{|\mathcal{T}|} \sum_{\tau \in \mathcal{T}} \operatorname{median}_{k}\left[ \frac{1}{5} \sum_{c} s(\hat{m}(i, \tau, k, c); \mathrm{score}) \right]
 $$
 
-Why this design. Averaging the five budget fractions, from the first L1 iteration to the last, rewards a framework that is good early and stays good, and stops one lucky last iteration from deciding the score. When a checkpoint saved models, only those models are compared, so a later iteration that gets worse lowers the average. When it saved none, the carried-forward model is what the budget had produced so far. Two checkpoints on the same iteration contribute the same score twice; that is the average of budget fractions, and the rate is reported rather than edited out. The trade-off is intended: under a fixed budget, a framework that becomes good only at the end is penalised. Selecting on D1_sel and scoring on D1_score keeps winner's bias out of each value. The median over seeds resists one lucky or broken seed. The cluster mean of the task scores is what later tests use.
+Why this design. Averaging the five budget fractions, from the first L1 iteration to the last, rewards a framework that is good early and stays good, and stops one lucky last iteration from deciding the score. Each checkpoint scores the best-so-far model, which is what the budget had produced at that point. Two checkpoints on the same iteration contribute the same score twice; that is the average of budget fractions, and the rate is reported rather than edited out. The trade-off is intended: under a fixed budget, a framework that becomes good only at the end is penalised. Selecting on D1_sel and scoring on D1_score keeps winner's bias out of each value. The median over seeds resists one lucky or broken seed. The cluster mean of the task scores is what later tests use.
 
 Diagnostics shown next to $J_{\mathrm{sel}}$ in the report, for the selected model at the last L1 iteration. They help interpret $J_{\mathrm{sel}}$ but are not part of the election.
 
 - **a — Overfit gap.** $s(\hat{m}; \mathrm{eval}) - s(\hat{m}; \mathrm{score})$: how much L1's own view of its model is too optimistic. It comes from luck (noise) plus overfit; see below how we separate them.
 - **b — Selection gap.** $s(\hat{m}; \mathrm{sel}) - s(\hat{m}; \mathrm{score})$: the winner's bias of selecting on D1_sel, plus noise, read with the same separation.
-- **c — Rank agreement.** Kendall agreement between the D1_eval and D1_sel rankings of a framework's models, computed within each checkpoint iteration (only the models built in $t(c)$), then averaged over checkpoints and over (task, seed) pairs with at least 3 models in that iteration. Averaging removes noise but not attenuation bias: the value is lower for frameworks whose models are similar, and that stays in the average.
+- **c — Rank agreement.** Kendall agreement between the D1_eval and D1_sel rankings of a framework's models, computed within each checkpoint set (all models built up to $t(c)$), then averaged over checkpoints and over (task, seed) pairs with at least 3 models in that set. Averaging removes noise but not attenuation bias: the value is lower for frameworks whose models are similar, and that stays in the average.
 
 Luck or overfit in a gap. Any score gap, such as the two gaps here or the gaps in the experiment, is luck (noise) plus a systematic part (overfit or selection bias). We separate the two like this:
 
@@ -238,7 +299,7 @@ Why we need it. A score only counts if the model is usable, can be rebuilt, and 
 
 - **1. Output validity.** Correct horizon, no NaN or infinite values.
 - **2. Reproducibility.** The harness re-runs the saved model with the seed stored in the registry and compares its error with the logged error, under the rule below.
-- **3. Temporal leakage.** Training timestamps lie within D1_train.
+- **3. Temporal leakage.** The model receives data only through `fit` and `predict`, which the harness calls with data before the window and before the origin. The model's process has no file or network access. The check confirms that the model read nothing else.
 
 The budget is a guarantee, not a check. The harness enforces the hard cap so that going beyond it is impossible: the run is stopped at the cap, and only models already saved in the registry count.
 
@@ -251,8 +312,8 @@ Why a seed is not enough. A seed makes runs identical in theory, but in practice
 
 The rule:
 
-- **a — Seed everything, deterministic mode on.** Seed every generator and turn on deterministic mode (`torch.use_deterministic_algorithms(True)` and the related settings).
-- **b — Fixed environment.** Run in a fixed, hashed container on the same GPU type.
+- **a — Seed everything, deterministic mode on.** The LLM's seed is best effort (agents' interface), so this rule covers the models' own computation, not the agents' text. Seed every generator and turn on deterministic mode (`torch.use_deterministic_algorithms(True)` and the related settings).
+- **b — Fixed environment.** Run in one pinned environment (a conda lock file, hashed with the test plan) on the same GPU type, RTX 3090, in one LXC container.
 - **c — Stable performance, for all models.** A model fails ($s = -\log 2$) if its re-run error on D1_sel differs from the logged error by more than 5% (relative).
 - **d — Exact equality is only recorded.** Whether predictions are bit-identical is written to the registry, but it is not a pass condition.
 
@@ -266,7 +327,7 @@ Step 5, report. Why: L0 must learn which frameworks worked. How: $J_{\mathrm{sel
 
 A risk: L0 can overfit D1_sel through the T_train feedback, by tuning frameworks until they look good on the D1_sel windows of the training tasks. The report holds $J_{\mathrm{sel}}$ and the two gaps (overfit and selection) on T_train. Safeguards: L0 only gets T_train results; the election happens on T_eval, tasks L0 never sees; we report the gap between $J_{\mathrm{sel}}$ on T_train and on T_eval across the outer iterations (RQ3); and D1_score is never used for selection.
 
-Step 6, eval L1. Why: the final choice must be made on tasks the search never used. L0 adapts its frameworks to T_train over the iterations, so a framework can look good there by luck on those particular tasks; that is why frameworks are elected on T_eval, by $J_{\mathrm{sel}}$, not by a selection on D1_sel. How: the last-iteration frameworks are frozen. There is no L0 update: this is one pass of the outer loop, not T more L0 iterations. Each of those frameworks then runs its full inner loop of T_1 iterations on T_eval, with the S independent seeds, exactly as in step 3. Then the same step 4 follows: models are selected on D1_sel among the models of each checkpoint iteration, scored on D1_score, and aggregated into $J_{\mathrm{sel}}(i; T_{\mathrm{eval}})$. Output: $J_{\mathrm{sel}}(i; T_{\mathrm{eval}})$ for each last-iteration framework. Why the full T_1, not one inner iteration: one iteration would rank frameworks on early output, would favour fast starters, and would drop 4 of the 5 checkpoints, so $J_{\mathrm{sel}}$ on T_eval would not measure the same thing as $J_{\mathrm{sel}}$ on T_train.
+Step 6, eval L1. Why: the final choice must be made on tasks the search never used. L0 adapts its frameworks to T_train over the iterations, so a framework can look good there by luck on those particular tasks; that is why frameworks are elected on T_eval, by $J_{\mathrm{sel}}$, not by a selection on D1_sel. How: the last-iteration frameworks are frozen. There is no L0 update: this is one pass of the outer loop, not T more L0 iterations. Each of those frameworks then runs its full inner loop of T_1 iterations on T_eval, with the S independent seeds, exactly as in step 3. Then the same step 4 follows: models are selected on D1_sel among all models built up to each checkpoint (best so far), scored on D1_score, and aggregated into $J_{\mathrm{sel}}(i; T_{\mathrm{eval}})$. Output: $J_{\mathrm{sel}}(i; T_{\mathrm{eval}})$ for each last-iteration framework. Why the full T_1, not one inner iteration: one iteration would rank frameworks on early output, would favour fast starters, and would drop 4 of the 5 checkpoints, so $J_{\mathrm{sel}}$ on T_eval would not measure the same thing as $J_{\mathrm{sel}}$ on T_train.
 
 Step 7, elect $L1^{*}$. How: the rule is deterministic. Models have already been selected; now frameworks are elected. The protocol is a single real run: $L1^{*}$ is the last-iteration framework with the highest $J_{\mathrm{sel}}$ on T_eval. This $L1^{*}$ is the output of L0. At the end of the run, L0 also writes a final report: its initial strategy, how it adapted, what L1 designs it tested, and what worked and what failed. That report is saved and hashed per run. It is written before the test phase, so it contains only T_train information. It is used for analysis only, in a qualitative section of the experiment; it never changes the protocol. In the experiment we repeat the protocol R times, and write $L1^{*}(r)$ for the elected framework of run r.
 
@@ -288,29 +349,30 @@ How it works. Once the smoke test has measured cost, and before the experiment, 
 
 ## Smoke test
 
-Why we need it. A full experiment is expensive, and a broken pipe found late wastes all of it. So before launching, we run a small version of everything and test each guarantee the protocol relies on. How it works: each row is one thing we run, what it tests, and what counts as a pass. The smoke test checks that everything works end to end, and measures the two numbers the budget depends on: e, the GPU minutes to evaluate one candidate on one seed across the training tasks, and the LLM tokens per outer iteration. Why this design: every row targets one rule of the protocol. The smoke test does not choose the claim. It tells us whether R = 8 and S = 5 still fit.
+Why we need it. A full experiment is expensive, and a broken pipe found late wastes all of it. So before launching, we run a small version of everything and test each guarantee the protocol relies on. How it works: each row is one thing we run, what it tests, and what counts as a pass. The smoke test checks that everything works end to end, and measures the two numbers the budget depends on: e, the GPU minutes to evaluate one candidate on one seed across the training tasks, and the LLM tokens per L1 run. Why this design: every row targets one rule of the protocol. The smoke test does not choose the claim. It tells us whether R = 8, S = 3 and I = 10 still fit.
 
 | What we run | What we test | Pass criterion |
 | --- | --- | --- |
 | Seasonal naive fitted on all tasks | The MASE scale, and the drop rule | Scale at least $10^{-8}$ after the m = 1 fallback, or the task is on the hashed drop list |
-| Window split of D1 | D1_score is at least one forecast horizon long | D1_score long enough on every task that is kept |
+| Window split and origins | Origin counts per window, structural gaps and disruption periods | At least 10 origins in D1_sel on every kept task; counts match the origins table; no scored origin inside a declared disruption period |
 | Same configuration, same seed, twice | Determinism of s | $|\Delta s| < 0.01$ on every task |
 | S seeds on the smoke-test tasks | Seed noise against the effect the plan can detect | $\mathrm{SD_{seed}} \le \mathrm{MDE}/2$. If it fails, raise S before the plan is hashed |
 | Tiny end-to-end run (R = 1, a tiny B_run, 2 frameworks, 2 tasks, S = 3) | The whole pipeline, including checkpoint saves | Registry entries at every checkpoint, scores, $J_{\mathrm{sel}}$ and a report are produced |
-| Sandbox probe | L1's access to data and network | L1 cannot read D1_sel, D1_score or D0; no network except the LLM endpoint |
+| Sandbox probe | L1's access to data and network | Run as the agent user: L1 cannot read D1_sel, D1_score or D0; no network except the LLM endpoint |
+| LLM endpoint from the container | Latency, error rate and the parallel-request limit of Model Studio (Singapore) from the lab network | About 50 calls in parallel succeed at a usable latency; otherwise the parallelism and the schedule in B.6 are revised before the plan is hashed |
 | A deliberately over-budget framework | The budget cap | Stopped at the cap; only models already saved count |
 | Re-run a sample of selected models, including known stochastic ones, under the reproducibility rule | How many models fail the 5% rule, and whether exact equality holds on our GPUs (recorded only) | Failures counted and listed; the rule itself is unchanged |
 | A deliberately broken model | The failure path | It gets $s = -\log 2$ |
 | Report generation | Report content, including L0's final report | No T_eval or D0 information in L0's reports; the final report is saved and hashed |
 | Registry retrieval | Every model and framework retrievable by run, step, framework, task, seed and checkpoint | Lookup succeeds and the hash matches |
 | Outer iterations under the cap | How many outer iterations fit in the provisioned cap, and whether the five mechanism points fall on different iterations | Cap recorded; coinciding points reported. The cap is not raised or rewritten to manufacture a curve |
-| Cost measurement | e and the LLM tokens per outer iteration | Logged; they replace the assumptions in the B.6 table |
+| Cost measurement | e, the LLM tokens per L1 run, wall-clock per L1 run, and the API rate limit | Logged; they replace the assumptions in the B.6 table |
 
 The sizing sequence, in this order. The smoke test cannot be skipped. It does not set the claim, the arms, or the metric. The plan is hashed only after the determinism check passes and both power checks pass.
 
-1. **Smoke test.** The tiny end-to-end run: everything works. Measure e and the LLM tokens per outer iteration, and replace the assumptions in B.6. T in the rest of this page stays the outer-iteration cap. Determinism: the same configuration with the same seed, run twice, passes if $|\Delta s| < 0.01$ on every task. GPU nondeterminism can move a score by a little; that tolerance is the allowance. Also compute $\mathrm{SD_{seed}}$, the standard deviation across seeds of the cluster-level score.
-2. **Pilot, the power check for R.** One fold, about 5 runs of L0 and about 5 of random search, scored only on T_train with $J_{\mathrm{sel}}$. It never uses T_eval or D0, and it is discarded. It estimates $\sigma_{\Delta}$, the standard deviation of the cluster-level paired differences, and $\mathrm{SD_{run}}$, the standard deviation of a cluster-level score across runs. $\mathrm{MDE} = 0.65 \times \sigma_{\Delta}$, the planning effect from B.6, in the pilot's units. The pilot may not change the metric, the space, the direction, or the arms.
-3. **Raise S or R until both gates pass.** Seeds pass if $\mathrm{SD_{seed}} \le \mathrm{MDE}/2$; otherwise raise S, using the budget formula, and remeasure $\mathrm{SD_{seed}}$. Runs pass if $\mathrm{SD_{run}} / \sqrt{R} \le \mathrm{MDE}/2$ at the planned R; otherwise raise R the same way. The target remains R = 8, S = 5, and the floor remains R = 3, S = 3. ADAS is added only if the setting that passes both gates still has room. Neither gate may be waived to fit ADAS.
+1. **Smoke test.** The tiny end-to-end run: everything works. Measure e and the LLM tokens per L1 run, and replace the assumptions in B.6. T in the rest of this page stays the outer-iteration cap. Determinism: the same configuration with the same seed, run twice, passes if $|\Delta s| < 0.01$ on every task. GPU nondeterminism can move a score by a little; that tolerance is the allowance. Also compute $\mathrm{SD_{seed}}$, the standard deviation across seeds of the cluster-level score.
+2. **Pilot, the power check for R.** One fold, about 5 runs of L0 and about 5 of random search, scored only on T_train with $J_{\mathrm{sel}}$. It never uses T_eval or D0, and it is discarded. It estimates $\sigma_{\Delta}$, the standard deviation of the cluster-level paired differences, and $\mathrm{SD_{run}}$, the standard deviation of a cluster-level score across runs. It also measures whether the feedback carries a signal: the spread of $J_{\mathrm{sel}}$ on T_train between the frameworks of one iteration, against the spread of the same framework across seeds. If the first is not clearly larger than the second, L0 is learning from noise; the plan is still hashed as written, a null RQ1 is expected, and B.7 is the paper's lead result. This is recorded before the hash, so the reading cannot be chosen after D0. $\mathrm{MDE} = 0.65 \times \sigma_{\Delta}$, the planning effect from B.6, in the pilot's units. The pilot may not change the metric, the space, the direction, or the arms.
+3. **Raise S or R until both gates pass.** Seeds pass if $\mathrm{SD_{seed}} \le \mathrm{MDE}/2$; otherwise raise S, using the budget formula, and remeasure $\mathrm{SD_{seed}}$. Runs pass if $\mathrm{SD_{run}} / \sqrt{R} \le \mathrm{MDE}/2$ at the planned R; otherwise raise R the same way. The target remains R = 8, S = 3, I = 10, and the floor remains R = 3, S = 3. Neither gate may be waived to fit the budget.
 4. **Hash the test plan** with that R and S, the pinned model, and its cutoff.
 5. **Experiment.** The full runs and the test phase, only after the plan is hashed.
 
@@ -326,21 +388,34 @@ The experiment tests the claim. It runs each arm R times, elects one framework p
 
 The question is about data sources the search never saw. A whole cluster goes to one bank, so no test task shares a publisher, system, or inputs with a training task. Within-cluster transfer is a different question, and this experiment does not ask it.
 
-Three arms. Each one elects with steps 1 to 7, under the same provisioned iteration cap, the same S, and the same per-candidate evaluation budget. Runs are paired by shared seeds.
+Three arms. Each one elects with steps 1 to 7, with the same S and the same pinned LLM, and runs are paired by shared seeds. Budgets are matched in cost, not in iterations: the cost cap B_run (LLM tokens of L0 and L1, and GPU time) is the same for every arm, and L0's own reasoning tokens count against L0's cap. L0 and no-feedback also share the provisioned iteration cap I. Random search spends the cost the paired L0 run actually spent. Each arm's spent cost and its number of evaluated candidates are reported.
 
 | Arm | How its frameworks are produced | Role |
 | --- | --- | --- |
-| L0 with feedback | The protocol as written. Same pinned LLM as the no-feedback arm. | The method. |
-| No-feedback | The same agent, the same interface, the same budget. It never sees scores or reports. The report is the only thing removed. | Mechanism (RQ4). Holds the action space fixed. |
-| Random search | Frameworks drawn from a declared space. No LLM calls. Same number of evaluated candidates and the same evaluation budget. | Primary comparator (RQ1). |
+| L0 with feedback | The protocol as written. | The method. |
+| No-feedback | The same agent, the same interface, the same caps. It sees the frameworks it wrote at earlier iterations, but never a score or a report. The scores are the only thing removed. | Mechanism (RQ4). Holds the action space and the iteration fixed. |
+| Random search | The same LLM writes each framework independently from the same initial context, with no history and no scores, until the cost of the paired L0 run is spent. | Primary comparator (RQ1). |
 
-Equal budget is that contract, not a shared prompt. L0 against random search asks whether guided LLM search beats unguided sampling in the declared space. L0 against no-feedback asks whether the feedback, rather than the LLM or the number of tries, is what moves the score. Random search is not a second prompt.
+What each arm sends to election. The output of a method is what a real researcher using it would hand over. L0 and the no-feedback arm iterate, and they are meant to improve their frameworks over the iterations, so they send their last-iteration frameworks to T_eval (step 5). Random search has no iterations, only a search, so it sends the n candidates with the highest $J_{\mathrm{sel}}$ on T_train among everything it evaluated, with n equal to the number L0 sent in the paired run. The election on T_eval (steps 6 and 7) is then the same for every arm.
 
-ADAS (Hu, Lu and Clune, ICLR 2025) is the closest prior method: a meta-agent that searches over agent designs in code. It is added only if R = 8 and S = 5 still fit after the smoke test (B.6). If it is added, it elects with the same protocol and the same budget, with the adaptation written down before any run. It is not part of the claim, and it is not a second primary test. AIDE and BOHB are not in the experiment.
+Equal cost is that contract. The three arms form a ladder on one LLM. Random search is the LLM's prior alone, with selection by the harness: independent samples, best picked on T_train. This is the baseline that matched meta-search in earlier work (Gideoni, Risi and Gal 2026). No-feedback adds iteration with memory but no scores. L0 adds the scores. L0 against random search asks whether guided search beats independent sampling at the same cost. L0 against no-feedback asks whether the feedback, rather than iterating or the number of tries, is what moves the score.
 
-**Absolute reference.** Seasonal naive is the denominator of s. s = 0 is that baseline, not a result. The absolute reference is one pipeline, gradient boosting, fit separately on each task. It is trained on D1_train only. The grid point is chosen on D1_eval only. It never sees D1_sel, D1_score, or D0. The harness reports its s on D0 beside $J_0$. It is not an arm and it enters no test. We use a tree rather than an N-BEATS or PatchTST pipeline because a tree fit on this task has no pretraining corpus. One reference, not two.
+ADAS (Hu, Lu and Clune, ICLR 2025), evolutionary top-k search, AIDE and BOHB are not in the experiment. The budget carries three arms, and the comparison of ADAS with random sampling has been made before (Gideoni, Risi and Gal 2026).
 
-The pipeline is fixed, so a reviewer can see it was not tuned more loosely than the frameworks.
+**Absolute reference.** Seasonal naive is the denominator of s. s = 0 is that baseline, not a result. The absolute reference is one pipeline, gradient boosting, fit separately on each task. Its grid point is chosen by fitting on D1_train and scoring on D1_eval only; no choice looks at D1_sel, D1_score or D0. The chosen pipeline is then fit and scored by the harness exactly like a submitted model (refit once per window). The harness reports its s on D0 beside $J_0$. It is not an arm and it enters no test. We use a tree rather than an N-BEATS or PatchTST pipeline because a tree fit on this task has no pretraining corpus. It is the denominator of the log-gap ratio below and the control in B.7's period gap.
+
+**Zero-search reference, HW-1.** One hand-written framework, the pipeline a careful practitioner would write without any search. It is pure code with no LLM calls, T_1 = 6, and each iteration resubmits the current top 3:
+
+1. Naive, seasonal naive and drift.
+2. ETS (damped trend chosen by AICc) and Theta, plus MSTL with periods 24 and 168 on hourly series.
+3. Direct ridge on lags and calendar features, over 13 values of alpha.
+4. LightGBM on lags, rolling means and calendar features, over a grid of 8 configurations.
+5. Rank everything on D1_eval and build a median ensemble of the top 3.
+6. Submit the ensemble. The harness refits it once per window, like any model.
+
+It is run in the test phase only, on every test task with S seeds, and scored with $J_0$ and P like the elected frameworks. Its five checkpoints follow the same budget-fraction rule, on its own GPU-seconds. It needs no R, because no search produces it. It is hashed before the pilot; any change becomes a new version in the deviations log. It is a descriptive reference, not an arm, and it enters no test, so $J_0$ against random search stays the single primary comparison. It answers the first reviewer question: does any search beat not searching? It costs test-phase runs only. The gradient-boosting reference stays beside it: it is one fixed model, which the log-gap ratio and B.7 need, while HW-1 is a whole framework.
+
+The gradient-boosting pipeline is fixed, so a reviewer can see it was not tuned more loosely than the frameworks.
 
 - **Model.** LightGBM, one direct model per horizon step, L1 loss, seed 0.
 - **Lags.** 1, 2, 3, m, and 2m. Hourly series (m = 24) also use lag 168. That lag is an alternative baseline. MASE still uses m = 24 on all five hourly series.
@@ -353,17 +428,23 @@ Beside $J_0$ we also report, as a description and not as a test, the share of th
 
 **What the seal does not cover.** D0 stops the protocol from fitting on the test period. It does not stop the LLM from having learned these sources in pretraining. The series are public and old: ENTSO-E-style energy data, arXiv counts, FluNet, bike counts, and the others. Two leaks, kept separate:
 
-1. **The history before D0.** The model can know the publisher, the seasonal shape, and past shocks, and that knowledge can enter the frameworks L0 writes. This inflates absolute skill. It does not by itself favor L0 over no-feedback, because both call the same pinned model. It does favor both LLM arms over random search, which calls no LLM, and over the gradient-boosting reference, which is fit only on D1_train. We say so when we read the absolute level. We do not claim that level is what a model ignorant of these publishers would score.
-2. **D0 itself.** If the pinned model's training cutoff is on or after 2025-07-01, the test window can sit inside the training data, and $J_0$ is not a prospective score. The gate: the published training cutoff must be strictly before 2025-07-01. We record the model id, the cutoff, and the vendor URL in the registry. A missing cutoff fails the gate. Browsing and web search stay off.
+1. **The history before D0.** The model can know the publisher, the seasonal shape, and past shocks, and that knowledge can enter the frameworks L0 writes. This inflates absolute skill. It does not by itself favor one arm over another, because all three arms call the same pinned model, for L0 and for L1. It does favor every arm over the gradient-boosting reference, which is fit only on D1_train. B.7 measures part of it (the period gap). We say so when we read the absolute level. We do not claim that level is what a model ignorant of these publishers would score.
+2. **D0 itself.** If the pinned model's training cutoff is on or after 2025-07-01, the test window can sit inside the training data, and $J_0$ is not a prospective score. The gate: the published training cutoff must be strictly before 2025-07-01. It applies to every LLM that touches the data, L0 and L1 alike. We record the model id, the cutoff, and the vendor URL in the registry. A missing cutoff fails the gate. Browsing and web search stay off.
 
-No model is pinned yet, so the gate is not signed off. Checked on 27 Nov 2026. Anthropic's help page, fetched that day, puts every current Claude from Haiku 4.5 upward at July 2025 or later (Haiku 4.5 through July 2025, Opus 4.6 and Sonnet 4.6 through August 2025, Opus 4.7 and the Claude 5 line in 2026). None of them clears a cutoff strictly before 2025-07-01. Claude Opus 3 (August 2023) does, and it is not a serious search model. A June 2026 compilation of vendor docs, which we re-read on the model page the day we pin, put Gemini 2.5 and the Gemini 3 family at January 2025 (clears D0) and GPT-5 / GPT-5.1 at 30 September 2024 (clears); GPT-5.2 and later were at 31 August 2025 or 1 December 2025 (fails). The search model is chosen because its cutoff is before July 2025, not because it is the default flagship.
+**The pinned model.** `deepseek-v4-flash-0731`, served by Alibaba Model Studio (Singapore). DeepSeek's own API only offers a moving alias, which had already switched to V4.1, so it cannot pin a version; the dated snapshot on Model Studio can. Its documented training cutoff is about May 2025, before D0 starts on 2025-07-01. The same snapshot is used for L0 and L1 in every LLM arm.
+
+Contamination is prevented at three levels.
+
+1. **The model's knowledge.** Its cutoff is earlier than D0's start. The version, temperature and prompts are pinned and hashed, and the test phase runs soon after the search, before the provider retires the snapshot.
+2. **Access.** The agents run as a separate sandboxed user. Their only network access is the LLM endpoint, with no web or search tools, and the only data they can read is a hashed, read-only snapshot from before the cutoff. L1 can never read D1_sel, D1_score or D0.
+3. **The tasks.** The contamination rule of the task bank excludes any series that has a competition, a benchmark or published forecasting work. That limits what the model can have memorised about these series before its cutoff.
 
 The statistical unit is the cluster, and there are 15. More seeds or repeats do not add clusters. They only make each cluster's estimate less noisy. The budget and the minimum detectable effect are in B.6.
 
-The test phase. How: after all R runs of every arm and fold finish (the freeze), the elected frameworks $L1^{*}(r)$ and the frameworks $L1^{*}(r, t)$ needed for the mechanism plot are saved as fully re-runnable objects: code, prompts, pinned LLM version, temperature, budget and container, all hashed. The test plan, hashed after the smoke test and before the experiment, fixes every run, task, seed and measure. Then the test phase runs once, soon after the search, before the provider changes the pinned model.
+The test phase. How: after all R runs of every arm and fold finish (the freeze), the elected frameworks $L1^{*}(r)$ and the frameworks $L1^{*}(r, t)$ needed for the mechanism plot are saved as fully re-runnable objects: code, prompts, pinned LLM version, temperature, budget and environment lock file, all hashed. The test plan, hashed after the smoke test and before the experiment, fixes every run, task, seed and measure. Then the test phase runs once, soon after the search, before the provider changes the pinned model.
 
 1. **Finish all R runs.** For every arm and fold; each run ends with its elected framework $L1^{*}(r)$.
-2. **Save frameworks as re-runnable objects.** Code, prompts, pinned LLM version and its training cutoff, temperature, budget, container; all hashed.
+2. **Save frameworks as re-runnable objects.** Code, prompts, pinned LLM version and its training cutoff, temperature, budget, environment lock file; all hashed.
 3. **Run each arm fresh on each test task.** Full budget, S independent seeds, as in step 3 of the protocol: D1_train and D1_eval only for L1. Score the gradient-boosting reference on the same tasks.
 4. **Select and score.** Selection on D1_sel at the 5 budget-fraction checkpoints, exactly as in the protocol; scoring on D0. D1_score is scored only for the diagnostics. The harness computes D0 scores in one batch; only Tim sees them.
 5. **Read the results in order.** RQ1, then the RQ4 curves, then the diagnostics. The formulas are below.
@@ -382,7 +463,7 @@ $$
 
 The number that enters the test is the unweighted mean of $J_0(i; g)$ over the test clusters. A cluster with more tasks does not count more than a cluster with one. One primary comparison is declared in advance, in the hashed test plan: L0 against random search on $J_0$, one-sided, L0 higher. Why $J_0$: the arms are compared on the same scale the protocol elects on, with the seeds kept independent through the median, and with no model picked after the fact.
 
-Secondary metric: model performance P. For each seed k, $m^{*}(i, \tau, k)$ is the best model on D1_sel among that seed's last-iteration models, which is the model $\hat{m}(i, \tau, k, \mathrm{last})$ at the last checkpoint. The task value is the median over seeds of its score on D0. The reported P is then the mean inside each cluster and the unweighted mean over clusters, the same aggregation as $J_0$.
+Secondary metric: model performance P. For each seed k, $m^{*}(i, \tau, k)$ is the best model on D1_sel among all models that seed built, which is the model $\hat{m}(i, \tau, k, \mathrm{last})$ at the last checkpoint. The task value is the median over seeds of its score on D0. The reported P is then the mean inside each cluster and the unweighted mean over clusters, the same aggregation as $J_0$.
 
 $$
 P(i; \tau) = \operatorname{median}_{k} s(m^{*}(i, \tau, k); 0)
@@ -479,11 +560,11 @@ $$
 D(g) = \frac{1}{R} \sum_{r=1}^{R} d(r, g)
 $$
 
-We report the mean of $D(g)$ over the G clusters, its cluster-bootstrap 95% interval, the count of clusters with $D(g)$ above 0, and the one-sided sign-flip p-value. A cluster with $D(g) = 0$ stays in the flips and contributes 0. The sign-flip treats the 15 cluster differences as independent. The three folds are the check: a pooled p-value whose folds disagree in sign is not a result. P, the last-checkpoint score, is reported next to $J_0$ and is not a second test. Secondary arm p-values, if reported, carry the Holm adjustment.
+We report the mean of $D(g)$ over the G clusters, its cluster-bootstrap 95% interval, the count of clusters with $D(g)$ above 0, and the one-sided sign-flip p-value. A cluster with $D(g) = 0$ stays in the flips and contributes 0. The sign-flip treats the 15 cluster differences as independent, and they are not quite: inside a fold, the five test clusters share the same elected frameworks $L1^{*}(r)$ and $A(r)$. The sign-flip stays the pre-registered test. A pre-registered check sits beside it: a two-level bootstrap that resamples the R runs inside each fold, then the clusters, and gives a 95% interval for the mean of $D(g)$. If the sign-flip passes and that interval includes 0, the paper reports both and does not call RQ1 settled. The three folds are a second check: a pooled p-value whose folds disagree in sign is not a result. P, the last-checkpoint score, is reported next to $J_0$ and is not a second test. Secondary arm p-values, if reported, carry the Holm adjustment.
 
 With 15 paired clusters, a one-sided test at $\alpha = 0.05$ with 80% power can detect an effect of about 0.65 times the standard deviation of the per-cluster differences (normal approximation; 0.68 using the t critical value on 14 degrees of freedom). Smaller effects are unresolved. B.6 records this as the minimum detectable effect.
 
-Why this way. Pairing by task removes task difficulty. Averaging over runs takes search noise out before the cluster statistics. Random search uses the same election and the same evaluation budget, so the difference is the guided search against sampling in the declared space.
+Why this way. Pairing by task removes task difficulty. Averaging over runs takes search noise out before the cluster statistics. Random search uses the same LLM, the same election and the same cost, so the difference is guided search against independent sampling.
 
 <a id="b4"></a>
 
@@ -515,7 +596,7 @@ D1_score is used in the test phase only here. $J_0$ does not use it. The expensi
 
 When the protocol picks a model, and then a framework, does it pick a good one? Three parts: model election, optimism, and framework election.
 
-**(a) Model election.** Whether the model selected on D1_sel for a seed is among the best of its set afterwards. For $i = L1^{*}(r)$, on the window after (D1_score then D0, pooled into one MASE), the percentile of $\hat{m}(i, \tau, k, \mathrm{last})$ among $M(i, \tau, k, \mathrm{last})$, the last-iteration models of the same seed (built in that iteration only, not cumulative), defined when that set has at least 2 models.
+**(a) Model election.** Whether the model selected on D1_sel for a seed is among the best of its set afterwards. For $i = L1^{*}(r)$, on the window after (D1_score then D0, pooled into one MASE), the percentile of $\hat{m}(i, \tau, k, \mathrm{last})$ among $M(i, \tau, k, \mathrm{last})$, all models the same seed built over its whole loop (the best-so-far set at the last checkpoint), defined when that set has at least 2 models.
 
 $$
 \pi(i, \tau, k) = \frac{\#\{ m \in M(i, \tau, k, \mathrm{last}) : e(m; \mathrm{after}) > e(\hat{m}(i, \tau, k, \mathrm{last}); \mathrm{after}) \}}{|M(i, \tau, k, \mathrm{last})| - 1}
@@ -563,52 +644,106 @@ A gap that grows with $c$ for L0 and not for the no-feedback arm is overfitting 
 
 <a id="b6"></a>
 
-### B.6 Budget
+### B.6 Budget, compute and schedule
 
 The statistical unit is the cluster, and there are 15. More seeds or more repeats do not add clusters. They only make each cluster's estimate less noisy. Power for RQ1 comes from the 15 paired cluster differences.
 
 With 15 paired clusters, a one-sided test at $\alpha = 0.05$ with 80% power can detect an effect of about $0.65$ times the standard deviation of the per-cluster differences. That is the normal approximation, $(z_{0.95} + z_{0.80}) / \sqrt{15}$. Using the t critical value on 14 degrees of freedom, the minimum detectable effect is $0.68$. We write $0.65$ standard deviations in the paper as the planning number. An effect smaller than that is unresolved, and the paper says so.
 
-$R$ and $S$ are not interchangeable. $R$ is noise from the search itself, which is the larger source. $S$ is noise from training seeds. Increase $R$ before $S$. Raising $S$ mostly buys GPU time. The target is $R = 8$, $S = 5$. The minimum valid setting is $R = 3$, $S = 3$.
+$R$ and $S$ are not interchangeable. $R$ is noise from the search itself, which is the larger source. $S$ is noise from training seeds. Increase $R$ before $S$. Raising $S$ mostly buys GPU time. The target is $R = 8$, $S = 3$, $I = 10$. The minimum valid setting is $R = 3$, $S = 3$.
 
-Search cost. $E$, the final evaluation and election cost per run, is left out. The test-phase re-score of the elected frameworks is the same judgement: we treat it as small beside the search. If the smoke test shows it is not small, diagnostic re-runs are cut before $R$ is cut.
+The cost unit is the L1 run: one framework, one task, one seed, a full inner loop. L1 is an LLM agent in every arm, so L1 runs carry almost all of the tokens and all of the GPU time; L0's own tokens are small beside them.
 
 | Symbol | Meaning |
 | --- | --- |
-| $A$ | Arms. 3. Becomes 4 only if ADAS is added. |
+| $A$ | Arms. 3, all calling the LLM. |
 | $F$ | Folds. 3. |
 | $R$ | Independent search runs per arm per fold. Target 8. |
-| $S$ | Seeds per evaluation. Target 5. |
-| $I$ | Provisioned outer iterations per search run. This is the protocol's cap $T$. The example uses 30 until the smoke test replaces it. |
-| $\mathrm{Tok_{iter}}$ | LLM tokens per outer iteration. The example uses 40k. This is not the symbol $T$. |
-| $e$ | GPU minutes to evaluate one candidate framework on one seed, across all training tasks. The example uses 3. |
-| $A_{\mathrm{LLM}}$ | Arms that call the LLM. 2: L0 and no-feedback. Random search does not, because it samples the declared space without an LLM. ADAS would make this 3. |
+| $S$ | Seeds per evaluation. Target 3. |
+| $I$ | Provisioned outer iterations per search run. This is the protocol's cap $T$. Target 10. |
+| $n$ | Frameworks per outer iteration, chosen by L0. Planning value 4. |
+| $\lvert T_{\mathrm{train}} \rvert$, $\lvert T_{\mathrm{eval}} \rvert$ | Tasks per bank. 5 each. |
+| $\mathrm{Tok_{L1}}$ | LLM tokens per L1 run. Planning value 50k. |
+| $e$ | GPU minutes to evaluate one framework on one seed across the 5 training tasks. Planning value 3. |
 
 $$
 N = A \cdot F \cdot R
 $$
 
 $$
-H \approx N \cdot I \cdot S \cdot e / 60
+L = N \cdot n \cdot S \cdot \bigl( I \cdot \lvert T_{\mathrm{train}} \rvert + \lvert T_{\mathrm{eval}} \rvert \bigr)
 $$
 
 $$
-\mathrm{Tok} \approx A_{\mathrm{LLM}} \cdot F \cdot R \cdot I \cdot \mathrm{Tok_{iter}}
+H \approx N \cdot n \cdot S \cdot (I + 1) \cdot e / 60
 $$
 
-$H$ is GPU hours. Divide by the number of GPUs, or by how many jobs fit on one GPU at once. API cost is $\mathrm{Tok}$ times the blended price. Agent loops send mostly input, so prompt caching cuts it. The example uses about \$3–6 per million tokens.
+$$
+\mathrm{Tok} \approx L \cdot \mathrm{Tok_{L1}}
+$$
 
-Worked example. Assumptions, to be replaced by the smoke test: $I = 30$, $\mathrm{Tok_{iter}} \approx 40\mathrm{k}$, $e \approx 3$ minutes. Days on one 3090 is $H / 24$, one job filling the GPU.
+$L$ is the number of L1 runs in the search, $H$ the GPU hours, $\mathrm{Tok}$ the tokens. API cost is $\mathrm{Tok}$ times the blended price of the pinned model, about \$0.14 per million input and \$0.28 per million output tokens; we plan with \$0.15 per million blended, before any cache discount.
 
-| Setting | R | S | Runs N | GPU-h | Days on 1×3090 | Tokens | API cost (≈\$3–6/M) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Minimum valid | 3 | 3 | 27 | ~120 | ~5 | ~22M | ~\$70–130 |
-| Comfortable | 5 | 3 | 45 | ~200 | ~8–9 | ~36M | ~\$110–220 |
-| Strong, the target | 8 | 5 | 72 | ~540 | ~22 | ~58M | ~\$170–350 |
+Worked example, with the planning values above. Days on one 3090 is $H / 24$, one GPU kept fully busy.
 
-The first measurement is the smoke test, of $e$ and $\mathrm{Tok_{iter}}$. Every number in the table depends on those two. ADAS is added only when the measured cost of the strong setting still fits. Adding it sets $A = 4$ and $A_{\mathrm{LLM}} = 3$, and scales $N$, $H$ and $\mathrm{Tok}$ by that change. It is not in the table above.
+| Setting | R | S | I | Runs N | L1 runs L | GPU-h | Days on 1×3090 | Tokens | API cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Minimum valid | 3 | 3 | 10 | 27 | ~18k | ~180 | ~7 | ~0.9B | ~\$135 |
+| Comfortable | 5 | 3 | 10 | 45 | ~30k | ~300 | ~12 | ~1.5B | ~\$220 |
+| **The target** | 8 | 3 | 10 | 72 | ~48k | ~475 | ~20 | ~2.4B | ~\$360 |
 
-> **Budget.** Target $R = 8$, $S = 5$, three arms, once $e$ and $\mathrm{Tok_{iter}}$ are measured. The table is an upper picture under the example assumptions, not a request for 360 runs.
+Beside the search: the pilot (about 5 L0 and 5 random-search runs on one fold, about 65 GPU-h), and the test phase (elected frameworks on the test tasks, the RQ3 re-runs on the training and election tasks, the RQ4 points and the zero-search reference: about 7k L1 runs, about 70 GPU-h). The whole study is about 600 GPU-hours and about \$450 of API under the planning values.
+
+Two planning values can move these numbers severalfold, and the smoke test measures both: $\mathrm{Tok_{L1}}$ (an agent that re-sends its context can use several times more; prompt caching cuts the price) and $e$ (many forecasting models run on CPU, which makes it smaller). Wall-clock time is the binding constraint: the target fits in about three weeks only with about ten L1 runs in parallel, within the API rate limit.
+
+> **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 600 GPU-hours and \$450 of API under the planning values, replaced by the smoke test's measurements before the plan is hashed.
+
+**Compute and schedule.** Everything runs in one LXC container with RTX 3090 GPUs on the NICS-EFC cluster (10.1.3.43): one GPU until 6 December 2026, four GPUs from 7 to 19 December 2026, requested dedicated. All runs and the test phase end on 19 December 2026. Writing continues afterwards, from results already frozen.
+
+| Dates | Phase | GPU-h | GPUs |
+| --- | --- | --- | --- |
+| 28 Nov – 6 Dec | Harness, data snapshot, smoke test | small | 1 |
+| 7 – 8 Dec | Pilot (about 5 L0 and 5 random-search runs, one fold) | ~65 | 4 |
+| 9 Dec | Test plan hashed | – | – |
+| 9 – 16 Dec | Search, 72 runs | ~475 | 4 |
+| 17 – 18 Dec | Test phase | ~70 | 4 |
+| 19 Dec | Buffer; registry frozen and copied off the server | – | – |
+
+Four GPUs for the search come from 475 GPU-hours in 7 days at about 70% use. An L1 run spends most of its time waiting for the LLM, so the real limit is parallelism: about 50 L1 runs at once, about 12 per GPU, about 32 CPU cores and 64 GB of RAM (within the container's cap of half the host's RAM), and an API limit that allows about 50 requests at once. The fallback is fixed now, not after seeing results: if the smoke test's measurements do not fit this schedule at R = 8, the plan is hashed at the largest R that fits, down to the floor R = 3. The end date does not move.
+
+**Sandbox.** The container is LXC, where Docker with GPUs needs extra setup, so the sandbox uses the operating system directly. The agents (L0 and L1) run as a separate Linux user. That user can read only the hashed, read-only snapshot of D1_train and D1_eval, and can write only to its own work directory. A firewall rule on that user allows outbound HTTPS to the Model Studio endpoint and nothing else. The harness runs as a different user, holds D1_sel, D1_score and D0 in a directory the agent user cannot read, and does all selection and scoring. The smoke test's sandbox probe checks all three from the agent user's side.
+
+**Storage.** The registry, the models and the data snapshot live on the container's private local disk (`/share/<username>-local`), never on network storage, which does not take many small files, and never on `/share/public-local`, which is wiped weekly. The cluster has no backups: the hashes, the hashed test plan, the data snapshot and the registry index are copied off the server daily, and the full registry once at the freeze.
+
+<a id="b7"></a>
+
+### B.7 What we report whatever RQ1 shows
+
+Why we need it. With 15 clusters, RQ1 can end unresolved, and a paper whose only claim is unresolved has nothing to say. Two measurements give the paper a result in every outcome. Both are fixed in the test plan, computed from numbers the experiment already produces, and interpreted in the paper. They are measurements with cluster-bootstrap intervals, not further tests, and they do not touch the primary comparison.
+
+**1. What the RQ1 interval rules out.** The test plan fixes a smallest effect of interest δ, in units of s, before any run. We report the mean of $D(g)$ with its one-sided 95% cluster-bootstrap upper bound, and read it in one of three ways:
+
+- the sign-flip passes: L0 is more efficient than random search (the claim);
+- the upper bound is below δ: guided search does not beat random search by δ or more, at this budget, on these clusters. That is a finding, in the line of earlier results that random sampling matches meta-search, now under a sealed test;
+- otherwise: unresolved, and the paper says so with the interval.
+
+The same reading is given for L0 against no-feedback.
+
+δ is fixed at $\log(1.05) \approx 0.049$: a 5% reduction in MASE, the smallest gain a practitioner would act on. If the pilot shows that the interval cannot reach δ at the hashed R, the paper states the smallest gain the design could rule out, next to δ.
+
+**2. How much a naive evaluation overstates.** Most studies of design search report the score of the elected design on tasks and periods the search could reach. We measure, for each arm, how far that number is from the sealed one, and whether the gap between arms survives the seal. Three quantities, per run r and arm a, with $L1^{*}_a(r)$ the framework arm a elected:
+
+- **Overstatement from the tasks.** The election score against the sealed score: $J_{\mathrm{sel}}(L1^{*}_a(r); T_{\mathrm{eval}}) - J_0(L1^{*}_a(r); T_{\mathrm{test}})$, and the same with the search score $J_{\mathrm{sel}}(L1^{*}_a(r); T_{\mathrm{train}})$ in place of the election score. This is $G(r)$ of RQ2 (c), reported for every arm.
+- **Overstatement of the arm gap.** The gap between L0 and random search as a naive study would report it, $J_{\mathrm{sel}}(L1^{*}_{\mathrm{L0}}(r); T_{\mathrm{eval}}) - J_{\mathrm{sel}}(L1^{*}_{\mathrm{RS}}(r); T_{\mathrm{eval}})$, next to the sealed gap $D$ of RQ1. If the naive gap is positive and the sealed gap is not, the seal is what changes the conclusion.
+- **Overstatement from the period.** On the test tasks, the same framework scored before the cutoff (D1_score) and after it (D0), net of the plain change of period measured by the gradient-boosting reference, which never saw an LLM:
+
+$$
+\Delta_{\mathrm{time}}(a, r, \tau) = \bigl[ J_{\mathrm{score}}(L1^{*}_a(r); \tau) - J_0(L1^{*}_a(r); \tau) \bigr] - \bigl[ s(\mathrm{GBM}; \mathrm{score}) - s(\mathrm{GBM}; 0) \bigr]
+$$
+
+$J_{\mathrm{score}}$ is $J_0$ with D1_score as the scoring window; D1_score is already scored in the test phase. A positive value means LLM-built frameworks do relatively better on the period the model could have seen than on the period it could not. It mixes possible memorisation with any regime change that affects LLM-built models and the tree differently, and the paper says so.
+
+These are read together. If RQ1 holds and the overstatements are small, the claim stands and the seal costs nothing. If RQ1 holds only under the naive numbers, the paper's result is that the seal changes the conclusion. If RQ1 is null, the paper reports what it rules out and how much a naive evaluation would have claimed.
 
 <a id="reg"></a>
 
@@ -616,9 +751,9 @@ The first measurement is the smoke test, of $e$ and $\mathrm{Tok_{iter}}$. Every
 
 Why we need it. $J_{\mathrm{sel}}$ needs the models saved at each budget checkpoint, the reproducibility check re-runs saved models, and the test phase re-runs saved frameworks. So at every stage we must retrieve a model or framework knowing exactly where it came from: which meta-run, which iteration, which framework, which task, which seed, which checkpoint. Without that, we end the experiment with a pile of objects of unknown origin, and we cannot answer the research questions.
 
-How it works. Every model is saved with an immutable identity written at save time, not afterwards: run / step / framework / task / seed / checkpoint / model, plus the parent framework hash and a content hash. Nothing changes inside L1's loop at a checkpoint. The harness, outside L1, snapshots the models built in iteration $t(c)$ and stores them as the set $M(i, \tau, k, c)$. $t(c)$ is the last L1 iteration completed when spent budget first reaches fraction c; the first and last L1 iterations are checkpoints by definition. The five values of c are the first L1 iteration, 1/3, 1/2 and 2/3 of the budget, and the last L1 iteration. Frameworks for the test phase are saved as re-runnable objects (code, prompts, pinned LLM version and its training cutoff, temperature, budget, container), all hashed. L0's final report is saved and hashed per run, before the test phase. All of that lives in a single registry, the only way to retrieve anything. Before the test phase, we freeze the registry and run a retrieval check: for example, fetch every saved model of framework i at step t of run r, and the saved $L1^{*}(r)$ of every run. If a lookup fails, we do not start the test phase.
+How it works. Every model is saved with an immutable identity written at save time, not afterwards: run / step / framework / task / seed / checkpoint / model, plus the parent framework hash and a content hash. Nothing changes inside L1's loop at a checkpoint. The harness, outside L1, snapshots all models built up to iteration $t(c)$ and stores them as the set $M(i, \tau, k, c)$. $t(c)$ is the last L1 iteration completed when spent budget first reaches fraction c; the first and last L1 iterations are checkpoints by definition. The five values of c are the first L1 iteration, 1/3, 1/2 and 2/3 of the budget, and the last L1 iteration. Frameworks for the test phase are saved as re-runnable objects (code, prompts, pinned LLM version and its training cutoff, temperature, budget, container), all hashed. L0's final report is saved and hashed per run, before the test phase. All of that lives in a single registry, the only way to retrieve anything. Before the test phase, we freeze the registry and run a retrieval check: for example, fetch every saved model of framework i at step t of run r, and the saved $L1^{*}(r)$ of every run. If a lookup fails, we do not start the test phase.
 
-Why this design. Identity written at save time cannot be guessed later. One registry means one source of truth. The retrieval check catches missing links while we can still refuse to open the seal. A control-center web app can sit on top of this registry later for visual navigation; the registry has to be right first.
+Why this design. Identity written at save time cannot be guessed later. One registry means one source of truth. It lives on the container's private local disk and is copied off the server (B.6), because the cluster keeps no backups and a lost registry cannot prove the seal held. The retrieval check catches missing links while we can still refuse to open the seal. A control-center web app can sit on top of this registry later for visual navigation; the registry has to be right first.
 
 | Field | What it records |
 | --- | --- |
@@ -627,7 +762,7 @@ Why this design. Identity written at save time cannot be guessed later. One regi
 | framework | Framework id and content hash; for saved frameworks, the full re-runnable object |
 | task | Task id and which bank (T_train / T_eval / T_test) |
 | seed | Seed index k |
-| checkpoint | c and $t(c)$: first L1 iteration, 1/3, 1/2 or 2/3 of the budget, or last L1 iteration; the snapshot holds only models built in iteration $t(c)$ |
+| checkpoint | c and $t(c)$: first L1 iteration, 1/3, 1/2 or 2/3 of the budget, or last L1 iteration; the snapshot holds all models built up to iteration $t(c)$ |
 | model | Model id and content hash; whether a re-run was bit-identical |
 | parent | Hash of the parent framework that produced it |
 | L0 report | L0's final report for the run, hashed; T_train information only |
@@ -639,10 +774,12 @@ Why this design. Identity written at save time cannot be guessed later. One regi
 
 > **Settled, 27 Nov. This supersedes the six-arm list, the "reusable framework" sentence, the R = 20 rule, and the budget B = 3 · R · 6 · (B_run + B_test) + B_pilot.** The claim is the method: guided LLM search against equal-budget random search, on data sources the search never saw. The protocol is the instrument. Primary test: RQ1, L0 against random search on $J_0$, out of cluster. Mechanism: RQ4, feedback against no feedback over iterations. RQ2 and RQ3 are diagnostics, one analysis section and the appendix. Arms: L0, no-feedback, random search. ADAS only if R = 8 and S = 5 still fit. Absolute reference: one gradient-boosting pipeline, reported, not tested. Foundation models are out because of pretraining overlap. The pinned LLM needs a published training cutoff strictly before 2025-07-01; no model is pinned yet. Budget target R = 8, S = 5, after the smoke test measures e and tokens per iteration. Minimum detectable effect about 0.65 standard deviations of the per-cluster differences. Later on 27 Nov: the score is $-\log(\mathrm{MASE}/\mathrm{MASE_{naive}})$; a failure scores $-\log 2$, with a $\times 1.5$ and $\times 4$ sensitivity; $J_0$ averages the five checkpoints (efficient under the budget); empty checkpoints carry forward; tied checkpoints share a score; the sign-flip is one-sided in a pre-registered direction and secondary arm p-values use Holm; the gradient-boosting grid is fixed; leaving out foundation models is stated as a limit on external validity. Same day, cluster groups: frequencies locked for all 15; MASE m is 24 for every hourly series, 7 for daily, 5 for TREASURY, 52 for weekly; lag 168 is an alternative baseline; no difficulty measure was used. Groups in B.2a.
 
+> **Settled, later on 27 Nov.** The question and the claim both say "more efficient under a fixed budget". Why forecasting: it is the setting where the test can be sealed in time against the LLM's pretraining. Two results are reported whatever RQ1 shows (B.7): what the RQ1 interval rules out against δ, and how much a naive evaluation overstates. Pinned LLM: `deepseek-v4-flash-0731` on Alibaba Model Studio, cutoff about May 2025, for L0 and L1; contamination is handled at three levels (model cutoff, sandboxed access, series rule). Selection at a checkpoint is best so far (cumulative); the carry-forward rule is gone. L0 chooses n and edits L1's context shape, search method over models and training method. L0 and no-feedback send their last-iteration frameworks to election; random search sends the top n of everything it evaluated, by $J_{\mathrm{sel}}$ on T_train. Then: random search is the same LLM writing frameworks independently, best picked on T_train; no-feedback sees its own earlier frameworks but no scores; budgets are matched in cost (B_run, L0 tokens included), and random search spends what the paired L0 run spent; a hand-written zero-search framework is reported beside the gradient-boosting reference; ADAS and evolutionary top-k are out. Budget target R = 8, S = 3, I = 10: about 600 GPU-hours and \$450 of API under planning values. δ = log 1.05; a two-level bootstrap (runs within fold, then clusters) is a pre-registered check beside the sign-flip; the pilot reports whether the T_train feedback carries signal above seed noise. Windows and origins: H = 24 / 7 / 5 / 4 by frequency; non-overlapping origins with stride H, except hourly at 5 days; gap H; D1 starts fixed per frequency (FLUNET 2010, TREASURY 2023-02-14); floor 10 and target 20 origins in D1_sel; D0 has 12 monthly origins from 2025-07-01 to 2026-06-30. Models expose fit and predict; the harness refits once per window and rolls forward. Structural gaps are never scored; one declared disruption period (FLUNET 2020-W10 to 2021-W26) is not scored. Agents' interface fixed (tools, data calls, limits, T_1 in 6–20, n in 2–6, temperature 0.7 with a best-effort seed, shared starting context, framework format). HW-1 specified, descriptive only. Compute: one LXC container of RTX 3090s, 1 GPU until 6 Dec, 4 GPUs from 7 to 19 Dec 2026; all runs end on 19 Dec; budget counted in GPU-seconds per process and tokens; sandbox by a separate Linux user, read-only snapshot and a firewall rule; environment pinned by a hashed conda lock file; registry on local disk, copied off the server daily.
+
 > **Earlier log, superseded where it conflicts with 27 Nov.** 20 Nov: three task banks; D0 never used to elect. 22 Nov: the seven-step protocol; seasonal naive, ridge reference, MASE; last-iteration frameworks to T_eval; ties to the lower budget; no harness checks inside L1 rounds; harness checks with $s = -1$ on failure and the 5% reproducibility rule; the budget as a hard cap; the smoke test. 23 Nov: select on D1_sel, score on D1_score, no cap on models; $J_{\mathrm{sel}}$ over checkpoints; the test phase on saved frameworks; RQ1 to RQ3 with their formulas; random search as the headline comparator; clusters and 3 rotating folds. 25 Nov: six searching arms (L0 with feedback, no-feedback, ADAS, AIDE, BOHB-style, random search); the rule for R (R = 20 is the planned upper bound; the pilot may lower it); the experiment measures only unseen tasks from clusters different from training, and assumes performance on unseen tasks from a training cluster; five $J_{\mathrm{sel}}$ checkpoints (first L1 iteration, 1/3, 1/2, 2/3 of budget, last L1 iteration). 26 Nov: step 6 settled (full T_1 on T_eval, one L0 pass, frameworks frozen); independent seeds, no sharing; a checkpoint is a harness snapshot of the models built in iteration $t(c)$, not cumulative; selection compares only models of the same iteration; $t(c)$ is the last L1 iteration completed when spent budget first reaches fraction c; the protocol is a single real run, and R exists only in the experiment; D0 is never used inside the protocol, even on other tasks or clusters (temporal contamination); L0 writes a final report per run, hashed, T_train only, for analysis; given 15 clusters and one task type, the paper mainly proposes a reusable experimental framework; only the 15 primary clusters are used, and clusters with higher contamination risk are excluded. Later on 26 Nov: the hand-built arm is removed; the test plan is written and hashed once, before any run, as part of the methodology; the primary metric is $J_0$ (the protocol's $J_{\mathrm{sel}}$ formula with D0 as the scoring window), declared in advance to avoid multiple testing; the secondary metric is P (mean over tasks of the median over seeds of the D0 score of each seed's best last-iteration model on D1_sel); D1_score in the test phase is only for RQ2; D1 is split 50/20/15/15 with a gap of about one forecast horizon, with one fixed D0 start (2025-07-01) and the same D0 length for every task; L0 may overfit D1_sel through the T_train feedback, so it only sees T_train results, the election is on T_eval, RQ3 reports the $J_{\mathrm{sel}}$ gap between T_train and T_eval over the outer iterations, and D1_score is never used for selection; L0 chooses T_1 and T within its budget caps, and the checkpoints and the RQ4 points are budget fractions, so there is no rule on T; the budget formula is B = 3 · R · 6 · (B_run + B_test) + B_pilot.
 
 - **Q-folds — Cluster lists for groups A, B and C.** *(Settled, 27 Nov)* A = ARXIV, ENERGINET, GIOS, TREASURY, ZENODO. B = BFE, MUENCHEN_RAD, STACKEX, WATERINFO_VL, XVPCA. C = FLUNET, IRCEL, LYFT, RIVM, TOR. A has no weekly cluster. Details in B.2a.
-- **Q-model — Pin the LLM.** *(Open)* The published training cutoff must be strictly before 2025-07-01. Checked 27 Nov 2026: the current Claude lineup does not clear that gate. Re-read the vendor page on the day the model is pinned, and write the id, the cutoff, and the URL into the registry.
+- **Q-model — Pin the LLM.** *(Settled, 27 Nov)* `deepseek-v4-flash-0731` on Alibaba Model Studio (Singapore), documented cutoff about May 2025, for L0 and L1. Write the id, the cutoff and the vendor URL into the registry on the day of the first run.
 
 <a id="g"></a>
 
@@ -660,20 +797,20 @@ Terms in the order they are first used.
 | Harness | Plain code that holds the windows, selects models and does all scoring |  |
 | Budget | Hard caps (GPU-hours, LLM tokens) enforced by the harness: one per L1 run, and B_run for a whole run of the protocol | B_run |
 | Iteration | One round of L0. The test plan provisions a cap I, which the protocol calls T. L0 may stop early and does not continue past the cap | t, T, I |
-| Seed | One independent L1 run for a framework, with its own context. S is fixed in the test plan; the target is 5. Seeds never share information | k, S |
-| Checkpoint | Harness snapshot, outside L1, of the models built in iteration $t(c)$; nothing in L1's loop changes there; five values of c: first L1 iteration, 1/3, 1/2, 2/3 of the budget, last L1 iteration | c |
+| Seed | One independent L1 run for a framework, with its own context. S is fixed in the test plan; the target is 3. Seeds never share information | k, S |
+| Checkpoint | Harness snapshot, outside L1, of all models built up to iteration $t(c)$; nothing in L1's loop changes there; five values of c: first L1 iteration, 1/3, 1/2, 2/3 of the budget, last L1 iteration | c |
 | Checkpoint iteration | The last L1 iteration completed when spent budget first reaches fraction c; first and last iterations are checkpoints by definition | $t(c)$ |
 | Model list | All models of framework i on task $\tau$ and seed k, over the whole L1 loop | $M(i, \tau, k)$ |
-| Model set at checkpoint | Models of that run built in iteration $t(c)$ only, not cumulative; selection compares only these | $M(i, \tau, k, c)$ |
+| Model set at checkpoint | All models of that run built up to iteration $t(c)$: cumulative, best so far; selection compares these | $M(i, \tau, k, c)$ |
 | Meta-run | Used only in the experiment: one repetition of the protocol, ending in one elected framework. Target R = 8 per arm per fold. R is search noise; it does not add clusters | r, R |
 | Test plan | Hashed after the smoke test and the pilot power check. Fixes the arms, R, S, the iteration cap, the season lengths, the score, the failure multiplier, the gradient-boosting grid, the one-sided direction, and the Holm family |  |
-| Experiment budget | N = A · F · R search runs. GPU hours H ≈ N · I · S · e / 60. Tokens ≈ A_LLM · F · R · I · Tok_iter, with A_LLM = 2. Target R = 8, S = 5. Final election cost left out | H, Tok |
+| Experiment budget | N = A · F · R search runs. L1 runs L = N · n · S · (I · |T_train| + |T_eval|). GPU hours H ≈ N · n · S · (I + 1) · e / 60. Tokens ≈ L · Tok_L1. Target R = 8, S = 3, I = 10 | H, Tok |
 | T_train, T_eval, T_test | Search tasks; election tasks; experiment-only tasks | $\mathcal{T}$ |
 | D1_sel | Third D1 window (15% of D1); models are selected here; frameworks are not elected here | sel |
-| D1_score | Fourth D1 window (15% of D1), at least one horizon long; in the protocol, the selected model is scored here for $J_{\mathrm{sel}}$; in the test phase, used only for RQ2 | score |
+| D1_score | Fourth D1 window (15% of D1), ending before 2025-07-01; in the protocol, the selected model is scored here for $J_{\mathrm{sel}}$; in the test phase, used only for RQ2 | score |
 | Window after | D1_score followed by D0, pooled into one MASE; experiment only | after |
 | Score | $-\log(e(m; w) / e(\mathrm{base}; w))$; 0 matches seasonal naive, positive is better. A failure is scored as $-\log 2$. e is MASE | $s(m; w)$ |
-| Selected model | Best on D1_sel among the models built in iteration $t(c)$. An empty checkpoint carries forward the last valid model | $\hat{m}(i, \tau, k, c)$ |
+| Selected model | Best on D1_sel among all models built up to iteration $t(c)$ (best so far). No valid model yet: failure value | $\hat{m}(i, \tau, k, c)$ |
 | Primary metric $J_0$ | $J_{\mathrm{sel}}$ with D0 as the scoring window: median over seeds of the mean over the 5 checkpoints, mean over tasks inside the cluster, then the unweighted mean over clusters. Averages the whole budget, not the final model | $J_0$(i; g) |
 | Secondary metric P | Last-checkpoint score only, aggregated the same way. Not a test | P |
 | $J_{\mathrm{sel}}$ | Same average as $J_0$, scored on D1_score. Elects the framework. Measures efficiency under the budget | $J_{\mathrm{sel}}(i; \mathcal{T})$ |
@@ -689,7 +826,7 @@ Terms in the order they are first used.
 | Bootstrap interval | 95% interval from resampling clusters with replacement and recomputing the mean |  |
 | Sign-flip test | One-sided. Direction pre-registered: L0 higher than the other arm. Share of the $2^G$ sign flips whose mean is at least the observed one. A zero difference stays in and counts as 0. Secondary arm p-values are Holm-adjusted |  |
 | RQ1 difference | Per-cluster mean of the task-level $J_0$ of L0's framework minus random search's, averaged over runs | $d(r, g)$, $D(g)$ |
-| Model percentile | Share of the other last-iteration models of the same seed that the selected model beats on the window after; 0.5 is chance | $\pi(i, \tau, k)$ |
-| Optimism | Score drop from D1_score to D0 of the selected last-iteration model, minus that of the other last-iteration models of the same seed | $O(i, \tau, k)$ |
+| Model percentile | Share of the other models of the same seed (all models it built) that the selected model beats on the window after; 0.5 is chance | $\pi(i, \tau, k)$ |
+| Optimism | Score drop from D1_score to D0 of the model selected at the last checkpoint, minus that of the other models of the same seed | $O(i, \tau, k)$ |
 | Election gap | $J_{\mathrm{sel}}(L1^{*}(r); T_{\mathrm{eval}})$ − $J_0(L1^{*}(r); T_{\mathrm{test}})$, as a distribution over runs | $G(r)$ |
 | Framework at iteration t | The framework that would be elected among iteration t's frameworks by $J_{\mathrm{sel}}$; then measured by $J_0$ on T_test for RQ4 | $L1^{*}(r, t)$ |
