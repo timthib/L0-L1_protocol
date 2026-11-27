@@ -1,0 +1,304 @@
+{
+  "assignment": {
+    "ARXIV": "A",
+    "BFE": "B",
+    "ENERGINET": "A",
+    "FLUNET": "C",
+    "GIOS": "A",
+    "IRCEL": "C",
+    "LYFT": "C",
+    "MUENCHEN_RAD": "B",
+    "RIVM": "C",
+    "STACKEX": "B",
+    "TOR": "C",
+    "TREASURY": "A",
+    "WATERINFO_VL": "B",
+    "XVPCA": "B",
+    "ZENODO": "A"
+  },
+  "balance": {
+    "domain": {
+      "counts": {
+        "A": {
+          "air": 1,
+          "economics": 1,
+          "energy": 1,
+          "health": 0,
+          "hydrology": 0,
+          "mobility": 0,
+          "web": 2
+        },
+        "B": {
+          "air": 1,
+          "economics": 0,
+          "energy": 1,
+          "health": 0,
+          "hydrology": 1,
+          "mobility": 1,
+          "web": 1
+        },
+        "C": {
+          "air": 2,
+          "economics": 0,
+          "energy": 0,
+          "health": 1,
+          "hydrology": 0,
+          "mobility": 1,
+          "web": 1
+        }
+      },
+      "expected_per_group": {
+        "air": 1.3333333333333333,
+        "economics": 0.3333333333333333,
+        "energy": 0.6666666666666666,
+        "health": 0.3333333333333333,
+        "hydrology": 0.3333333333333333,
+        "mobility": 0.6666666666666666,
+        "web": 1.3333333333333333
+      },
+      "sum_squared_deviation": 4.666666666666667
+    },
+    "frequency": {
+      "counts": {
+        "A": {
+          "business-daily": 1,
+          "daily": 2,
+          "hourly": 2,
+          "weekly": 0
+        },
+        "B": {
+          "business-daily": 0,
+          "daily": 3,
+          "hourly": 1,
+          "weekly": 1
+        },
+        "C": {
+          "business-daily": 0,
+          "daily": 2,
+          "hourly": 2,
+          "weekly": 1
+        }
+      },
+      "expected_per_group": {
+        "business-daily": 0.3333333333333333,
+        "daily": 2.3333333333333335,
+        "hourly": 1.6666666666666667,
+        "weekly": 0.6666666666666666
+      },
+      "sum_squared_deviation": 2.666666666666667
+    }
+  },
+  "best_score": 7.333333333333332,
+  "chosen_score": 7.333333333333334,
+  "clusters": [
+    {
+      "alt_baseline_lag": 168,
+      "domain": "energy",
+      "frequency": "hourly",
+      "frequency_note": "",
+      "grade": "borderline",
+      "id": "ENERGINET",
+      "m": 24,
+      "series": "DK1 gross electricity consumption (MWh)"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "energy",
+      "frequency": "weekly",
+      "frequency_note": "",
+      "grade": "clean-low",
+      "id": "BFE",
+      "m": 52,
+      "series": "Swiss hydro reservoir energy content (GWh, Sunday 24:00)"
+    },
+    {
+      "alt_baseline_lag": 168,
+      "domain": "air",
+      "frequency": "hourly",
+      "frequency_note": "",
+      "grade": "clean-medium",
+      "id": "IRCEL",
+      "m": 24,
+      "series": "NO2, Brussels Arts-Loi (41B001)"
+    },
+    {
+      "alt_baseline_lag": 168,
+      "domain": "air",
+      "frequency": "hourly",
+      "frequency_note": "",
+      "grade": "clean-medium",
+      "id": "RIVM",
+      "m": 24,
+      "series": "NO2, Wekerom-Riemterdijk (NL10738)"
+    },
+    {
+      "alt_baseline_lag": 168,
+      "domain": "air",
+      "frequency": "hourly",
+      "frequency_note": "",
+      "grade": "clean-medium",
+      "id": "GIOS",
+      "m": 24,
+      "series": "PM10, Dzierżoniów ul. Piłsudskiego"
+    },
+    {
+      "alt_baseline_lag": 168,
+      "domain": "air",
+      "frequency": "hourly",
+      "frequency_note": "",
+      "grade": "borderline",
+      "id": "XVPCA",
+      "m": 24,
+      "series": "NO2, Manlleu, Osona (08112003)"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "economics",
+      "frequency": "business-daily",
+      "frequency_note": "",
+      "grade": "borderline",
+      "id": "TREASURY",
+      "m": 5,
+      "series": "Daily Treasury Statement, withheld individual/FICA taxes ($M)"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "web",
+      "frequency": "daily",
+      "frequency_note": "UTC day, counted from events",
+      "grade": "clean-medium",
+      "id": "STACKEX",
+      "m": 7,
+      "series": "New questions on gis.stackexchange.com"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "web",
+      "frequency": "daily",
+      "frequency_note": "UTC day, counted from events",
+      "grade": "clean-low",
+      "id": "ARXIV",
+      "m": 7,
+      "series": "eess.SP submissions including cross-lists, by submission date"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "web",
+      "frequency": "daily",
+      "frequency_note": "",
+      "grade": "clean-medium",
+      "id": "ZENODO",
+      "m": 7,
+      "series": "daily new records"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "web",
+      "frequency": "daily",
+      "frequency_note": "",
+      "grade": "borderline",
+      "id": "TOR",
+      "m": 7,
+      "series": "Directly connecting relay users, all countries"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "mobility",
+      "frequency": "daily",
+      "frequency_note": "",
+      "grade": "borderline",
+      "id": "LYFT",
+      "m": 7,
+      "series": "Divvy trips (T24)"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "mobility",
+      "frequency": "daily",
+      "frequency_note": "",
+      "grade": "borderline",
+      "id": "MUENCHEN_RAD",
+      "m": 7,
+      "series": "Hirschgarten bike counts"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "hydrology",
+      "frequency": "daily",
+      "frequency_note": "",
+      "grade": "clean-low",
+      "id": "WATERINFO_VL",
+      "m": 7,
+      "series": "Gete at Budingen discharge"
+    },
+    {
+      "alt_baseline_lag": null,
+      "domain": "health",
+      "frequency": "weekly",
+      "frequency_note": "",
+      "grade": "clean-low",
+      "id": "FLUNET",
+      "m": 52,
+      "series": "FluNet France (T28)"
+    }
+  ],
+  "difficulty": "not available; not used",
+  "groups": {
+    "A": [
+      "ARXIV",
+      "ENERGINET",
+      "GIOS",
+      "TREASURY",
+      "ZENODO"
+    ],
+    "B": [
+      "BFE",
+      "MUENCHEN_RAD",
+      "STACKEX",
+      "WATERINFO_VL",
+      "XVPCA"
+    ],
+    "C": [
+      "FLUNET",
+      "IRCEL",
+      "LYFT",
+      "RIVM",
+      "TOR"
+    ]
+  },
+  "m_rule": {
+    "business-daily": 5,
+    "daily": 7,
+    "hourly": 24,
+    "hourly_alt_baseline_lag": 168,
+    "weekly": 52
+  },
+  "optimal_assignments": 672,
+  "score_dimensions": [
+    "domain",
+    "frequency"
+  ],
+  "seed": 20261127,
+  "suggested_frequency_split": {
+    "A": {
+      "business-daily": 1,
+      "daily": 2,
+      "hourly": 2,
+      "weekly": 0
+    },
+    "B": {
+      "business-daily": 0,
+      "daily": 3,
+      "hourly": 1,
+      "weekly": 1
+    },
+    "C": {
+      "business-daily": 0,
+      "daily": 2,
+      "hourly": 2,
+      "weekly": 1
+    }
+  },
+  "suggested_optimal": 56,
+  "valid_assignments": 16380
+}
