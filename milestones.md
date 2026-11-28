@@ -1,0 +1,401 @@
+# Milestones: from the validated methodology to frozen results
+
+Status on 28 Nov 2026: the methodology is validated and nothing is built yet. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
+
+`methodology.md` is the reference. Section names below (B.6, "Smoke test", etc.) point into it. Where this file simplifies, the methodology wins.
+
+Each milestone states:
+- **Goal**: what is true once it is done.
+- **Why**: what goes wrong without it.
+- **Work**: what has to be built or run.
+- **Gate**: the check that must pass before anything that depends on it starts.
+- **Output**: the files or artifacts it leaves behind.
+- **Depends on**: which milestones must be done first.
+
+```mermaid
+flowchart LR
+    M0[M0 Freeze method] --> M1[M1 Risk probes]
+    M0 --> M2[M2 Data snapshot]
+    M1 --> M3[M3 Harness]
+    M2 --> M3
+    M1 --> M4[M4 Agents and arms]
+    M3 --> M6[M6 Smoke test]
+    M4 --> M6
+    M5[M5 Analysis code and status view] --> M8
+    M6 --> M7[M7 Pilot]
+    M7 --> M8[M8 Hash test plan]
+    M8 --> M9[M9 Search]
+    M9 --> M10[M10 Freeze and retrieval check]
+    M10 --> M11[M11 Test phase]
+    M11 --> M12[M12 Read and write]
+```
+
+## Calendar
+
+| Dates | Milestone | GPUs | Gate in one line |
+| --- | --- | --- | --- |
+| 28 Nov | M0 Freeze the method | – | Methodology committed and tagged |
+| 28–29 Nov | M1 Risk probes | 1 | ~50 parallel LLM calls work; sandbox holds |
+| 28 Nov – 1 Dec | M2 Data snapshot | – | ≥ 10 origins in D1_sel per kept task; snapshot hashed |
+| 29 Nov – 5 Dec | M3 Harness | 1 | One unit test per protocol rule, all passing |
+| 29 Nov – 5 Dec | M4 Agents and arms | 1 | One tiny run of each arm, end to end |
+| 29 Nov – 6 Dec | M5 Analysis code, status view | – | Analysis runs on a synthetic registry |
+| 5–6 Dec | M6 Smoke test | 1 | All 14 rows pass; real costs replace planning values |
+| 7–8 Dec | M7 Pilot | 4 | Seed and run noise gates pass at the chosen S and R |
+| 9 Dec | M8 Hash the test plan | – | Plan and analysis code hashed |
+| 9–16 Dec | M9 Search | 4 | 3 arms × 3 folds × R runs finished |
+| 17 Dec | M10 Freeze and retrieval check | – | Every lookup succeeds and its hash matches |
+| 17–18 Dec | M11 Test phase | 4 | D0 scored in one batch |
+| 19 Dec → | M12 Read and write | – | Submission |
+
+M1 and M2 run in parallel. M3 and M4 are the critical path: if they slip past 5 Dec, the smoke test eats into the 4-GPU window.
+
+---
+
+## M0 · Freeze the method (28 Nov)
+
+**Goal.** One fixed, versioned methodology that every later step points to.
+
+**Why.** The test plan (M8) and the paper both cite the methodology. If the text keeps moving, nobody can say which version a run followed.
+
+**Work.** Commit `methodology.md` with the 28 Nov updates. Tag the commit, for example `methodology-v1`. Clone the repository onto the server's private local disk.
+
+**Gate.** The tag exists, and the server clone is at that commit.
+
+**Output.** A git tag. The repository at `/share/<USERNAME>-local/l0l1/repo`.
+
+**Depends on.** Nothing.
+
+---
+
+## M1 · Check the biggest risks first (28–29 Nov)
+
+**Goal.** Know, before building anything, whether the machine, the LLM endpoint and the sandbox can support the plan.
+
+**Why.** Three things could break the schedule and would be found too late if we built first:
+- the LLM endpoint may not sustain ~50 parallel calls from the lab network;
+- the LXC container may not allow per-run CPU limits (cgroups) or per-user firewall rules;
+- the pinned snapshot may be unavailable, or may not report tokens.
+
+Each one is cheap to test now and expensive to discover on 6 Dec.
+
+**Work.**
+1. **Container inventory:** OS, GPUs, driver, cores, RAM, disk paths and free space, sudo.
+2. **LLM endpoint** (Model Studio, Singapore, `deepseek-v4-flash-0731`):
+   - one call;
+   - token usage reported per call;
+   - whether the `seed` and `temperature` parameters are accepted;
+   - a concurrency ramp at 1, 10, 25, 50 and 75 parallel calls, with latency p50/p95, error rate and rate-limit responses.
+3. **Resource limits:** can each L1 run get its own cgroup with `cpu.max`, `memory.max` and a readable `cpu.stat`? If not, does the fallback work (`prlimit` + `psutil` + `taskset`)? Can GPU time be measured per process?
+4. **Sandbox:**
+   - create the agent user and the harness user;
+   - check that the agent user cannot read the harness directory and cannot reach the internet except the LLM endpoint;
+   - check that it can write only to its own work directory.
+5. **A report** with go / no-go per item and the measured numbers.
+
+**Gate.**
+- About 50 parallel calls succeed at usable latency.
+- Token counts are available per call.
+- One CPU-limit method works.
+- The sandbox probe passes all three checks (no hidden data, no network except the endpoint, no writes outside the work directory).
+
+If parallelism fails, the schedule and R are revised now, not after the pilot.
+
+**Output.** `setup/risk_probe_report.md`, probe scripts in `setup/probes/`, the two Linux users and the firewall or proxy rule, left in place for M3 and M4.
+
+**Depends on.** M0 (repository on the server).
+
+---
+
+## M2 · Data snapshot (28 Nov – 1 Dec)
+
+**Goal.** The 15 series downloaded, cleaned by the fixed series rules, cut into windows, hashed, and stored so that the agents can read only what they are allowed to read.
+
+**Why.** Every score in the study depends on these files. If they change after the hash, the seal is meaningless. The windows decide what each actor sees, so they must be computed once, by code, from the rules in the methodology.
+
+**Work.**
+1. Download each series from its source, from its D1 start date to 30 Jun 2026. Record the URL, the download date and the raw file hashes.
+2. Apply the series rules:
+   - structural gaps stay missing, never zero;
+   - FLUNET 2020-W10 to 2021-W26 is a declared disruption period (kept as history, not scored).
+3. Cut D1 into D1_train / D1_eval / D1_sel / D1_score (50 / 20 / 15 / 15, gaps of H between them). Fix D0 from 1 Jul 2025 to 30 Jun 2026.
+4. Compute the forecast origins per window (stride H; hourly stride 120 h at 00:00; 12 monthly origins in D0). Compare the counts with the origins table in the methodology.
+5. Compute the MASE scale on D1_train (m by frequency, with the fallbacks to m = 1). Write the drop list.
+6. Write two views:
+   - agent-visible: data up to the end of D1_eval only;
+   - harness-only: the full series, including D1_sel, D1_score and D0.
+7. Write a manifest with the SHA-256 of every file, and hash the manifest.
+
+**Seal discipline.** The agent building the snapshot handles D0 values but must never print, plot or summarise them. It reports only counts, missingness and hashes.
+
+**Gate.**
+- At least 10 origins in D1_sel for every kept task.
+- D0 has 12 complete origins for every kept task.
+- Origin counts are within tolerance of the methodology's table.
+- The drop list is written.
+- The manifest is hashed.
+
+**Output.** `data/` code in the repository (committed). The snapshot on the server under `/share/<USERNAME>-local/l0l1/data/` (not committed). `data_report.md` with counts, decisions and hashes.
+
+**Depends on.** M0. It runs in parallel with M1. M1 later moves the snapshot to its final owners and permissions.
+
+---
+
+## M3 · The harness (29 Nov – 5 Dec)
+
+**Goal.** The plain-code referee that makes the results trustworthy, implemented and unit-tested.
+
+**Why.** The claim is only as strong as the harness. Every protocol rule (windows, selection, scoring, failure values, checkpoints, hand-over, election, ties, budget caps) lives here. A bug found during the search costs the whole run.
+
+**Work.**
+- The model contract: `fit(history)` and `predict(history, origin)`, with the harness controlling every slice of data passed in.
+- Refit once per window, roll forward over the origins.
+- Scoring: s = −log(MASE / MASE_naive), with the failure value −log 2.
+- The three checks before scoring: valid output, the 5% reproducibility re-run, no leakage.
+- Checkpoints by iteration count: the first, the last and 3 evenly spaced, or all iterations if fewer than 5. Best-so-far selection on D1_sel, scoring on D1_score.
+- J_sel and its diagnostics, the hand-over of the top n_E, the election on T_eval with the tie-breaks.
+- Budget enforcement on three resources (LLM tokens, GPU-seconds, CPU core-seconds), using the method M1 validated.
+- The registry: identity written at save time, plus the retrieval API.
+- The gradient-boosting reference with its fixed grid, and HW-1. HW-1 must be hashed before the pilot.
+
+**Gate.**
+- One unit test per protocol rule, all passing. That includes the checkpoint rule (6 iterations → 1, 2, 4, 5, 6; 3 iterations → 1, 2, 3), ties within 1e-6, the failure value, the reproducibility rule and the hand-over ranking.
+- Seasonal naive scores 0 on every task.
+
+**Output.** `harness/` in the repository, its tests, HW-1 hashed.
+
+**Depends on.** M1 (limit method, users), M2 (windows and data layout).
+
+---
+
+## M4 · The agents and the three arms (29 Nov – 5 Dec)
+
+**Goal.** L0 and L1 working through the fixed agents' interface, and the three arm drivers producing frameworks under equal cost.
+
+**Why.** This is the largest piece of engineering and the one most likely to slip. The arms must differ only in what B.1 declares: scores removed for no-feedback; history and scores removed for independent sampling.
+
+**Work.**
+- **L1's tool loop:** the sandboxed Python with the pinned libraries, the three data calls, `submit_model`, and the limits (30 tool calls per iteration, 10 minutes per fit).
+- **L0's loop:** the shared starting context, the frameworks it writes (`framework.py`, prompts, `config.yaml`), the report built from T_train results only, and its final report.
+- **No-feedback driver:** the same loop, with every score removed from the report.
+- **Independent sampling driver:** fresh frameworks from the same starting context, until the paired L0 run's spent cost (all three resources) is reached.
+- **LLM gateway:** all calls go through one gateway that counts tokens per run, which is where the token cap is enforced.
+
+**Gate.**
+- One tiny run of each arm completes end to end and writes to the registry.
+- The no-feedback report contains no score (checked by a test, not by eye).
+
+**Output.** `agents/` and `arms/` in the repository.
+
+**Depends on.** M1 (endpoint, sandbox, gateway feasibility). Its integration with M3 happens in M6.
+
+---
+
+## M5 · Analysis code and a status view (29 Nov – 6 Dec, in parallel)
+
+**Goal.**
+- The statistics written as code before any real result exists.
+- A small monitor for the 7-day search.
+
+**Why.** If the analysis is written after the results, every choice in it is open to doubt. Hashing the analysis code with the test plan fixes the statistics as code, not just as prose. The monitor catches budget blow-ups, API errors and stalled runs while there is still time to act.
+
+**Work.**
+- **Analysis:**
+  - J₀ and P per cluster;
+  - D(g), the cluster bootstrap and the one-sided sign-flip (32,768 flips);
+  - the two-level bootstrap and the check that folds agree in sign;
+  - Holm for the secondary comparisons;
+  - the RQ4 curves, the RQ2/RQ3 diagnostics, B.7 (1) and (2), and the diversity measures.
+
+  Test it on a synthetic registry with a planted effect and a planted null.
+- **Status view:** a read-only page over the registry showing progress per arm, fold and run; budget burned against the caps; failure rate; API errors. It never reads D0, and it does not display T_eval scores.
+
+**Gate.**
+- On synthetic data, the analysis recovers the planted effect and does not reject the planted null.
+- The status view runs as a user that cannot read D0.
+
+**Output.** `analysis/` (to be hashed in M8), `monitor/`. Results charts wait until M12.
+
+**Depends on.** The registry schema from M3. It can start from the schema alone.
+
+---
+
+## M6 · Smoke test (5–6 Dec)
+
+**Goal.** Every guarantee the protocol relies on is tested on a tiny version of the whole pipeline, and the real costs are measured.
+
+**Why.** A broken pipe found during the search wastes it. The budget table in B.6 still runs on two guesses (50k tokens and 3 GPU-minutes per L1 run). This milestone replaces them with measurements.
+
+**Work.** The 14 rows of the smoke-test table in the methodology:
+- seasonal naive and the MASE scale;
+- windows and origins;
+- determinism (|Δs| < 0.01);
+- seed noise;
+- a tiny end-to-end run;
+- the sandbox probe from the agent's side;
+- the LLM endpoint;
+- over-budget frameworks on each of the three resources;
+- the reproducibility rule;
+- a broken model;
+- report content (no T_eval or D0);
+- registry retrieval;
+- outer iterations under the cap;
+- the cost measurements (tokens, GPU, CPU per L1 run, the harness's own CPU load).
+
+**Gate.** All 14 rows pass. The budget formula is recomputed with the measured e, tokens and CPU. If the target R = 8 no longer fits the schedule, the plan will be hashed at the largest R that fits (floor 3).
+
+**Output.** `smoke/smoke_report.md`, the updated B.6 numbers, the caps per L1 run.
+
+**Depends on.** M3, M4.
+
+---
+
+## M7 · Pilot (7–8 Dec)
+
+**Goal.** Know how noisy the study is, and therefore how many seeds and runs it needs. Also know whether the feedback carries any signal at all.
+
+**Why.** If seeds are too noisy, L0 learns from noise. If runs are too noisy, R = 8 cannot resolve the effect. Both must be checked before the hash. The pilot also says in advance whether a null RQ1 is expected, so the reading cannot be chosen after D0.
+
+**Work.** About 5 L0 runs and 5 independent-sampling runs on one fold, scored on T_train only with J_sel. It never touches T_eval or D0 and is discarded afterwards. It estimates:
+- σ_Δ, which sets the MDE (0.65 σ_Δ);
+- SD_seed;
+- SD_run;
+- the signal check: the spread between frameworks of one iteration, compared with the spread of one framework across seeds.
+
+**Gate.**
+- SD_seed ≤ MDE/2. If not, raise S and remeasure.
+- SD_run / √R ≤ MDE/2. If not, raise R.
+
+Neither gate may be waived to fit the budget. The signal-check result is recorded before the hash.
+
+**Output.** `pilot/pilot_report.md` with S, R and the signal reading.
+
+**Depends on.** M6.
+
+---
+
+## M8 · Hash the test plan (9 Dec) · point of no return
+
+**Goal.** Every choice that touches the final test is written down and hashed before the search starts.
+
+**Why.** After this point, no decision can be influenced by results. This is what makes the primary test valid, and what a reviewer will check.
+
+**Work.** One test-plan file fixing:
+- the arms, R, S, I, n_E, and the caps on the three resources and the CPU allotment;
+- the folds and groups, the season lengths and the drop list;
+- the pinned LLM with its cutoff wording and source;
+- the failure value and its sensitivities, the gradient-boosting grid and HW-1;
+- the metrics J₀ and P, the one-sided direction, the sign-flip, the two-level bootstrap, the Holm family, δ = log 1.05;
+- the diversity measures;
+- the hashes of the data manifest and the analysis code.
+
+Hash it, commit it, and copy the hash off the server.
+
+**Gate.** The hash exists in at least two places, and the repository is tagged.
+
+**Output.** `test_plan.md` and its SHA-256.
+
+**Depends on.** M5, M7.
+
+---
+
+## M9 · The search (9–16 Dec)
+
+**Goal.** All search runs finished: 3 arms × 3 folds × R runs (72 at R = 8). Each run ends with its elected framework and the frameworks the RQ4 curves need.
+
+**Why.** This is the experiment itself.
+
+**Work.** Launch the runs with ~50 L1 runs in parallel on 4 GPUs. Watch the status view. Copy hashes, the plan, the snapshot and the registry index off the server every day (the cluster has no backups).
+
+**Gate.** Every planned run has an elected L1\*(r) in the registry, and every failure is logged.
+
+**Output.** The full registry. Planning values: ~475 GPU-hours, ~$360 of API.
+
+**Depends on.** M8.
+
+---
+
+## M10 · Freeze and retrieval check (17 Dec)
+
+**Goal.** Everything the test phase needs is saved, hashed and retrievable.
+
+**Why.** The test phase re-runs saved frameworks. A missing link found after D0 is opened cannot be fixed without breaking the seal.
+
+**Work.**
+- Save every L1\*(r) and every L1\*(r, t) as a re-runnable object: code, prompts, pinned LLM and cutoff, temperature, budget, environment lock file.
+- Freeze the registry.
+- Run the retrieval check: fetch every saved model of framework i at step t of run r, and every L1\*(r).
+
+**Gate.** Every lookup succeeds and every hash matches. If one fails, the seal is not opened.
+
+**Output.** The frozen registry, copied off the server.
+
+**Depends on.** M9.
+
+---
+
+## M11 · The test phase (17–18 Dec) · sealed
+
+**Goal.** Every arm's elected framework scored once on data nobody used: the test clusters, on D0.
+
+**Why.** This is the honest number. It runs right after the search, before the provider can retire the pinned snapshot.
+
+**Work.**
+- Run each elected framework fresh on its test tasks with S seeds, along with the gradient-boosting reference and HW-1.
+- Run the RQ3 re-runs on T_train and T_eval, and the RQ4 points.
+- Select at the checkpoints on D1_sel and score on D0 in one batch. D1_score is scored only for the diagnostics.
+
+**Gate.** All D0 scores are computed in one batch. Only Tim sees them, and no design change follows.
+
+**Output.** The test-phase results file, hashed. ~70 GPU-hours.
+
+**Depends on.** M10.
+
+---
+
+## M12 · Read, then write (19 Dec →)
+
+**Goal.** The paper.
+
+**Why.** The reading order is fixed so that the story cannot be chosen after the fact.
+
+**Work.**
+- Run the hashed analysis code.
+- Read in order: RQ1 (with B.7 (1)), the RQ4 curves, the diagnostics (RQ2, RQ3, diversity), then B.7 (2).
+- Build the results charts.
+- Put P beside J₀ in the main table.
+- Write up the two headline results whatever RQ1 shows.
+
+Intro, related work and method can be drafted during M9 from the methodology.
+
+**Gate.** The analysis output matches the hashed code. Every deviation from the plan is listed in a deviations log.
+
+**Output.** The ICML 2027 submission.
+
+**Depends on.** M11.
+
+---
+
+## Decided now, so we do not decide under pressure
+
+| If | Then |
+| --- | --- |
+| The endpoint cannot sustain ~50 parallel calls (M1) | Fewer runs in parallel; revise the schedule and R before the hash |
+| M3 or M4 slips past 5 Dec | The smoke test moves into the 4-GPU window; hash at the largest R that fits, floor 3; the end date stays |
+| A series misses the D1_sel floor or lacks complete D0 data (M2) | Drop it, log it as a deviation, re-hash the drop list before any run |
+| The pilot shows no feedback signal above seed noise (M7) | Hash the plan as written; a null RQ1 is expected; B.7 (2) leads the paper |
+| SD_seed or SD_run too large (M7) | Raise S or R by the budget formula; never waive a gate |
+| The sign-flip passes but the two-level bootstrap includes 0, or the folds disagree in sign | Report both; RQ1 is not called settled |
+| The provider announces retirement of the snapshot | Bring the test phase forward; it must use the same snapshot as the search |
+| Data loss on the server | Daily off-server copies of hashes, plan, snapshot and registry index; full registry at the freeze |
+
+## Values still to confirm before M8
+
+| Value | Default | Set by |
+| --- | --- | --- |
+| n_E, frameworks handed over per run | 4 | Tim |
+| Model-family list for the diversity measure | 9 families (B.5) | Tim |
+| CPU cores and memory per L1 run | 2 cores, 4 GB | M1, M6 |
+| Caps per L1 run (tokens, GPU-s, CPU core-s) | from measured cost | M6 |
+| CPU-limit method | cgroup v2, else prlimit + psutil + taskset | M1 |
+| R and S | R = 8, S = 3 | M7 |
