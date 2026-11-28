@@ -85,6 +85,8 @@ async def one_call(client, payload: dict, sem: asyncio.Semaphore) -> dict:
     usage = body.get("usage") if isinstance(body, dict) else {}
     if not isinstance(usage, dict):
         usage = {}
+    details = usage.get("prompt_tokens_details") or {}
+    cached = details.get("cached_tokens") if isinstance(details, dict) else None
     headers = {
         k: v
         for k, v in response.headers.items()
@@ -95,9 +97,19 @@ async def one_call(client, payload: dict, sem: asyncio.Semaphore) -> dict:
     if not ok:
         error = body.get("error") if isinstance(body, dict) else None
         if isinstance(error, dict):
-            err = redact(f"{response.status_code} {error.get('code') or error.get('type')}: {error.get('message')}")
+            err = redact(
+                f"{response.status_code} {error.get('code') or error.get('type')}: {error.get('message')}"
+            )
+        elif isinstance(body, dict) and body.get("message"):
+            err = redact(f"{response.status_code} {body.get('message')}")
         else:
             err = f"http {response.status_code}"
+        names = ",".join(sorted(k.lower() for k in response.headers.keys()))
+        headers["_header_names"] = names
+        for hk, hv in response.headers.items():
+            lk = hk.lower()
+            if lk in {"retry-after", "x-request-id"} or "ratelimit" in lk or "retry" in lk:
+                headers[lk] = redact(str(hv))[:120]
     return {
         "ok": ok,
         "status": response.status_code,
@@ -107,6 +119,7 @@ async def one_call(client, payload: dict, sem: asyncio.Semaphore) -> dict:
         "usage": {
             "prompt_tokens": usage.get("prompt_tokens") or 0,
             "completion_tokens": usage.get("completion_tokens") or 0,
+            "cached_tokens": cached or 0,
         },
         "rate_headers": headers,
     }
@@ -117,6 +130,7 @@ def summarise(level: dict, results: list[dict], wall_s: float) -> dict:
     ok = [r for r in results if r["ok"]]
     prompt = sum(r["usage"].get("prompt_tokens", 0) for r in results)
     completion = sum(r["usage"].get("completion_tokens", 0) for r in results)
+    cached = sum(r["usage"].get("cached_tokens", 0) for r in results)
     cost = prompt * PRICE_IN + completion * PRICE_OUT
     errors: dict[str, int] = {}
     rate_headers: dict[str, str] = {}
@@ -142,7 +156,14 @@ def summarise(level: dict, results: list[dict], wall_s: float) -> dict:
         "wall_s": round(wall_s, 3),
         "prompt_tokens": prompt,
         "completion_tokens": completion,
+        "cached_tokens": cached,
         "tokens_per_s": round(tokens / wall_s, 1) if wall_s else None,
+        "completion_tokens_per_s": round(completion / wall_s, 1) if wall_s else None,
+        "mean_completion_tokens": round(
+            statistics.mean([r["usage"].get("completion_tokens", 0) for r in ok]), 1
+        )
+        if ok
+        else None,
         "estimated_usd": round(cost, 4),
         "statuses": statuses,
         "errors": errors,
@@ -165,7 +186,13 @@ async def run_level(level: dict) -> dict:
             {
                 "role": "user",
                 "content": prompt_text(level["approx_in"])
-                + "\nReply with one short sentence about a seasonal naive forecast.",
+                + (
+                    "\nWrite about 700 words of neutral technical prose on how a "
+                    "seasonal naive forecast is computed. Use full paragraphs and "
+                    "do not stop after one sentence."
+                    if level["kind"] == "realistic"
+                    else "\nReply with one short sentence about a seasonal naive forecast."
+                ),
             }
         ],
     }
@@ -176,7 +203,11 @@ async def run_level(level: dict) -> dict:
         max_keepalive_connections=level["parallel"],
     )
     started = time.perf_counter()
-    async with httpx.AsyncClient(timeout=timeout, limits=limits) as client:
+    async with httpx.AsyncClient(
+        timeout=timeout,
+        limits=limits,
+        headers={"Authorization": "Bearer " + os.environ["DASHSCOPE_API_KEY"]},
+    ) as client:
         results = await asyncio.gather(
             *[one_call(client, payload, sem) for _ in range(level["calls"])]
         )
@@ -244,11 +275,17 @@ async def main_async() -> int:
         print(json.dumps({"result": "blocked", "reason": "httpx is not installed"}))
         return 2
 
+    only = None
+    if "--only" in sys.argv:
+        only = sys.argv[sys.argv.index("--only") + 1]
     spent = 0.0
     reports = []
-    highest_ok_small = 0
+    # The small ramp already cleared 75. --only realistic repeats the long calls.
+    highest_ok_small = 75 if only == "realistic" else 0
     stop_reason = None
     for level in planned_levels():
+        if only == "realistic" and level["kind"] != "realistic":
+            continue
         if level["kind"] == "realistic" and highest_ok_small < 25:
             stop_reason = "realistic calls skipped because small calls did not hold at 25"
             break

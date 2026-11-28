@@ -1,23 +1,29 @@
 # M1 risk probes
 
-**No-go for the endpoint and the sandbox. Go for a CPU and memory limit method, with a stated GPU approximation.**
+**Go for the dated model and for 25 parallel realistic calls. No-go for 50. The sandbox users and the firewall still need one command in Tim's terminal.**
 
-The container can run the study: 8 RTX 3090s are visible, 128 CPUs are in the cpuset, and the memory cap is 238 GiB. A cgroup `memory.max` kills an over-cap process, and `cpu.stat` on a user scope counts the whole process tree. `cpu.max` is not available to this user. The fallback (a supervisor over the process tree, plus `prlimit`, plus `taskset` for a cooperative 2-core allotment) was measured and holds. Per-process GPU time is not visible in this LXC; device utilisation is. The firewall rule shape works in a network namespace.
+The returned model is `deepseek-v4-flash-0731`. `temperature=0.7` and `seed` are accepted, and the `usage` object reports prompt, completion, and cached tokens. Short calls stay reliable through 75 parallel. Realistic calls (about 8100 tokens in, 1000 out) are reliable at 25 parallel: p50 12.9 s, p95 17.5 s, 1608 completion tokens/s. At 50 parallel, 3 of 50 calls returned HTTP 429 (6%), with no `Retry-After`. The ramp stopped there.
 
-Two things were not measured, and both block the milestone gate:
+The container can run the study: 8 RTX 3090s are visible, 128 CPUs are in the cpuset, and the memory cap is 238 GiB. A cgroup `memory.max` kills an over-cap process, and `cpu.stat` on a user scope counts the whole process tree. `cpu.max` is not available to this user. The CPU fallback holds. Per-process GPU time is not visible in this LXC; device utilisation is. The firewall rule shape works in a network namespace.
 
-- `DASHSCOPE_API_KEY` is not in the environment, `~/.bashrc`, or other user config. No request was sent. Parallelism, latency, and tokens/s are unknown.
-- `sudo` asks for a password, so `l0l1agent` and `l0l1harness` were not created and the three agent-side sandbox checks were not run. The permission and firewall scripts are written and were not applied to M2's files.
+`sudo -n` from this shell still fails, so the users and iptables were not installed here. In the terminal where `sudo -v` succeeded, after M2 has finished writing the snapshot:
+
+```bash
+cd /share/timotheethibault-local/l0l1/wt-m1 && sudo setup/apply_permissions.sh && sudo setup/apply_firewall.sh
+```
+
+If M2 is still writing, run that same command again when it finishes. Then run `setup/probes/07_sandbox_checks.sh`.
 
 ## Go / no-go
 
 | Item | Result | Measured | What it changes |
 | --- | --- | --- | --- |
 | Container | Go | Ubuntu 22.04.3, kernel 5.15.0-198, 8× RTX 3090, driver 535.179, CUDA 12.2, 128 CPUs in the cpuset (256 on the host), 238 GiB RAM, 202 GiB free on the private disk | The machine is large enough for the B.6 sketch (50 runs × 2 cores and 4 GB). GPU 1 is occupied (~17.5 GiB). The private disk is 98% full. |
-| LLM, one call, dated model | Blocked | 0 calls | Do not treat `deepseek-v4-flash-0731` as confirmed. Re-run `02_llm_single.py` with the key. |
-| Token usage fields | Blocked | — | The gateway can log tokens, but the upstream `usage` object is untested. |
-| `temperature=0.7` and `seed` | Blocked | — | Still an assumption, best-effort as in the methodology. |
-| Concurrency ramp | Blocked | — | Usable parallelism, p50/p95, and tokens/s are unknown. Do not keep "about 50 at once" as a measured number. |
+| LLM, one call, dated model | Go | HTTP 200 in 1.56 s. Returned `model` is `deepseek-v4-flash-0731`. | The pinned snapshot is the model the endpoint actually serves. |
+| Token usage fields | Go | prompt 90, completion 12, total 102, cached 0 on the one-token-scale call. The ramp reports the same fields, including cached tokens. | The harness can bill from `usage`. Cache is real on repeated prompts (see the ramp). |
+| `temperature=0.7` and `seed` | Go | One call sent both and was accepted (HTTP 200). | Keep sending them. The methodology already treats seed as best effort; this probe did not test reproducibility. |
+| Short-call concurrency | Go through 75 | 40/40 success at 1, 10, 25, 50, and 75 parallel. No HTTP 429. p50 1.70–2.06 s. | Short calls are not the schedule limit. 75 is the top level tested, not a measured ceiling. |
+| Realistic concurrency | Go at 25, no-go at 50 | 50/50 success at 25 parallel, about 8114 in and 1000 out. p50 12.9 s, p95 17.5 s. At 50 parallel, 47/50 success, 3 HTTP 429 (6%). No `Retry-After`. | Plan on 25 realistic calls at once, not 50, unless a staggered retry is measured later. The 429 text says the rate rose too quickly. |
 | `cpu.max` allotment | No-go | Enabling the cpu controller returns `EACCES` (errno 13). User slice delegates `memory pids` only. A user scope has no `cpu.max`. | The 2-core allotment cannot be enforced with `cpu.max` until root delegates the cpu controller. |
 | `cpu.stat` | Go | 2.030 s counted for 2.000 s of CPU (parent 0.4 s + four children 0.4 s) | The harness can read core-seconds from the scope's `cpu.stat`, including children. |
 | `memory.max` | Go | A 64 MB cap killed the allocator, exit 137 | The 4 GB planning cap can be `MemoryMax` on a `systemd-run --user` scope. |
@@ -28,20 +34,20 @@ Two things were not measured, and both block the milestone gate:
 | GPU device utilisation | Go as an approximation | During a kernel on GPU 7, three samples were 100%, 100%, 100%. Afterwards the GPU was idle again. | Integrate device utilisation for GPU-seconds, only on a GPU this container is not sharing. |
 | Sandbox users and the three checks | Blocked | `l0l1agent` and `l0l1harness` do not exist. `sudo -n` fails with "a password is required". | The agent-side proof (hidden data, network, writes) is not done. |
 | Firewall rule shape | Go in a network namespace; not installed on the container | Owner match inserted. Gateway HTTP returned `ok` (9 packets accepted). Another port and 1.1.1.1 were rejected with errno 113 (2 packets). | `apply_firewall.sh` is the rule to install as root. It has not been installed here, so it is not yet proven in the container's own netns. |
-| Gateway token log | Go for the stub | Run id `probe-run-1`, `prompt_tokens` 8, `completion_tokens` 32, model forced to `deepseek-v4-flash-0731`. The prompt text was not in the log. A missing `X-Run-Id` got HTTP 400. | Forwarding to Model Studio is untested until the key is set. The key is read from the environment only. |
+| Gateway token log | Go for the stub | Run id `probe-run-1`, token counts, model forced to `deepseek-v4-flash-0731`. The prompt was not logged. A missing `X-Run-Id` got HTTP 400. | The direct client reached Model Studio. The gateway's own forward path was not exercised. The key stays in the environment. |
 | Permissions on the snapshot | Not applied | `--dry-run` only | M2 has already created `snapshot/agent_visible` and `snapshot/harness_only`. Do not chown them until M2 is finished; then run `apply_permissions.sh`. |
 
 ## B.6 numbers
 
 | Quantity | Value |
 | --- | --- |
-| Usable parallelism | Not measured. The ramp script stops above a 5% failure rate and under a $2 estimate. It made no calls. |
-| Latency of a realistic call | Not measured. |
-| Tokens per second | Not measured. |
+| Usable parallelism | 25 for a realistic call (about 8100 tokens in, 1000 out), 0% failure across 50 calls. 50 parallel failed the 5% line (3/50 HTTP 429). Short calls, about 296 in and 50 out, were 0% failure through 75 parallel. |
+| Latency of a realistic call | At 25 parallel: p50 12.9 s, p95 17.5 s. At the failing 50-wide burst: p50 16.2 s, p95 18.5 s on the mixed success/failure sample. |
+| Tokens per second | At 25 realistic calls: 1608 completion tokens/s, and 14653 tokens/s if cached prompt tokens are counted in the same wall time (31.1 s for 50 calls). |
 | CPU-limit method that works | `memory.max` via `systemd-run --user` for the 4 GB cap. Core-seconds from the scope's `cpu.stat` (measured, children included). The cap that stops a tree without `cpu.max` is the supervisor in `05_cpu_fallback.py`: walk descendants with psutil, including a short-lived child, and kill them by pid. `prlimit --cpu` is an extra per-process backstop, not the tree cap. `taskset` yields about 2 cores (1.91 measured) only while the process keeps the affinity. |
 | GPU-accounting method that works | Sample `utilization.gpu` on the assigned GPU and integrate. Per-process NVML and accounted-apps do not see this container's processes. |
 
-Prices used by the ramp, if it is run later, are the B.6 planning prices: $0.14 per million input tokens and $0.28 per million output tokens. The script refuses to start a level whose estimate would cross $2.
+The ramp prices each call at the B.6 planning rates, $0.14 per million input tokens and $0.28 per million output tokens, with no cache discount. It stops before an estimate would cross $2. The runs that completed cost about $0.25 on that scale (one tiny call, the short ramp including a short-output realistic pass, then the 1000-token realistic pass). Most realistic prompt tokens came back as `cached_tokens`, so the invoice should be lower than $0.25. The script does not know the cache price.
 
 ## What was run
 
@@ -60,11 +66,34 @@ Worktree `/share/timotheethibault-local/l0l1/wt-m1`, branch `m1-risk-probes`. No
 
 ### 2. LLM endpoint — `02_llm_single.py`, `03_llm_concurrency.py`
 
-The key was not set in the process environment. It is not assigned in `~/.bashrc`, `~/.profile`, `/etc/environment`, or the systemd user environment. A search of user config found the variable name in old notes and a placeholder, not a key. No socket was opened.
+The key is loaded from `/share/timotheethibault-local/l0l1/.env` with `set -a; source …; set +a`. That file had spaces around `=`, so bash did not export it; the assignment was rewritten in place, mode stayed 600, and the file is not in git. The value was not printed and is not in the probe output.
 
-Both scripts exit 2 with `result: blocked` and the URL they would have used: `https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions`, model `deepseek-v4-flash-0731`.
+Base URL `https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions`.
 
-`03_llm_concurrency.py` is ready for the ramp in the spec: small calls at 1, 10, 25, 50, 75 parallel (40 calls), stop above 5% failures, then realistic calls (~8000 in, max 1000 out) at 25 and 50 (50 calls), and a $2 ceiling. It was not executed against the network.
+One call, with `temperature=0.7`, `seed=12345`, and `max_tokens=16`: HTTP 200 in 1.564 s. Returned `model` is `deepseek-v4-flash-0731`, not an alias. Usage: prompt 90, completion 12, total 102, cached 0.
+
+Short ramp, about 296 prompt tokens and `max_tokens=50`, 40 calls per level. Every call returned the dated model. No rate-limit header and no `Retry-After`.
+
+| Parallel | Success | Fail | p50 s | p95 s | Wall s | Tokens/s |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 40/40 | 0% | 1.70 | 2.08 | 70.00 | 198 |
+| 10 | 40/40 | 0% | 1.78 | 2.28 | 7.68 | 1800 |
+| 25 | 40/40 | 0% | 1.99 | 2.42 | 4.43 | 3122 |
+| 50 | 40/40 | 0% | 2.06 | 2.36 | 2.48 | 5576 |
+| 75 | 40/40 | 0% | 1.91 | 2.03 | 2.55 | 5433 |
+
+About 10240 of 11840 prompt tokens were cached on the parallel levels (9984 of 11840 at width 1). Planning-price cost of this whole short ramp, including a first realistic pass that asked for one sentence, was $0.011 through width 75 and $0.110 after that short realistic pass.
+
+Realistic calls were then repeated with `max_tokens=1000` and a prompt that fills it. Mean prompt tokens 8114. Mean completion tokens 1000 at width 25, and 998 on the successes at width 50. Cached prompt tokens were 396800 of 405700 at width 25.
+
+| Parallel | Success | Fail | p50 s | p95 s | Wall s | Completion tokens/s | All tokens/s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 25 | 50/50 | 0% | 12.86 | 17.46 | 31.10 | 1608 | 14653 |
+| 50 | 47/50 | 6% | 16.22 | 18.55 | 18.92 | 2480 | 22631 |
+
+The ramp stopped at 50 because the failure rate was over 5%. All 3 failures were HTTP 429, body text: "Request rate increased too quickly. To ensure system stability, please adjust your client logic to scale requests more smoothly over time." Response headers on that error had no `Retry-After` and no rate-limit fields. Names present: `content-type`, `date`, `req-arrive-time`, `req-cost-time`, `resp-start-time`, `server`, `set-cookie`, `x-envoy-upstream-service-time`, `x-request-id`. An earlier 50-wide burst of the same 8k prompt with a one-sentence reply failed harder (14/50, 28%), also HTTP 429 and also with no rate-limit header. Width 25 of that short pass was 50/50.
+
+Planning-price cost of the 1000-token realistic pass was $0.137. Together with the earlier pass and the single call, the probe spent about $0.25 at the undiscounted planning rates, under the $2 cap.
 
 ### 3. Resource limits — `04_cgroup_cpu.sh`, `05_cpu_fallback.py`
 
@@ -124,9 +153,15 @@ M2 has already created `snapshot/agent_visible` (mode 755) and `snapshot/harness
 
 ## Decisions for Tim
 
-1. **API key.** Export `DASHSCOPE_API_KEY` in the environment (do not put it in a file, the repo, or this report) and run `setup/probes/02_llm_single.py` then `setup/probes/03_llm_concurrency.py`. If the returned `model` is not `deepseek-v4-flash-0731`, or if realistic calls fail above 5% before 25-wide, the schedule and R have to change before anything is hashed. Until those two scripts pass, the endpoint is a no-go.
+1. **Parallelism.** Realistic calls hold at 25 and miss the 5% line at 50, on a burst with no backoff. The 429 says the rate rose too quickly, and it carries no `Retry-After`. Either plan the search at 25 L1 runs at once, or add a stagger and re-run `setup/probes/03_llm_concurrency.py --only realistic` before hashing R. Short calls are fine at 75.
 
-2. **sudo.** The account is in the `sudo` group, but a password is required and none was available. The users, `setfacl`, the snapshot owners, and the container firewall all wait on that. After M2 has finished writing the snapshot, run `sudo setup/apply_permissions.sh` and `sudo setup/apply_firewall.sh`, start the gateway as `l0l1harness` with the key in that process's environment, and run `setup/probes/07_sandbox_checks.sh`. That is the missing agent-side proof.
+2. **sudo, still.** `sudo -n` from this shell fails, so the users and iptables are not installed. In the terminal where `sudo -v` succeeded, after M2 has finished:
+
+```bash
+cd /share/timotheethibault-local/l0l1/wt-m1 && sudo setup/apply_permissions.sh && sudo setup/apply_firewall.sh
+```
+
+Then run `setup/probes/07_sandbox_checks.sh`. Repeat the sudo command if M2 writes more snapshot files afterwards. Start the gateway as `l0l1harness` with the key in that process's environment, not in a file inside the repo.
 
 3. **CPU cap.** The fallback above is enough for M3. If you would rather have `cpu.max`, as root delegate the cpu controller into the user slice and re-run `04_cgroup_cpu.sh`. This user cannot do that write.
 
