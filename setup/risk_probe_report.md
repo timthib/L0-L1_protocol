@@ -1,0 +1,155 @@
+# M1 risk probes
+
+**No-go for the endpoint and the sandbox. Go for a CPU and memory limit method, with a stated GPU approximation.**
+
+The container can run the study: 8 RTX 3090s are visible, 128 CPUs are in the cpuset, and the memory cap is 238 GiB. A cgroup `memory.max` kills an over-cap process, and `cpu.stat` on a user scope counts the whole process tree. `cpu.max` is not available to this user. The fallback (a supervisor over the process tree, plus `prlimit`, plus `taskset` for a cooperative 2-core allotment) was measured and holds. Per-process GPU time is not visible in this LXC; device utilisation is. The firewall rule shape works in a network namespace.
+
+Two things were not measured, and both block the milestone gate:
+
+- `DASHSCOPE_API_KEY` is not in the environment, `~/.bashrc`, or other user config. No request was sent. Parallelism, latency, and tokens/s are unknown.
+- `sudo` asks for a password, so `l0l1agent` and `l0l1harness` were not created and the three agent-side sandbox checks were not run. The permission and firewall scripts are written and were not applied to M2's files.
+
+## Go / no-go
+
+| Item | Result | Measured | What it changes |
+| --- | --- | --- | --- |
+| Container | Go | Ubuntu 22.04.3, kernel 5.15.0-198, 8× RTX 3090, driver 535.179, CUDA 12.2, 128 CPUs in the cpuset (256 on the host), 238 GiB RAM, 202 GiB free on the private disk | The machine is large enough for the B.6 sketch (50 runs × 2 cores and 4 GB). GPU 1 is occupied (~17.5 GiB). The private disk is 98% full. |
+| LLM, one call, dated model | Blocked | 0 calls | Do not treat `deepseek-v4-flash-0731` as confirmed. Re-run `02_llm_single.py` with the key. |
+| Token usage fields | Blocked | — | The gateway can log tokens, but the upstream `usage` object is untested. |
+| `temperature=0.7` and `seed` | Blocked | — | Still an assumption, best-effort as in the methodology. |
+| Concurrency ramp | Blocked | — | Usable parallelism, p50/p95, and tokens/s are unknown. Do not keep "about 50 at once" as a measured number. |
+| `cpu.max` allotment | No-go | Enabling the cpu controller returns `EACCES` (errno 13). User slice delegates `memory pids` only. A user scope has no `cpu.max`. | The 2-core allotment cannot be enforced with `cpu.max` until root delegates the cpu controller. |
+| `cpu.stat` | Go | 2.030 s counted for 2.000 s of CPU (parent 0.4 s + four children 0.4 s) | The harness can read core-seconds from the scope's `cpu.stat`, including children. |
+| `memory.max` | Go | A 64 MB cap killed the allocator, exit 137 | The 4 GB planning cap can be `MemoryMax` on a `systemd-run --user` scope. |
+| Same-user cgroup isolation | No-go | A process moved itself from one user scope to another by writing `cgroup.procs` | A scope owned by the same uid as the agent does not hold. The harness uid must own the cgroup. |
+| `cgroup.kill` | Go | A child that had called `setpgrp` died with the cgroup | Use `cgroup.kill` rather than `killpg` once the cgroup is owned by the harness. |
+| CPU fallback | Go, with the limits below | Unpinned 8 processes: 7.98 cores. Pinned to 2 CPUs: 1.91 cores. `RLIMIT_CPU` of 1 s fired at 1.000 s and the hard limit could not be raised. Four children summed to 3.997 s. Supervisor cap 3.0 s stopped the tree at 3.31 s, counted an early child at 0.59 s, and left 0 survivors. | M3 should use the supervisor. `prlimit` alone does not cap a tree. `taskset` is inherited across `fork` but the child can widen it. `killpg` misses a `setpgrp` child. |
+| GPU per-process time | No-go | Accounting mode is Disabled. Setting it returns `Insufficient Permissions`, and it was left Disabled. 10/10 compute-app PIDs are outside this PID namespace. `NSpid` is a single number. Our own kernel (container pid 15455 on the last run) never appeared. `nvmlDeviceGetProcessUtilization` returns `Not Found`. | Do not match nvidia PIDs and do not plan on `nvidia-smi --query-accounted-apps`. |
+| GPU device utilisation | Go as an approximation | During a kernel on GPU 7, three samples were 100%, 100%, 100%. Afterwards the GPU was idle again. | Integrate device utilisation for GPU-seconds, only on a GPU this container is not sharing. |
+| Sandbox users and the three checks | Blocked | `l0l1agent` and `l0l1harness` do not exist. `sudo -n` fails with "a password is required". | The agent-side proof (hidden data, network, writes) is not done. |
+| Firewall rule shape | Go in a network namespace; not installed on the container | Owner match inserted. Gateway HTTP returned `ok` (9 packets accepted). Another port and 1.1.1.1 were rejected with errno 113 (2 packets). | `apply_firewall.sh` is the rule to install as root. It has not been installed here, so it is not yet proven in the container's own netns. |
+| Gateway token log | Go for the stub | Run id `probe-run-1`, `prompt_tokens` 8, `completion_tokens` 32, model forced to `deepseek-v4-flash-0731`. The prompt text was not in the log. A missing `X-Run-Id` got HTTP 400. | Forwarding to Model Studio is untested until the key is set. The key is read from the environment only. |
+| Permissions on the snapshot | Not applied | `--dry-run` only | M2 has already created `snapshot/agent_visible` and `snapshot/harness_only`. Do not chown them until M2 is finished; then run `apply_permissions.sh`. |
+
+## B.6 numbers
+
+| Quantity | Value |
+| --- | --- |
+| Usable parallelism | Not measured. The ramp script stops above a 5% failure rate and under a $2 estimate. It made no calls. |
+| Latency of a realistic call | Not measured. |
+| Tokens per second | Not measured. |
+| CPU-limit method that works | `memory.max` via `systemd-run --user` for the 4 GB cap. Core-seconds from the scope's `cpu.stat` (measured, children included). The cap that stops a tree without `cpu.max` is the supervisor in `05_cpu_fallback.py`: walk descendants with psutil, including a short-lived child, and kill them by pid. `prlimit --cpu` is an extra per-process backstop, not the tree cap. `taskset` yields about 2 cores (1.91 measured) only while the process keeps the affinity. |
+| GPU-accounting method that works | Sample `utilization.gpu` on the assigned GPU and integrate. Per-process NVML and accounted-apps do not see this container's processes. |
+
+Prices used by the ramp, if it is run later, are the B.6 planning prices: $0.14 per million input tokens and $0.28 per million output tokens. The script refuses to start a level whose estimate would cross $2.
+
+## What was run
+
+Worktree `/share/timotheethibault-local/l0l1/wt-m1`, branch `m1-risk-probes`. Nothing under `$ROOT/data/` or `$ROOT/snapshot/` was modified. `apply_permissions.sh` was not applied. Raw stdout is under `$ROOT/work/probe_out/` (not in git). Gateway logs are under `$ROOT/work/gateway_logs/` (not in git).
+
+### 1. Inventory — `setup/probes/01_inventory.sh`
+
+- OS Ubuntu 22.04.3 LTS, kernel `5.15.0-198-generic`, hostname `eva3-timotheethibault`, user `timotheethibault` (uid 1455), in group `sudo`.
+- `nproc` is 128. `lscpu` reports 256 logical CPUs, AMD EPYC 7H12. The cgroup cpuset contains 128 CPUs. Root `cpu.max` is `max 100000` (no quota).
+- RAM 238 GiB, almost all free at the time of the probe. `memory.max` is 256000000000 bytes. No swap.
+- Private disk `/share/timotheethibault-local` is xfs, 8.8 TB, 8.6 TB used, 202 GB free (98%). Root filesystem has 93 GB free. Conda lives on NFS at `/share/timotheethibault-nfs/miniconda3` (Python 3.14.9), which is the right place for the interpreter. Probe code and outputs are on the private disk.
+- cgroup v2 is mounted. Controllers on the container root: `cpuset cpu io memory hugetlb pids rdma misc`. Delegated into the subtree: `cpuset cpu io memory pids`. The user slice gets only `memory pids` (`DelegateControllers=memory pids`). `systemd-run --user` works. `systemd-run --system` is denied.
+- `nvidia-smi` sees 8× GeForce RTX 3090, 24576 MiB each, driver 535.179, CUDA 12.2. The guide's driver string is 535.129.03; the running driver is newer. It was not touched. Accounting mode is Disabled on every GPU. Compute-app PIDs (for example 1852065 and 3207918) are not in this container's `/proc`. GPU 1 was using about 17.5–18.4 GiB during the probes. Other GPUs held a few hundred MiB of idle context, and those amounts moved between queries, so other tenants are active.
+- `curl` is not installed. `wget` is. `setfacl` is not installed. `iptables` is present but listing the container rules as this user returns permission denied.
+- `psutil` 7.2.2, `nvidia-ml-py` 13.615.71, and `httpx` 0.28.1 are installed in the user site.
+
+### 2. LLM endpoint — `02_llm_single.py`, `03_llm_concurrency.py`
+
+The key was not set in the process environment. It is not assigned in `~/.bashrc`, `~/.profile`, `/etc/environment`, or the systemd user environment. A search of user config found the variable name in old notes and a placeholder, not a key. No socket was opened.
+
+Both scripts exit 2 with `result: blocked` and the URL they would have used: `https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions`, model `deepseek-v4-flash-0731`.
+
+`03_llm_concurrency.py` is ready for the ramp in the spec: small calls at 1, 10, 25, 50, 75 parallel (40 calls), stop above 5% failures, then realistic calls (~8000 in, max 1000 out) at 25 and 50 (50 calls), and a $2 ceiling. It was not executed against the network.
+
+### 3. Resource limits — `04_cgroup_cpu.sh`, `05_cpu_fallback.py`
+
+`cpu.max` is the methodology's preferred allotment. It is not reachable here:
+
+- Writing `+cpu` to `/sys/fs/cgroup/user.slice/cgroup.subtree_control` and to the user slice returns errno 13, Permission denied. Both files are owned by root, mode 644.
+- A scope created with `systemd-run --user` has controllers `memory pids` and no `cpu.max` file.
+
+`cpu.stat` on that same scope still moves. A parent and four children each burned 0.4 s. The counter rose by 2029944 µs (2.030 s). Children are included. That is the core-second reading M3 can use as soon as a run has a scope.
+
+`memory.max` holds. `systemd-run --user -p MemoryMax=64M -p MemorySwapMax=0` killed a Python process that was allocating 16 MB chunks. Exit code 137. It did not survive to its 256 MB ceiling.
+
+A same-user escape works. From inside scope `l0l1scopea`, writing the shell's pid into `l0l1scopeb`'s `cgroup.procs` moved the process. So a cgroup created by the agent uid is not a sandbox. `cgroup.kill` on a scope did kill a child that had called `setpgrp`. The kill is sound; the ownership is the hole.
+
+Fallback, measured by `05_cpu_fallback.py`:
+
+- Eight busy processes, no affinity: 7.98 cores over 1.002 s of wall time.
+- The same eight, affinity pinned to CPUs 0 and 3 (both in the cpuset): 1.91 cores over 1.020 s. Fork inherits the mask. A grandchild then called `sched_setaffinity` for all 128 CPUs and succeeded. `taskset` is not an enforcement boundary.
+- `RLIMIT_CPU` soft 1 / hard 2: SIGXCPU at 1.000 s of CPU. Raising the hard limit to 100 failed. With soft and hard both at 1, the kernel kills the process before a handler can record the time; the script uses a hard limit of 2 only so the handler can report. The cap itself is real.
+- Four children inheriting that limit used 0.998, 0.999, 0.998, and 1.002 s, total 3.997 s. Forking multiplies a per-process limit. This is why `prlimit` cannot be the tree cap.
+- `killpg` on the leader's group killed the leader and did not kill a child that had called `setpgrp`.
+- The supervisor (child subreaper, psutil descendant walk, kill by pid) with a 3.0 core-second cap stopped the tree at 3.310 s, kept an early child that had exited in the total (0.590 s), and left no live survivors. Overshoot is about one sample interval (20 ms) times the live processes.
+
+### 4. GPU — `06_gpu_accounting.py`
+
+A short PTX spin kernel was launched through `libcuda` on GPU 7, the quietest GPU under 4 GiB and 15% util (0% util, 264 MiB). `cuCtxSynchronize` returned 0. While it ran, `utilization.gpu` on GPU 7 was 100, 100, 100. After the probe, all eight GPUs were at 0% and accounting mode was still Disabled.
+
+During that kernel, `nvidia-smi --query-compute-apps` showed no new PID and did not show the container pid. NVML's list of compute processes on GPU 7 contained only host pid 1852065, which is not in `/proc`. Process-utilisation samples returned `Not Found`. `nvmlDeviceSetAccountingMode(ENABLED)` returned `Insufficient Permissions`. The mode was not changed.
+
+So the driver is accounting processes in the host PID namespace, and this container cannot see that namespace (`NSpid` has one value). There is no per-process GPU-second counter here. The usable approximation is to integrate device utilisation on a GPU nobody else is using. That is not true today: every GPU has at least one foreign context, and GPU 1 is heavily used. It becomes true if the December window is actually dedicated.
+
+### 5. Sandbox — users, `07_sandbox_checks.sh`, `08_netns_firewall.sh`, `09_gateway_stub.sh`
+
+`07` exits 2. The users do not exist, and non-interactive sudo is refused. The three checks were not run as `l0l1agent`.
+
+`08` builds the firewall in a user namespace plus a network namespace, which does not touch the container's filter table. A peer namespace runs a listener. Rules: owner match into a chain, accept TCP to that peer on port 8787, reject the rest with `icmp-host-prohibited`.
+
+- Connect to the gateway port: success. HTTP body `ok`.
+- Connect to port 9 on the same peer: errno 113 (`EHOSTUNREACH`).
+- Connect to 1.1.1.1:443, with a default route present so this is not "no route": errno 113.
+- Counters: 9 packets accepted, 2 rejected.
+
+That is the same shape as `apply_firewall.sh`: the agent uid may open TCP to `127.0.0.1:$PORT` and nothing else, DNS included. IPv6 from that uid is rejected outright. The script is idempotent (`--remove` flushes the chain). It was not run as root, so the container netns does not have these rules. Container root should be able to load `xt_owner` (the module loaded for the namespace test). That still has to be confirmed with `sudo setup/apply_firewall.sh`.
+
+`09` started `setup/gateway/llm_gateway.py --stub` on `127.0.0.1:8787`. A POST with `X-Run-Id: probe-run-1` returned the pinned model. The JSON log line has the run id, token counts, and `"upstream":"stub"`. The prompt string is not in the file. A POST without `X-Run-Id` returned 400. The process was stopped afterwards. Stub mode does not call Model Studio. Without `--stub` and without the key, the gateway returns 503 and does not call the endpoint either.
+
+`apply_permissions.sh --dry-run` prints the intended tree and creates nothing:
+
+- users `l0l1agent` and `l0l1harness`, system accounts, shell `nologin`, homes mode 700
+- `snapshot/agent_visible` mode 2750, group `l0l1agent`, readable, not writable
+- `snapshot/harness_only` and `registry` mode 700, owner `l0l1harness`
+- `work` mode 751 so a run directory can be traversed but the sibling list is not world-readable
+- `grant-run <id>` adds an ACL so only that run directory is writable by `l0l1agent`
+- the script installs the `acl` package if `setfacl` is missing, and it does not touch `$ROOT/data`, the home directory, or the git worktrees
+
+M2 has already created `snapshot/agent_visible` (mode 755) and `snapshot/harness_only` (mode 700), both owned by `timotheethibault`. `registry/` does not exist yet. Leave them until M2 is done.
+
+## Decisions for Tim
+
+1. **API key.** Export `DASHSCOPE_API_KEY` in the environment (do not put it in a file, the repo, or this report) and run `setup/probes/02_llm_single.py` then `setup/probes/03_llm_concurrency.py`. If the returned `model` is not `deepseek-v4-flash-0731`, or if realistic calls fail above 5% before 25-wide, the schedule and R have to change before anything is hashed. Until those two scripts pass, the endpoint is a no-go.
+
+2. **sudo.** The account is in the `sudo` group, but a password is required and none was available. The users, `setfacl`, the snapshot owners, and the container firewall all wait on that. After M2 has finished writing the snapshot, run `sudo setup/apply_permissions.sh` and `sudo setup/apply_firewall.sh`, start the gateway as `l0l1harness` with the key in that process's environment, and run `setup/probes/07_sandbox_checks.sh`. That is the missing agent-side proof.
+
+3. **CPU cap.** The fallback above is enough for M3. If you would rather have `cpu.max`, as root delegate the cpu controller into the user slice and re-run `04_cgroup_cpu.sh`. This user cannot do that write.
+
+4. **GPU-seconds.** Use device utilisation on a dedicated GPU, or ask the host admins to enable accounting mode. This container cannot enable it, and it cannot see the PIDs the driver reports. Sharing GPU 1 with the current tenant would bill their time to our runs.
+
+5. **Disk.** 202 GiB is free and the filesystem is 98% used. Fine for the probes. Worth a look before the registry and the snapshot grow.
+
+## Re-run
+
+Each probe is one command, from the worktree:
+
+```bash
+setup/probes/01_inventory.sh
+setup/probes/02_llm_single.py          # needs DASHSCOPE_API_KEY
+setup/probes/03_llm_concurrency.py     # needs DASHSCOPE_API_KEY
+setup/probes/04_cgroup_cpu.sh
+setup/probes/05_cpu_fallback.py
+setup/probes/06_gpu_accounting.py
+setup/probes/07_sandbox_checks.sh      # needs the two users
+setup/probes/08_netns_firewall.sh
+setup/probes/09_gateway_stub.sh
+sudo setup/apply_permissions.sh        # after M2, not before
+sudo setup/apply_firewall.sh           # again after every container restart
+```
+
+Python dependencies for the probes are pinned in `setup/probes/requirements.txt`. The gateway itself is stdlib only.
