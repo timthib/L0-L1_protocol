@@ -1,0 +1,5419 @@
+[
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "primary",
+  "K": 3,
+  "method": "local-search",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 15,
+  "n_test_eligible": 15,
+  "sizes": [
+   5,
+   5,
+   5
+  ],
+  "N_eff": 15,
+  "min_per_fold": 5,
+  "tasks_per_fold": [
+   5,
+   5,
+   5
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 3,
+  "objective": [
+   15,
+   5,
+   -2,
+   -2,
+   0
+  ],
+  "set_clusters": [
+   "ENERGINET[borderline]",
+   "BFE[clean-low]",
+   "IRCEL[clean-medium]",
+   "TREASURY[borderline]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "XVPCA[borderline]",
+   "STACKEX[clean-medium]",
+   "ARXIV[clean-low]",
+   "WATERINFO_VL[clean-low]",
+   "MUENCHEN_RAD[borderline]",
+   "ZENODO[clean-medium]",
+   "LYFT[borderline]",
+   "FLUNET[clean-low]",
+   "TOR[borderline]"
+  ],
+  "set_per_domain": {
+   "air": 4,
+   "economics": 1,
+   "energy": 2,
+   "health": 1,
+   "hydrology": 1,
+   "mobility": 2,
+   "web": 4
+  },
+  "domains_without_set_cluster": [
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "RIVM[clean-medium]",
+     "ZENODO[clean-medium]",
+     "GIOS[clean-medium]",
+     "LYFT[borderline]",
+     "ARXIV[clean-low]"
+    ],
+    "test_domains": [
+     "air",
+     "mobility",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "MUENCHEN_RAD",
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 31
+   },
+   {
+    "test": [
+     "XVPCA[borderline]",
+     "STACKEX[clean-medium]",
+     "WATERINFO_VL[clean-low]",
+     "TREASURY[borderline]",
+     "BFE[clean-low]"
+    ],
+    "test_domains": [
+     "air",
+     "economics",
+     "energy",
+     "hydrology",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "ENERGINET",
+     "ARXIV"
+    ],
+    "election_uncovered": [
+     "economics",
+     "hydrology"
+    ],
+    "feedback_clusters": 31
+   },
+   {
+    "test": [
+     "TOR[borderline]",
+     "FLUNET[clean-low]",
+     "ENERGINET[borderline]",
+     "MUENCHEN_RAD[borderline]",
+     "IRCEL[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "energy",
+     "health",
+     "mobility",
+     "web"
+    ],
+    "election": [
+     "RIVM",
+     "BFE",
+     "LYFT",
+     "STACKEX"
+    ],
+    "election_uncovered": [
+     "health"
+    ],
+    "feedback_clusters": 30
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "primary",
+  "K": 4,
+  "method": "local-search",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 15,
+  "n_test_eligible": 15,
+  "sizes": [
+   3,
+   4,
+   4,
+   4
+  ],
+  "N_eff": 15,
+  "min_per_fold": 3,
+  "tasks_per_fold": [
+   3,
+   4,
+   4,
+   4
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 9,
+  "objective": [
+   15,
+   3,
+   -1,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "ENERGINET[borderline]",
+   "BFE[clean-low]",
+   "IRCEL[clean-medium]",
+   "TREASURY[borderline]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "XVPCA[borderline]",
+   "STACKEX[clean-medium]",
+   "ARXIV[clean-low]",
+   "WATERINFO_VL[clean-low]",
+   "MUENCHEN_RAD[borderline]",
+   "ZENODO[clean-medium]",
+   "LYFT[borderline]",
+   "FLUNET[clean-low]",
+   "TOR[borderline]"
+  ],
+  "set_per_domain": {
+   "air": 4,
+   "economics": 1,
+   "energy": 2,
+   "health": 1,
+   "hydrology": 1,
+   "mobility": 2,
+   "web": 4
+  },
+  "domains_without_set_cluster": [
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "ZENODO[clean-medium]",
+     "XVPCA[borderline]",
+     "TREASURY[borderline]"
+    ],
+    "test_domains": [
+     "air",
+     "economics",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "STACKEX"
+    ],
+    "election_uncovered": [
+     "economics"
+    ],
+    "feedback_clusters": 34
+   },
+   {
+    "test": [
+     "MUENCHEN_RAD[borderline]",
+     "ENERGINET[borderline]",
+     "RIVM[clean-medium]",
+     "STACKEX[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "energy",
+     "mobility",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "BFE",
+     "LYFT",
+     "ARXIV"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 31
+   },
+   {
+    "test": [
+     "WATERINFO_VL[clean-low]",
+     "BFE[clean-low]",
+     "IRCEL[clean-medium]",
+     "TOR[borderline]"
+    ],
+    "test_domains": [
+     "air",
+     "energy",
+     "hydrology",
+     "web"
+    ],
+    "election": [
+     "RIVM",
+     "ENERGINET",
+     "STACKEX"
+    ],
+    "election_uncovered": [
+     "hydrology"
+    ],
+    "feedback_clusters": 32
+   },
+   {
+    "test": [
+     "LYFT[borderline]",
+     "FLUNET[clean-low]",
+     "GIOS[clean-medium]",
+     "ARXIV[clean-low]"
+    ],
+    "test_domains": [
+     "air",
+     "health",
+     "mobility",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "MUENCHEN_RAD",
+     "STACKEX"
+    ],
+    "election_uncovered": [
+     "health"
+    ],
+    "feedback_clusters": 32
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "primary",
+  "K": 6,
+  "method": "local-search",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 15,
+  "n_test_eligible": 15,
+  "sizes": [
+   3,
+   3,
+   2,
+   2,
+   2,
+   3
+  ],
+  "N_eff": 15,
+  "min_per_fold": 2,
+  "tasks_per_fold": [
+   3,
+   3,
+   2,
+   2,
+   2,
+   3
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 21,
+  "objective": [
+   15,
+   2,
+   -2,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "ENERGINET[borderline]",
+   "BFE[clean-low]",
+   "IRCEL[clean-medium]",
+   "TREASURY[borderline]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "XVPCA[borderline]",
+   "STACKEX[clean-medium]",
+   "ARXIV[clean-low]",
+   "WATERINFO_VL[clean-low]",
+   "MUENCHEN_RAD[borderline]",
+   "ZENODO[clean-medium]",
+   "LYFT[borderline]",
+   "FLUNET[clean-low]",
+   "TOR[borderline]"
+  ],
+  "set_per_domain": {
+   "air": 4,
+   "economics": 1,
+   "energy": 2,
+   "health": 1,
+   "hydrology": 1,
+   "mobility": 2,
+   "web": 4
+  },
+  "domains_without_set_cluster": [
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "IRCEL[clean-medium]",
+     "ARXIV[clean-low]",
+     "BFE[clean-low]"
+    ],
+    "test_domains": [
+     "air",
+     "energy",
+     "web"
+    ],
+    "election": [
+     "RIVM",
+     "ENERGINET",
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 33
+   },
+   {
+    "test": [
+     "WATERINFO_VL[clean-low]",
+     "FLUNET[clean-low]",
+     "LYFT[borderline]"
+    ],
+    "test_domains": [
+     "health",
+     "hydrology",
+     "mobility"
+    ],
+    "election": [
+     "MUENCHEN_RAD"
+    ],
+    "election_uncovered": [
+     "health",
+     "hydrology"
+    ],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "TOR[borderline]",
+     "RIVM[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "MUENCHEN_RAD[borderline]",
+     "XVPCA[borderline]"
+    ],
+    "test_domains": [
+     "air",
+     "mobility"
+    ],
+    "election": [
+     "IRCEL",
+     "LYFT"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "STACKEX[clean-medium]",
+     "GIOS[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "ARXIV"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "ENERGINET[borderline]",
+     "ZENODO[clean-medium]",
+     "TREASURY[borderline]"
+    ],
+    "test_domains": [
+     "economics",
+     "energy",
+     "web"
+    ],
+    "election": [
+     "BFE",
+     "STACKEX"
+    ],
+    "election_uncovered": [
+     "economics"
+    ],
+    "feedback_clusters": 34
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "secondary",
+  "K": 3,
+  "method": "exhaustive",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 5,
+  "n_test_eligible": 5,
+  "sizes": [
+   2,
+   2,
+   1
+  ],
+  "N_eff": 5,
+  "min_per_fold": 1,
+  "tasks_per_fold": [
+   2,
+   2,
+   1
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 13,
+  "objective": [
+   5,
+   1,
+   -1,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "IRCEL[clean-medium]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "STACKEX[clean-medium]",
+   "ZENODO[clean-medium]"
+  ],
+  "set_per_domain": {
+   "air": 3,
+   "web": 2
+  },
+  "domains_without_set_cluster": [
+   "economics",
+   "energy",
+   "health",
+   "hydrology",
+   "mobility",
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "IRCEL[clean-medium]",
+     "ZENODO[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "RIVM",
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "GIOS[clean-medium]",
+     "STACKEX[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "ZENODO"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "RIVM[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "IRCEL"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "secondary",
+  "K": 4,
+  "method": "exhaustive",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 5,
+  "n_test_eligible": 5,
+  "sizes": [
+   2,
+   1,
+   1,
+   1
+  ],
+  "N_eff": 5,
+  "min_per_fold": 1,
+  "tasks_per_fold": [
+   2,
+   1,
+   1,
+   1
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 19,
+  "objective": [
+   5,
+   1,
+   -2,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "IRCEL[clean-medium]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "STACKEX[clean-medium]",
+   "ZENODO[clean-medium]"
+  ],
+  "set_per_domain": {
+   "air": 3,
+   "web": 2
+  },
+  "domains_without_set_cluster": [
+   "economics",
+   "energy",
+   "health",
+   "hydrology",
+   "mobility",
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "IRCEL[clean-medium]",
+     "STACKEX[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "RIVM",
+     "ZENODO"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "RIVM[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "IRCEL"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "ZENODO[clean-medium]"
+    ],
+    "test_domains": [
+     "web"
+    ],
+    "election": [
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "GIOS[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "IRCEL"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "secondary",
+  "K": 6,
+  "method": "exhaustive",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 5,
+  "n_test_eligible": 5,
+  "sizes": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   0
+  ],
+  "N_eff": 5,
+  "min_per_fold": 0,
+  "tasks_per_fold": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   0
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 31,
+  "objective": [
+   5,
+   0,
+   -2,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "IRCEL[clean-medium]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "STACKEX[clean-medium]",
+   "ZENODO[clean-medium]"
+  ],
+  "set_per_domain": {
+   "air": 3,
+   "web": 2
+  },
+  "domains_without_set_cluster": [
+   "economics",
+   "energy",
+   "health",
+   "hydrology",
+   "mobility",
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "IRCEL[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "RIVM"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "GIOS[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "IRCEL"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "RIVM[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "IRCEL"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "ZENODO[clean-medium]"
+    ],
+    "test_domains": [
+     "web"
+    ],
+    "election": [
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "STACKEX[clean-medium]"
+    ],
+    "test_domains": [
+     "web"
+    ],
+    "election": [
+     "ZENODO"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [],
+    "test_domains": [],
+    "election": [],
+    "election_uncovered": [],
+    "feedback_clusters": 39
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "secondary_sens",
+  "K": 3,
+  "method": "exhaustive",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 5,
+  "n_test_eligible": 5,
+  "sizes": [
+   2,
+   2,
+   1
+  ],
+  "N_eff": 5,
+  "min_per_fold": 1,
+  "tasks_per_fold": [
+   2,
+   2,
+   1
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 13,
+  "objective": [
+   5,
+   1,
+   -1,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "IRCEL[clean-medium]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "STACKEX[clean-medium]",
+   "ZENODO[clean-medium]"
+  ],
+  "set_per_domain": {
+   "air": 3,
+   "web": 2
+  },
+  "domains_without_set_cluster": [
+   "economics",
+   "energy",
+   "health",
+   "hydrology",
+   "mobility",
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "IRCEL[clean-medium]",
+     "ZENODO[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "RIVM",
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "RIVM[clean-medium]",
+     "STACKEX[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "ZENODO"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "GIOS[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "IRCEL"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "secondary_sens",
+  "K": 4,
+  "method": "exhaustive",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 5,
+  "n_test_eligible": 5,
+  "sizes": [
+   2,
+   1,
+   1,
+   1
+  ],
+  "N_eff": 5,
+  "min_per_fold": 1,
+  "tasks_per_fold": [
+   2,
+   1,
+   1,
+   1
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 19,
+  "objective": [
+   5,
+   1,
+   -2,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "IRCEL[clean-medium]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "STACKEX[clean-medium]",
+   "ZENODO[clean-medium]"
+  ],
+  "set_per_domain": {
+   "air": 3,
+   "web": 2
+  },
+  "domains_without_set_cluster": [
+   "economics",
+   "energy",
+   "health",
+   "hydrology",
+   "mobility",
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "ZENODO[clean-medium]",
+     "GIOS[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "STACKEX[clean-medium]"
+    ],
+    "test_domains": [
+     "web"
+    ],
+    "election": [
+     "ZENODO"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "RIVM[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "IRCEL"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "IRCEL[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "RIVM"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "secondary_sens",
+  "K": 6,
+  "method": "exhaustive",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 5,
+  "n_test_eligible": 5,
+  "sizes": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   0
+  ],
+  "N_eff": 5,
+  "min_per_fold": 0,
+  "tasks_per_fold": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   0
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 31,
+  "objective": [
+   5,
+   0,
+   -2,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "IRCEL[clean-medium]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "STACKEX[clean-medium]",
+   "ZENODO[clean-medium]"
+  ],
+  "set_per_domain": {
+   "air": 3,
+   "web": 2
+  },
+  "domains_without_set_cluster": [
+   "economics",
+   "energy",
+   "health",
+   "hydrology",
+   "mobility",
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "ZENODO[clean-medium]"
+    ],
+    "test_domains": [
+     "web"
+    ],
+    "election": [
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "IRCEL[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "RIVM"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "RIVM[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "IRCEL"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "GIOS[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "IRCEL"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "STACKEX[clean-medium]"
+    ],
+    "test_domains": [
+     "web"
+    ],
+    "election": [
+     "ZENODO"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [],
+    "test_domains": [],
+    "election": [],
+    "election_uncovered": [],
+    "feedback_clusters": 39
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "tertiary",
+  "K": 3,
+  "method": "exhaustive",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 9,
+  "n_test_eligible": 9,
+  "sizes": [
+   3,
+   3,
+   3
+  ],
+  "N_eff": 9,
+  "min_per_fold": 3,
+  "tasks_per_fold": [
+   3,
+   3,
+   3
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 9,
+  "objective": [
+   9,
+   3,
+   -2,
+   0,
+   0
+  ],
+  "set_clusters": [
+   "BFE[clean-low]",
+   "IRCEL[clean-medium]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "STACKEX[clean-medium]",
+   "ARXIV[clean-low]",
+   "WATERINFO_VL[clean-low]",
+   "ZENODO[clean-medium]",
+   "FLUNET[clean-low]"
+  ],
+  "set_per_domain": {
+   "air": 3,
+   "energy": 1,
+   "health": 1,
+   "hydrology": 1,
+   "web": 3
+  },
+  "domains_without_set_cluster": [
+   "economics",
+   "mobility",
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "IRCEL[clean-medium]",
+     "ZENODO[clean-medium]",
+     "FLUNET[clean-low]"
+    ],
+    "test_domains": [
+     "air",
+     "health",
+     "web"
+    ],
+    "election": [
+     "RIVM",
+     "STACKEX"
+    ],
+    "election_uncovered": [
+     "health"
+    ],
+    "feedback_clusters": 34
+   },
+   {
+    "test": [
+     "ARXIV[clean-low]",
+     "BFE[clean-low]",
+     "GIOS[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "energy",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "STACKEX"
+    ],
+    "election_uncovered": [
+     "energy"
+    ],
+    "feedback_clusters": 34
+   },
+   {
+    "test": [
+     "WATERINFO_VL[clean-low]",
+     "STACKEX[clean-medium]",
+     "RIVM[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "hydrology",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "ARXIV"
+    ],
+    "election_uncovered": [
+     "hydrology"
+    ],
+    "feedback_clusters": 34
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "tertiary",
+  "K": 4,
+  "method": "exhaustive",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 9,
+  "n_test_eligible": 9,
+  "sizes": [
+   3,
+   2,
+   2,
+   2
+  ],
+  "N_eff": 9,
+  "min_per_fold": 2,
+  "tasks_per_fold": [
+   3,
+   2,
+   2,
+   2
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 15,
+  "objective": [
+   9,
+   2,
+   -1,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "BFE[clean-low]",
+   "IRCEL[clean-medium]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "STACKEX[clean-medium]",
+   "ARXIV[clean-low]",
+   "WATERINFO_VL[clean-low]",
+   "ZENODO[clean-medium]",
+   "FLUNET[clean-low]"
+  ],
+  "set_per_domain": {
+   "air": 3,
+   "energy": 1,
+   "health": 1,
+   "hydrology": 1,
+   "web": 3
+  },
+  "domains_without_set_cluster": [
+   "economics",
+   "mobility",
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "FLUNET[clean-low]",
+     "IRCEL[clean-medium]",
+     "STACKEX[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "health",
+     "web"
+    ],
+    "election": [
+     "RIVM",
+     "ARXIV"
+    ],
+    "election_uncovered": [
+     "health"
+    ],
+    "feedback_clusters": 34
+   },
+   {
+    "test": [
+     "BFE[clean-low]",
+     "WATERINFO_VL[clean-low]"
+    ],
+    "test_domains": [
+     "energy",
+     "hydrology"
+    ],
+    "election": [],
+    "election_uncovered": [
+     "energy",
+     "hydrology"
+    ],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "RIVM[clean-medium]",
+     "ZENODO[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "ARXIV[clean-low]",
+     "GIOS[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "bank": "v8_v4",
+  "variant": "B",
+  "set": "tertiary",
+  "K": 6,
+  "method": "local-search",
+  "n_tasks": 45,
+  "n_clusters": 39,
+  "n_set": 9,
+  "n_test_eligible": 9,
+  "sizes": [
+   2,
+   2,
+   1,
+   1,
+   2,
+   1
+  ],
+  "N_eff": 9,
+  "min_per_fold": 1,
+  "tasks_per_fold": [
+   2,
+   2,
+   1,
+   1,
+   2,
+   1
+  ],
+  "meets_6_per_fold": false,
+  "deficit_for_6": 27,
+  "objective": [
+   9,
+   1,
+   -2,
+   0,
+   -1
+  ],
+  "set_clusters": [
+   "BFE[clean-low]",
+   "IRCEL[clean-medium]",
+   "RIVM[clean-medium]",
+   "GIOS[clean-medium]",
+   "STACKEX[clean-medium]",
+   "ARXIV[clean-low]",
+   "WATERINFO_VL[clean-low]",
+   "ZENODO[clean-medium]",
+   "FLUNET[clean-low]"
+  ],
+  "set_per_domain": {
+   "air": 3,
+   "energy": 1,
+   "health": 1,
+   "hydrology": 1,
+   "web": 3
+  },
+  "domains_without_set_cluster": [
+   "economics",
+   "mobility",
+   "weather"
+  ],
+  "rotations": [
+   {
+    "test": [
+     "GIOS[clean-medium]",
+     "ARXIV[clean-low]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "FLUNET[clean-low]",
+     "WATERINFO_VL[clean-low]"
+    ],
+    "test_domains": [
+     "health",
+     "hydrology"
+    ],
+    "election": [],
+    "election_uncovered": [
+     "health",
+     "hydrology"
+    ],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "ZENODO[clean-medium]"
+    ],
+    "test_domains": [
+     "web"
+    ],
+    "election": [
+     "STACKEX"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   },
+   {
+    "test": [
+     "BFE[clean-low]"
+    ],
+    "test_domains": [
+     "energy"
+    ],
+    "election": [],
+    "election_uncovered": [
+     "energy"
+    ],
+    "feedback_clusters": 38
+   },
+   {
+    "test": [
+     "STACKEX[clean-medium]",
+     "RIVM[clean-medium]"
+    ],
+    "test_domains": [
+     "air",
+     "web"
+    ],
+    "election": [
+     "IRCEL",
+     "ARXIV"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 35
+   },
+   {
+    "test": [
+     "IRCEL[clean-medium]"
+    ],
+    "test_domains": [
+     "air"
+    ],
+    "election": [
+     "RIVM"
+    ],
+    "election_uncovered": [],
+    "feedback_clusters": 37
+   }
+  ],
+  "clusters": [
+   {
+    "cid": "K01",
+    "label": "ENERGINET",
+    "tasks": [
+     "E01"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K02",
+    "label": "BFE",
+    "tasks": [
+     "E03"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K03",
+    "label": "FMI",
+    "tasks": [
+     "N01"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K04",
+    "label": "GEOSPHERE",
+    "tasks": [
+     "N02"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K05",
+    "label": "BOM_WDO",
+    "tasks": [
+     "N04"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K06",
+    "label": "IRCEL",
+    "tasks": [
+     "N05"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K07",
+    "label": "TREASURY",
+    "tasks": [
+     "N07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K08",
+    "label": "UKHSA",
+    "tasks": [
+     "N08"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K09",
+    "label": "RIVM",
+    "tasks": [
+     "N09"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K10",
+    "label": "GIOS",
+    "tasks": [
+     "N10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K11",
+    "label": "XVPCA",
+    "tasks": [
+     "N11"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K12",
+    "label": "NOAA_COOPS",
+    "tasks": [
+     "N16"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K13",
+    "label": "NEA_SG",
+    "tasks": [
+     "N17"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K14",
+    "label": "STACKEX",
+    "tasks": [
+     "N18"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K15",
+    "label": "ARXIV",
+    "tasks": [
+     "N19"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K16",
+    "label": "WATERINFO_VL",
+    "tasks": [
+     "S01"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K17",
+    "label": "MUENCHEN_RAD",
+    "tasks": [
+     "S05"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K18",
+    "label": "ZENODO",
+    "tasks": [
+     "S10"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K19",
+    "label": "SMARD",
+    "tasks": [
+     "T01",
+     "T02"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K20",
+    "label": "EIA930",
+    "tasks": [
+     "T03"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K21",
+    "label": "NESO",
+    "tasks": [
+     "T04"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K22",
+    "label": "AEMO",
+    "tasks": [
+     "T05",
+     "T06"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K23",
+    "label": "DWD",
+    "tasks": [
+     "T07"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K24",
+    "label": "GHCN",
+    "tasks": [
+     "T09"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K25",
+    "label": "ECCC",
+    "tasks": [
+     "T10"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K26",
+    "label": "KNMI",
+    "tasks": [
+     "T11"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K27",
+    "label": "SMHI_MET",
+    "tasks": [
+     "T12"
+    ],
+    "grade": "clean-medium"
+   },
+   {
+    "cid": "K28",
+    "label": "USGS",
+    "tasks": [
+     "T14"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K29",
+    "label": "EA",
+    "tasks": [
+     "T15",
+     "T16"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K30",
+    "label": "HUBEAU",
+    "tasks": [
+     "T17",
+     "T18"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K31",
+    "label": "UKAIR",
+    "tasks": [
+     "T19",
+     "T20"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K32",
+    "label": "UBA",
+    "tasks": [
+     "T21"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K33",
+    "label": "PARIS",
+    "tasks": [
+     "T22"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K34",
+    "label": "LYFT",
+    "tasks": [
+     "T24"
+    ],
+    "grade": "borderline"
+   },
+   {
+    "cid": "K35",
+    "label": "MTA",
+    "tasks": [
+     "T25"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K36",
+    "label": "ETA",
+    "tasks": [
+     "T26"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K37",
+    "label": "FLUNET",
+    "tasks": [
+     "T28"
+    ],
+    "grade": "clean-low"
+   },
+   {
+    "cid": "K38",
+    "label": "WIKI",
+    "tasks": [
+     "T29",
+     "T30"
+    ],
+    "grade": "excluded"
+   },
+   {
+    "cid": "K39",
+    "label": "TOR",
+    "tasks": [
+     "W01"
+    ],
+    "grade": "borderline"
+   }
+  ]
+ },
+ {
+  "rule_v4_s10_decision": {
+   "rule": "contamination_rule_v4.md \u00a710",
+   "n_primary": 15,
+   "K": 4,
+   "sizes": [
+    3,
+    4,
+    4,
+    4
+   ],
+   "all_placed": true,
+   "min3": true,
+   "folds": [
+    [
+     "ZENODO[clean-medium]",
+     "XVPCA[borderline]",
+     "TREASURY[borderline]"
+    ],
+    [
+     "MUENCHEN_RAD[borderline]",
+     "ENERGINET[borderline]",
+     "RIVM[clean-medium]",
+     "STACKEX[clean-medium]"
+    ],
+    [
+     "WATERINFO_VL[clean-low]",
+     "BFE[clean-low]",
+     "IRCEL[clean-medium]",
+     "TOR[borderline]"
+    ],
+    [
+     "LYFT[borderline]",
+     "FLUNET[clean-low]",
+     "GIOS[clean-medium]",
+     "ARXIV[clean-low]"
+    ]
+   ]
+  }
+ }
+]
