@@ -1,18 +1,18 @@
 # M1 risk probes
 
-**Go for the dated model and for 25 parallel realistic calls. No-go for 50. The sandbox users and the firewall still need one command in Tim's terminal.**
+**Go for the dated model and for 35 parallel realistic calls. No-go for 50. The users and the snapshot ownership are in place. The firewall and the three agent-side checks are still unconfirmed, because `sudo -n` fails.**
 
-The returned model is `deepseek-v4-flash-0731`. `temperature=0.7` and `seed` are accepted, and the `usage` object reports prompt, completion, and cached tokens. Short calls stay reliable through 75 parallel. Realistic calls (about 8100 tokens in, 1000 out) are reliable at 25 parallel: p50 12.9 s, p95 17.5 s, 1608 completion tokens/s. At 50 parallel, 3 of 50 calls returned HTTP 429 (6%), with no `Retry-After`. The ramp stopped there.
+The returned model is `deepseek-v4-flash-0731`. `temperature=0.7` and `seed` are accepted, and the `usage` object reports prompt, completion, and cached tokens. Short calls stay reliable through 75 parallel. Realistic calls (about 8100 tokens in, 1000 out) are reliable at 25 and at 35 parallel. At 35: 50/50 success, p50 13.4 s, p95 18.6 s, 1814 completion tokens/s, wall time 27.6 s for 50 calls. At 50 parallel, 3 of 50 calls returned HTTP 429 (6%), with no `Retry-After`.
 
 The container can run the study: 8 RTX 3090s are visible, 128 CPUs are in the cpuset, and the memory cap is 238 GiB. A cgroup `memory.max` kills an over-cap process, and `cpu.stat` on a user scope counts the whole process tree. `cpu.max` is not available to this user. The CPU fallback holds. Per-process GPU time is not visible in this LXC; device utilisation is. The firewall rule shape works in a network namespace.
 
-`sudo -n` from this shell still fails, so the users and iptables were not installed here. In the terminal where `sudo -v` succeeded, after M2 has finished writing the snapshot:
+Checked again on 29 Nov, after the ownership change. `id` shows `l0l1agent` (uid 999) and `l0l1harness` (uid 998). `snapshot/agent_visible` is mode 2750, group `l0l1agent`, with an ACL. `snapshot/harness_only` and `registry` are mode 700, owner `l0l1harness`. `work` is mode 751. An earlier interactive sudo session printed `firewall_apply_ok uid=999 port=8787`. This shell cannot list iptables, and nothing is listening on `127.0.0.1:8787`. `sudo -n` still fails, so `07_sandbox_checks.sh` was not run as `l0l1agent`. The three checks (no hidden data, no network except the gateway, writes only in the run directory) are still open.
 
 ```bash
-cd /share/timotheethibault-local/l0l1/wt-m1 && sudo setup/apply_permissions.sh && sudo setup/apply_firewall.sh
+cd /share/timotheethibault-local/l0l1/wt-m1 && sudo setup/apply_firewall.sh
 ```
 
-If M2 is still writing, run that same command again when it finishes. Then run `setup/probes/07_sandbox_checks.sh`.
+Then start the stub gateway and run `sudo setup/probes/07_sandbox_checks.sh`.
 
 ## Go / no-go
 
@@ -23,7 +23,7 @@ If M2 is still writing, run that same command again when it finishes. Then run `
 | Token usage fields | Go | prompt 90, completion 12, total 102, cached 0 on the one-token-scale call. The ramp reports the same fields, including cached tokens. | The harness can bill from `usage`. Cache is real on repeated prompts (see the ramp). |
 | `temperature=0.7` and `seed` | Go | One call sent both and was accepted (HTTP 200). | Keep sending them. The methodology already treats seed as best effort; this probe did not test reproducibility. |
 | Short-call concurrency | Go through 75 | 40/40 success at 1, 10, 25, 50, and 75 parallel. No HTTP 429. p50 1.70–2.06 s. | Short calls are not the schedule limit. 75 is the top level tested, not a measured ceiling. |
-| Realistic concurrency | Go at 25, no-go at 50 | 50/50 success at 25 parallel, about 8114 in and 1000 out. p50 12.9 s, p95 17.5 s. At 50 parallel, 47/50 success, 3 HTTP 429 (6%). No `Retry-After`. | Plan on 25 realistic calls at once, not 50, unless a staggered retry is measured later. The 429 text says the rate rose too quickly. |
+| Realistic concurrency | Go at 35, no-go at 50 | 50/50 at 25 (p50 12.9 s, p95 17.5 s, 1608 completion tokens/s). 50/50 at 35 (p50 13.4 s, p95 18.6 s, 1814 completion tokens/s). At 50 parallel, 47/50 success, 3 HTTP 429 (6%). No `Retry-After`. | Plan on 35 realistic calls at once. 50 is past the 5% line. |
 | `cpu.max` allotment | No-go | Enabling the cpu controller returns `EACCES` (errno 13). User slice delegates `memory pids` only. A user scope has no `cpu.max`. | The 2-core allotment cannot be enforced with `cpu.max` until root delegates the cpu controller. |
 | `cpu.stat` | Go | 2.030 s counted for 2.000 s of CPU (parent 0.4 s + four children 0.4 s) | The harness can read core-seconds from the scope's `cpu.stat`, including children. |
 | `memory.max` | Go | A 64 MB cap killed the allocator, exit 137 | The 4 GB planning cap can be `MemoryMax` on a `systemd-run --user` scope. |
@@ -32,18 +32,18 @@ If M2 is still writing, run that same command again when it finishes. Then run `
 | CPU fallback | Go, with the limits below | Unpinned 8 processes: 7.98 cores. Pinned to 2 CPUs: 1.91 cores. `RLIMIT_CPU` of 1 s fired at 1.000 s and the hard limit could not be raised. Four children summed to 3.997 s. Supervisor cap 3.0 s stopped the tree at 3.31 s, counted an early child at 0.59 s, and left 0 survivors. | M3 should use the supervisor. `prlimit` alone does not cap a tree. `taskset` is inherited across `fork` but the child can widen it. `killpg` misses a `setpgrp` child. |
 | GPU per-process time | No-go | Accounting mode is Disabled. Setting it returns `Insufficient Permissions`, and it was left Disabled. 10/10 compute-app PIDs are outside this PID namespace. `NSpid` is a single number. Our own kernel (container pid 15455 on the last run) never appeared. `nvmlDeviceGetProcessUtilization` returns `Not Found`. | Do not match nvidia PIDs and do not plan on `nvidia-smi --query-accounted-apps`. |
 | GPU device utilisation | Go as an approximation | During a kernel on GPU 7, three samples were 100%, 100%, 100%. Afterwards the GPU was idle again. | Integrate device utilisation for GPU-seconds, only on a GPU this container is not sharing. |
-| Sandbox users and the three checks | Blocked | `l0l1agent` and `l0l1harness` do not exist. `sudo -n` fails with "a password is required". | The agent-side proof (hidden data, network, writes) is not done. |
-| Firewall rule shape | Go in a network namespace; not installed on the container | Owner match inserted. Gateway HTTP returned `ok` (9 packets accepted). Another port and 1.1.1.1 were rejected with errno 113 (2 packets). | `apply_firewall.sh` is the rule to install as root. It has not been installed here, so it is not yet proven in the container's own netns. |
-| Gateway token log | Go for the stub | Run id `probe-run-1`, token counts, model forced to `deepseek-v4-flash-0731`. The prompt was not logged. A missing `X-Run-Id` got HTTP 400. | The direct client reached Model Studio. The gateway's own forward path was not exercised. The key stays in the environment. |
-| Permissions on the snapshot | Not applied | `--dry-run` only | M2 has already created `snapshot/agent_visible` and `snapshot/harness_only`. Do not chown them until M2 is finished; then run `apply_permissions.sh`. |
+| Sandbox users and the three checks | Users present; checks still open | `l0l1agent` uid 999 and `l0l1harness` uid 998 exist. `sudo -n` fails with "a password is required", so `07_sandbox_checks.sh` was not run as the agent after the ownership change. | The agent-side proof (hidden data, network, writes) is not done. |
+| Firewall rule shape | Go in a network namespace; container rules unconfirmed | Owner match inserted in the namespace probe. Gateway HTTP returned `ok` (9 packets accepted). Another port and 1.1.1.1 were rejected with errno 113 (2 packets). An interactive sudo later printed `firewall_apply_ok uid=999 port=8787`. This shell cannot list the container rules. | Re-apply `setup/apply_firewall.sh` as root, then run `07` as `l0l1agent`. |
+| Gateway token log | Go for the stub | Run id `probe-run-1`, token counts, model forced to `deepseek-v4-flash-0731`. The prompt was not logged. A missing `X-Run-Id` got HTTP 400. | The direct client reached Model Studio. The gateway's own forward path was not exercised. The key stays in the environment. Nothing is listening on port 8787 now. |
+| Permissions on the snapshot | Applied; not re-checked as the agent | `agent_visible` is `l0l1harness:l0l1agent` mode 2750 with an ACL. `harness_only` and `registry` are `l0l1harness` mode 700. `work` is mode 751. | `07` is the check that the agent cannot read the harness view. |
 
 ## B.6 numbers
 
 | Quantity | Value |
 | --- | --- |
-| Usable parallelism | 25 for a realistic call (about 8100 tokens in, 1000 out), 0% failure across 50 calls. 50 parallel failed the 5% line (3/50 HTTP 429). Short calls, about 296 in and 50 out, were 0% failure through 75 parallel. |
-| Latency of a realistic call | At 25 parallel: p50 12.9 s, p95 17.5 s. At the failing 50-wide burst: p50 16.2 s, p95 18.5 s on the mixed success/failure sample. |
-| Tokens per second | At 25 realistic calls: 1608 completion tokens/s, and 14653 tokens/s if cached prompt tokens are counted in the same wall time (31.1 s for 50 calls). |
+| Usable parallelism | 35 for a realistic call (about 8100 tokens in, 1000 out), 0% failure across 50 calls. 25 was also 0% failure. 50 parallel failed the 5% line (3/50 HTTP 429). Short calls, about 296 in and 50 out, were 0% failure through 75 parallel. |
+| Latency of a realistic call | At 35 parallel: p50 13.4 s, p95 18.6 s. At 25 parallel: p50 12.9 s, p95 17.5 s. At the failing 50-wide burst: p50 16.2 s, p95 18.5 s on the mixed success/failure sample. |
+| Tokens per second | At 35 realistic calls: 1814 completion tokens/s, and 16533 tokens/s counting prompt tokens in the same wall time (27.6 s for 50 calls, of which 388864 prompt tokens were cached). At 25: 1608 completion tokens/s. |
 | CPU-limit method that works | `memory.max` via `systemd-run --user` for the 4 GB cap. Core-seconds from the scope's `cpu.stat` (measured, children included). The cap that stops a tree without `cpu.max` is the supervisor in `05_cpu_fallback.py`: walk descendants with psutil, including a short-lived child, and kill them by pid. `prlimit --cpu` is an extra per-process backstop, not the tree cap. `taskset` yields about 2 cores (1.91 measured) only while the process keeps the affinity. |
 | GPU-accounting method that works | Sample `utilization.gpu` on the assigned GPU and integrate. Per-process NVML and accounted-apps do not see this container's processes. |
 
@@ -52,6 +52,11 @@ The ramp prices each call at the B.6 planning rates, $0.14 per million input tok
 ## What was run
 
 Worktree `/share/timotheethibault-local/l0l1/wt-m1`, branch `m1-risk-probes`. Nothing under `$ROOT/data/` or `$ROOT/snapshot/` was modified. `apply_permissions.sh` was not applied. Raw stdout is under `$ROOT/work/probe_out/` (not in git). Gateway logs are under `$ROOT/work/gateway_logs/` (not in git).
+
+
+### 35-wide realistic re-run — `setup/probes/03_llm_concurrency.py --only realistic --realistic-width 35`
+
+Run after the 25/50 ramp, on 29 Nov. 50 calls, about 8114 tokens in and 1000 out, 35 at a time. 50/50 HTTP 200. p50 13.4 s, p95 18.6 s, wall 27.6 s. 1814 completion tokens/s. Estimated cost $0.07 at the no-cache B.6 rates; 388864 of 405700 prompt tokens were cached. Raw stdout: `$ROOT/work/probe_out/03_realistic_35.txt`.
 
 ### 1. Inventory — `setup/probes/01_inventory.sh`
 
@@ -127,7 +132,9 @@ So the driver is accounting processes in the host PID namespace, and this contai
 
 ### 5. Sandbox — users, `07_sandbox_checks.sh`, `08_netns_firewall.sh`, `09_gateway_stub.sh`
 
-`07` exits 2. The users do not exist, and non-interactive sudo is refused. The three checks were not run as `l0l1agent`.
+On the first pass, `07` exited 2. The users did not exist, and non-interactive sudo was refused. The three checks were not run as `l0l1agent`.
+
+On 29 Nov, after the ownership change, the users exist and the directories have the owners above. `sudo -n true` still prints "a password is required". `runuser` and `su` to `l0l1agent` are refused. `07` was not run again. The three checks remain open.
 
 `08` builds the firewall in a user namespace plus a network namespace, which does not touch the container's filter table. A peer namespace runs a listener. Rules: owner match into a chain, accept TCP to that peer on port 8787, reject the rest with `icmp-host-prohibited`.
 
@@ -136,7 +143,7 @@ So the driver is accounting processes in the host PID namespace, and this contai
 - Connect to 1.1.1.1:443, with a default route present so this is not "no route": errno 113.
 - Counters: 9 packets accepted, 2 rejected.
 
-That is the same shape as `apply_firewall.sh`: the agent uid may open TCP to `127.0.0.1:$PORT` and nothing else, DNS included. IPv6 from that uid is rejected outright. The script is idempotent (`--remove` flushes the chain). It was not run as root, so the container netns does not have these rules. Container root should be able to load `xt_owner` (the module loaded for the namespace test). That still has to be confirmed with `sudo setup/apply_firewall.sh`.
+That is the same shape as `apply_firewall.sh`: the agent uid may open TCP to `127.0.0.1:$PORT` and nothing else, DNS included. IPv6 from that uid is rejected outright. The script is idempotent (`--remove` flushes the chain). An interactive sudo session later printed `firewall_apply_ok uid=999 port=8787`. This shell cannot list iptables, so those rules are not confirmed to still be loaded. Re-apply with `sudo setup/apply_firewall.sh`, then run `07`.
 
 `09` started `setup/gateway/llm_gateway.py --stub` on `127.0.0.1:8787`. A POST with `X-Run-Id: probe-run-1` returned the pinned model. The JSON log line has the run id, token counts, and `"upstream":"stub"`. The prompt string is not in the file. A POST without `X-Run-Id` returned 400. The process was stopped afterwards. Stub mode does not call Model Studio. Without `--stub` and without the key, the gateway returns 503 and does not call the endpoint either.
 
@@ -149,25 +156,25 @@ That is the same shape as `apply_firewall.sh`: the agent uid may open TCP to `12
 - `grant-run <id>` adds an ACL so only that run directory is writable by `l0l1agent`
 - the script installs the `acl` package if `setfacl` is missing, and it does not touch `$ROOT/data`, the home directory, or the git worktrees
 
-M2 has already created `snapshot/agent_visible` (mode 755) and `snapshot/harness_only` (mode 700), both owned by `timotheethibault`. `registry/` does not exist yet. Leave them until M2 is done.
+As of 29 Nov the ownership change has been applied. `snapshot/agent_visible` is mode 2750, group `l0l1agent`, with an ACL. `snapshot/harness_only` and `registry` are mode 700, owner `l0l1harness`. `work` is mode 751, owner `l0l1harness`. Tim's user cannot list `harness_only`, `registry`, or `work`.
 
 ## Decisions for Tim
 
-1. **Parallelism.** Realistic calls hold at 25 and miss the 5% line at 50, on a burst with no backoff. The 429 says the rate rose too quickly, and it carries no `Retry-After`. Either plan the search at 25 L1 runs at once, or add a stagger and re-run `setup/probes/03_llm_concurrency.py --only realistic` before hashing R. Short calls are fine at 75.
+1. **Parallelism.** Realistic calls hold at 35 and at 25, and miss the 5% line at 50, on a burst with no backoff. The 429 says the rate rose too quickly, and it carries no `Retry-After`. Plan the search at 35 realistic calls at once. Short calls are fine at 75.
 
-2. **sudo, still.** `sudo -n` from this shell fails, so the users and iptables are not installed. In the terminal where `sudo -v` succeeded, after M2 has finished:
+2. **sudo, still, for the firewall and the three checks.** The users exist and the snapshot ownership is in place. `sudo -n` from this shell fails, so the container firewall was not re-listed and `07_sandbox_checks.sh` was not run as `l0l1agent`. In a terminal where `sudo` works:
 
 ```bash
-cd /share/timotheethibault-local/l0l1/wt-m1 && sudo setup/apply_permissions.sh && sudo setup/apply_firewall.sh
+cd /share/timotheethibault-local/l0l1/wt-m1 && sudo setup/apply_firewall.sh && sudo setup/probes/07_sandbox_checks.sh
 ```
 
-Then run `setup/probes/07_sandbox_checks.sh`. Repeat the sudo command if M2 writes more snapshot files afterwards. Start the gateway as `l0l1harness` with the key in that process's environment, not in a file inside the repo.
+The gateway must be listening on `127.0.0.1:8787` before that probe (nothing is listening there now). Start it as `l0l1harness` with the key in that process's environment, not in a file inside the repo. A stub is enough for the probe.
 
 3. **CPU cap.** The fallback above is enough for M3. If you would rather have `cpu.max`, as root delegate the cpu controller into the user slice and re-run `04_cgroup_cpu.sh`. This user cannot do that write.
 
 4. **GPU-seconds.** Use device utilisation on a dedicated GPU, or ask the host admins to enable accounting mode. This container cannot enable it, and it cannot see the PIDs the driver reports. Sharing GPU 1 with the current tenant would bill their time to our runs.
 
-5. **Disk.** 202 GiB is free and the filesystem is 98% used. Fine for the probes. Worth a look before the registry and the snapshot grow.
+5. **Disk.** On 29 Nov, 137 GiB is free and the filesystem is 99% used. Enough for the harness and a small registry. Worth a look before the full registry grows.
 
 ## Re-run
 

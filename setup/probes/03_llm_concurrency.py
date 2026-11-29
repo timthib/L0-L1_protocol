@@ -233,7 +233,12 @@ def planned_levels() -> list[dict]:
             }
         )
     realistic = []
-    for width in (25, 50):
+    # --realistic-width N runs that one realistic width and skips 25 and 50.
+    if "--realistic-width" in sys.argv:
+        widths = (int(sys.argv[sys.argv.index("--realistic-width") + 1]),)
+    else:
+        widths = (25, 50)
+    for width in widths:
         realistic.append(
             {
                 "name": f"realistic_{width}",
