@@ -1,12 +1,18 @@
 # Milestones: from the validated methodology to frozen results
 
-Status on 29 Nov 2026, evening. The methodology is validated. M1 is measured and M2's snapshot is built. M3 has not started. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
+Status on 29 Nov 2026, evening. M1, M2, and M3 are done. M4 has not started. M0's text is committed. The `methodology-v1` tag does not exist, so M0 is not done. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
 
-What is done:
+## Done by 29 Nov
 
-- **M0.** `methodology.md` is on GitHub `main` at `9ee6271`, which also added `experiment_design/`. There is no `methodology-v1` tag. The server worktrees were branched from `9b40de5`. The task bank used for the snapshot is the copy at `/share/timotheethibault-local/experiment_design`.
-- **M1.** The endpoint, the concurrency ramp, and the limit methods are measured. Report: `wt-m1/setup/risk_probe_report.md` on branch `m1-risk-probes`. Realistic calls hold at 35 parallel and fail the 5% line at 50, so the plan uses 35. `cpu.max` is not available. The CPU fallback and `memory.max` work. GPU-seconds come from device utilisation on a GPU this container is not sharing. On 29 Nov at 20:40 the users `l0l1agent` and `l0l1harness` existed and `snapshot/`, `registry/`, and `work/` were owned by `l0l1harness`. The firewall and the three agent-side checks are not confirmed. The 35-wide update is not committed. Nothing is pushed.
-- **M2.** All 15 tasks are kept. The drop list is empty. Manifest SHA-256 `315573808b08713be8f8bf92593f9a76f4ddf8d617ec05b949a5e854bd736594`. Scored origins, D1_eval / D1_sel / D1_score, and D0: hourly tasks 37 / 27 / 27 and 12; daily tasks 35 / 26 / 26 and 12; TREASURY 22 / 16 / 17 and 12; BFE 26 / 19 / 19 and 12; FLUNET 30 / 21 / 29 and 12. FluNet's selection window has 21 origins, against about 29 in the plan, and stays above the drop floor of 10. Fetchers, the build, the tests, and `windows.json` are on the server branch `m2-data-snapshot` and are not committed. The raw files and the parquet snapshot are not in git.
+Counts, timestamps, missingness, and hashes only. No series values.
+
+**M0.** The methodology text is committed. The `methodology-v1` tag does not exist, so M0 is not done.
+
+**M1, branch `m1-risk-probes`, `7715a78`.** Realistic calls hold at 35 at a time. 50 parallel failed the 5% line, so the plan uses 35. The firewall printed `firewall_apply_ok uid=999 port=8787`. `07_sandbox_checks.sh` printed `RESULT sandbox_checks=PASS`. `MemoryMax=4G` is set on a `systemd-run --user` scope. CPU core-seconds come from that scope's `cpu.stat`. `cpu.max` is not delegated. The tree cap is the supervisor in `wt-m1/setup/probes/05_cpu_fallback.py`: it remembers every descendant and kills by pid. `prlimit` alone does not cap a tree, and `killpg` misses a `setpgrp` child. The 2-core allotment is `taskset` / `sched_setaffinity`. A child can widen its own affinity. GPU-seconds are samples of `utilization.gpu` on a GPU this container is not sharing. Per-process GPU time does not exist here. GPU 1 was occupied during the probes.
+
+**M2, branch `m2-data-snapshot`, `54b297d`.** All 15 tasks are kept. The manifest SHA-256 is `315573808b08713be8f8bf92593f9a76f4ddf8d617ec05b949a5e854bd736594`. FluNet's D1_sel count is 21. It is not a drop. Scored origins, D1_eval / D1_sel / D1_score, and D0: hourly 37 / 27 / 27 and 12; daily 35 / 26 / 26 and 12; TREASURY 22 / 16 / 17 and 12; BFE 26 / 19 / 19 and 12; FLUNET 30 / 21 / 29 and 12. The raw files and the parquet snapshot are not in git.
+
+**M3.** `98eefd7` on `m3-harness`, then the fix `3866aaa` on `m3-harness-fix`, then the methodology commit `f5d718a`. Twenty-three protocol tests pass. The HW-1 hash is `35839c6a52a3632060670dbaf9c409c7e9cc1d46e3b2684012e679d054c7c8cf`, not `8769ff1a…`. The registry reloads. Calendar columns follow the origin timestamp. HW-1 iterations 5 and 6 build the median of the D1_eval top 3. A run with no completed iteration has one failure score, −log 2.
 
 `methodology.md` is the reference. Section names below (B.6, "Smoke test", etc.) point into it. Where this file simplifies, the methodology wins.
 
@@ -68,7 +74,7 @@ M1 and M2 run in parallel. M3 and M4 are the critical path: if they slip past 5 
 
 **Gate.** The tag exists, and the server clone is at that commit.
 
-**Record, 29 Nov.** The text is committed. The tag is not. The server branches `m1-risk-probes` and `m2-data-snapshot` start at `9b40de5`, four commits behind `9ee6271`.
+**Record, 29 Nov.** The text is committed. The `methodology-v1` tag does not exist, so M0 is not done.
 
 **Output.** A git tag. The repository at `/share/<USERNAME>-local/l0l1/repo`.
 
@@ -109,7 +115,7 @@ Each one is cheap to test now and expensive to discover on 6 Dec.
 
 If parallelism fails, the schedule and R are revised now, not after the pilot.
 
-**Record, 29 Nov.** That revision is made. Usable parallelism is 35 realistic calls (about 8,100 tokens in, 1,000 out): 50/50 success, p50 13.4 s, p95 18.6 s, 1,814 completion tokens/s. At 50 parallel, 3 of 50 returned HTTP 429. Short calls held through 75. The returned model is `deepseek-v4-flash-0731`. Token counts, temperature, and seed work. `memory.max` and `cpu.stat` work. The tree cap is the supervisor in `setup/probes/05_cpu_fallback.py`. Per-process GPU time does not. The private disk was about 99% full, with on the order of 150 GiB free. The 35-wide edit of `setup/probes/03_llm_concurrency.py` and the report are uncommitted on `m1-risk-probes`.
+**Record, 29 Nov.** Done at `7715a78`. Realistic calls hold at 35. The firewall printed `firewall_apply_ok uid=999 port=8787`. `07_sandbox_checks.sh` printed `RESULT sandbox_checks=PASS`. See "Done by 29 Nov".
 
 **Output.** `setup/risk_probe_report.md`, probe scripts in `setup/probes/`, the two Linux users and the firewall or proxy rule, left in place for M3 and M4.
 
@@ -145,7 +151,7 @@ If parallelism fails, the schedule and R are revised now, not after the pilot.
 - The drop list is written.
 - The manifest is hashed.
 
-**Record, 29 Nov.** The gate on origin counts passes for every task. None are dropped. The three series the lab network could not fetch were obtained from the laptop, same stations and variables, current endpoints: GIOS sensor `DsDziePilsud-PM10-1g` in windows of at most 366 days; XVPCA `contaminant=NO2` at `08112003`, hour fields `h01`–`h24`; Waterinfo Budingen/Gete daily mean discharge, `ts_id` `0169135042` (`DagGem`, Q). The old Waterinfo id `69135042` is retired. `data/sources/gios.py` on the server reads the archival field `Lista archiwalnych wyników pomiarów`. Permissions applied afterwards made `snapshot/` unlistable by Tim's user. The numbers above were read from the build log before that.
+**Record, 29 Nov.** Done at `54b297d`. All 15 tasks are kept. FluNet's D1_sel count is 21. It is not a drop. Hourly scored origins are 37 / 27 / 27 and D0 is 12. Daily are 35 / 26 / 26 and 12. TREASURY is 22 / 16 / 17 and 12. BFE is 26 / 19 / 19 and 12. FLUNET is 30 / 21 / 29 and 12. See "Done by 29 Nov".
 
 **Output.** `data/` code in the repository (committed). The snapshot on the server under `/share/<USERNAME>-local/l0l1/data/` (not committed). `data_report.md` with counts, decisions and hashes.
 
@@ -177,6 +183,8 @@ If parallelism fails, the schedule and R are revised now, not after the pilot.
 **Output.** `harness/` in the repository, its tests, HW-1 hashed.
 
 **Depends on.** M1 (limit method, users), M2 (windows and data layout).
+
+**Record, 29 Nov.** Done. `98eefd7`, then the fix `3866aaa`, then the methodology commit `f5d718a`. Twenty-three protocol tests pass. The HW-1 hash is `35839c6a52a3632060670dbaf9c409c7e9cc1d46e3b2684012e679d054c7c8cf`, not `8769ff1a…`. The registry reloads. Calendar columns follow the origin timestamp. HW-1 iterations 5 and 6 build the median of the D1_eval top 3. A run with no completed iteration has one failure score, −log 2.
 
 ---
 
