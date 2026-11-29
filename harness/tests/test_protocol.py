@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from data.lib.windows import TASKS
@@ -22,18 +23,23 @@ from harness.budget import (
 from harness.checkpoints import checkpoint_iterations
 from harness.checks import leakage_free, predictions_bit_identical, relative_error_ok
 from harness.contract import PredictRecord, RollTrace, roll_forward
-from harness.features import calendar_names, lag_set
+from harness.features import calendar_names, feature_names, lag_set
+import harness.features as feature_module
 from harness.gbm import GRID, select_grid_point
 from harness.hw1 import (
+    RIDGE_ALPHAS,
     T_1,
+    MedianEnsemble,
+    RidgeDirect,
+    build_member,
     hw1_sha256,
     iteration_submission,
     new_model_names,
     top_k_on_eval,
 )
-from harness.models import SeasonalNaive
-from harness.referee import score_after_checks, score_window, window_mae
-from harness.registry import Registry
+from harness.models import Drift, Naive, SeasonalNaive
+from harness.referee import empty_run_checkpoint_scores, score_after_checks, score_window, window_mae
+from harness.registry import Registry, content_hash
 from harness.scoring import FAILURE_S, score_from_mae
 from harness.selection import (
     Candidate,
@@ -493,6 +499,189 @@ class ProtocolTests(unittest.TestCase):
         stored = (Path(__file__).resolve().parents[1] / "hw1.sha256").read_text(encoding="utf-8").strip()
         self.assertEqual(stored, hw1_sha256())
         self.assertEqual(len(stored), 64)
+
+    def test_registry_round_trip_keeps_both_models(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = Registry(root)
+            left_fields = {
+                "run": "run-1",
+                "step": 1,
+                "framework": "fw-alpha",
+                "framework_hash": "hash-alpha",
+                "task": "ARXIV",
+                "bank": "T_train",
+                "seed": 1,
+                "checkpoint": 3,
+                "t_c": 3,
+                "model": "shared-model",
+                "iteration_built": 1,
+                "parent": "hash-alpha",
+            }
+            right_fields = {
+                "run": "run-1",
+                "step": 4,
+                "framework": "fw-beta",
+                "framework_hash": "hash-beta",
+                "task": "ENERGINET",
+                "bank": "T_train",
+                "seed": 9,
+                "checkpoint": 3,
+                "t_c": 4,
+                "model": "shared-model",
+                "iteration_built": 4,
+                "parent": "hash-beta",
+            }
+            left_payload = {"weights": [1, 2]}
+            right_payload = {"weights": [4], "code": "beta"}
+            saved_left = registry.save_model(left_fields, left_payload)
+            saved_right = registry.save_model(right_fields, right_payload)
+            left_fields["task"] = "CHANGED"
+            left_payload["weights"].append(99)
+            right_fields["seed"] = 0
+            right_payload["code"] = "mutated"
+            names = sorted(path.name for path in root.glob("*.json"))
+            self.assertEqual(len(names), 2)
+            self.assertNotIn("run-1-shared-model-3.json", names)
+            joined = "\n".join(names)
+            for token in ("fw-alpha", "fw-beta", "ARXIV", "ENERGINET", "shared-model"):
+                self.assertIn(token, joined)
+
+            reloaded = Registry(root)
+            got_left = reloaded.get(
+                run="run-1",
+                step=1,
+                framework="fw-alpha",
+                task="ARXIV",
+                seed=1,
+                checkpoint=3,
+                model="shared-model",
+            )
+            got_right = reloaded.get(
+                run="run-1",
+                step=4,
+                framework="fw-beta",
+                task="ENERGINET",
+                seed=9,
+                checkpoint=3,
+                model="shared-model",
+            )
+            self.assertEqual(got_left, saved_left)
+            self.assertEqual(got_right, saved_right)
+            self.assertNotEqual(got_left, got_right)
+            loaded_left = reloaded._payloads[reloaded._key(got_left)]
+            loaded_right = reloaded._payloads[reloaded._key(got_right)]
+            self.assertEqual(loaded_left, {"weights": [1, 2]})
+            self.assertEqual(loaded_right, {"weights": [4], "code": "beta"})
+            self.assertEqual(got_left.content_hash, content_hash(loaded_left))
+            self.assertEqual(got_right.content_hash, content_hash(loaded_right))
+            self.assertTrue(reloaded.verify(got_left))
+            self.assertTrue(reloaded.verify(got_right))
+            flagged = reloaded.record_rerun(got_left, bit_identical=True)
+            self.assertTrue(flagged.bit_identical)
+            self.assertEqual(flagged.task, "ARXIV")
+            with self.assertRaises(ValueError):
+                reloaded.record_rerun(flagged, bit_identical=False)
+            again = Registry(root)
+            reread = again.get(
+                run="run-1",
+                step=1,
+                framework="fw-alpha",
+                task="ARXIV",
+                seed=1,
+                checkpoint=3,
+                model="shared-model",
+            )
+            self.assertTrue(reread.bit_identical)
+            self.assertEqual(again._payloads[again._key(reread)]["weights"], [1, 2])
+
+    def test_calendar_columns_follow_the_origin_timestamp(self):
+        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        first = datetime(2024, 1, 10, 3, tzinfo=timezone.utc)
+        second = datetime(2024, 6, 18, 16, tzinfo=timezone.utc)
+        self.assertNotEqual(first.hour, second.hour)
+        self.assertNotEqual(first.weekday(), second.weekday())
+        self.assertNotEqual(first.month, second.month)
+        i1 = int((first - start).total_seconds() // 3600)
+        i2 = int((second - start).total_seconds() // 3600)
+        horizon = 2
+        stamps = [start + timedelta(hours=i) for i in range(i2 + horizon)]
+        values = [float((i % 17) + 1) for i in range(len(stamps))]
+        series = Series(values, stamps)
+        window = Window("synthetic", i1 - 1, (Origin(i1), Origin(i2)))
+        names = feature_names(24, "hourly")
+        hour_at = names.index("hour")
+        dow_at = names.index("dayofweek")
+        month_at = names.index("month")
+        captured = []
+        real = feature_module.feature_row
+
+        def spy(values_row, origin, m, frequency, timestamp=None):
+            row = real(values_row, origin, m, frequency, timestamp)
+            captured.append((origin, timestamp, row))
+            return row
+
+        feature_module.feature_row = spy
+        try:
+            model = RidgeDirect(RIDGE_ALPHAS[0], 24, "hourly")
+            roll_forward(model, series, window, horizon)
+        finally:
+            feature_module.feature_row = real
+
+        def row_for(index):
+            matches = [item for item in captured if item[0] == index]
+            self.assertTrue(matches)
+            return matches[0]
+
+        fit_origin, fit_stamp, fit_row = row_for(180)
+        self.assertEqual(fit_stamp, stamps[180])
+        self.assertEqual(fit_row[hour_at], stamps[180].hour)
+        self.assertEqual(fit_row[dow_at], stamps[180].weekday())
+        self.assertEqual(fit_row[month_at], stamps[180].month)
+        _origin, first_stamp, first_row = row_for(i1)
+        _origin, second_stamp, second_row = row_for(i2)
+        self.assertEqual(first_stamp, first)
+        self.assertEqual(second_stamp, second)
+        self.assertEqual(first_row[hour_at], first.hour)
+        self.assertEqual(second_row[hour_at], second.hour)
+        self.assertNotEqual(first_row[hour_at], second_row[hour_at])
+        self.assertEqual(first_row[dow_at], first.weekday())
+        self.assertEqual(second_row[dow_at], second.weekday())
+        self.assertNotEqual(first_row[dow_at], second_row[dow_at])
+        self.assertEqual(first_row[month_at], first.month)
+        self.assertEqual(second_row[month_at], second.month)
+        self.assertNotEqual(first_row[month_at], second_row[month_at])
+
+    def test_hw1_ensemble_iterations_fit_and_predict(self):
+        scores = {"naive": 0.2, "drift": 0.5, "seasonal_naive": 0.1}
+        built = [
+            build_member("median_ensemble_top3", 7, "daily", D1_eval=scores),
+            build_member("submit_ensemble", 7, "daily", D1_eval=scores),
+        ]
+        for model in built:
+            self.assertIsInstance(model, MedianEnsemble)
+            self.assertEqual({type(member) for member in model.members}, {Naive, Drift, SeasonalNaive})
+        with self.assertRaises(ValueError):
+            build_member("median_ensemble_top3", 7, "daily", D1_eval=scores, D1_sel=1.0)
+        with self.assertRaises(ValueError):
+            build_member("submit_ensemble", 7, "daily", D1_eval=scores, D1_score=1.0)
+        with self.assertRaises(ValueError):
+            build_member("median_ensemble_top3", 7, "daily", D0=1.0)
+        series = Series([float(i + 1) for i in range(40)])
+        horizon = 4
+        history = series.history(30, horizon)
+        for model in built:
+            model.fit(history)
+            forecast = model.predict(history, 30)
+            self.assertEqual(len(forecast), horizon)
+            self.assertTrue(all(math.isfinite(value) for value in forecast))
+
+    def test_no_completed_iteration_has_one_failure_checkpoint(self):
+        self.assertEqual(checkpoint_iterations(0), [])
+        scores = empty_run_checkpoint_scores(0)
+        self.assertEqual(len(scores), 1)
+        self.assertEqual(scores, [FAILURE_S])
+        self.assertEqual(scores[0], -math.log(2.0))
 
 
 if __name__ == "__main__":

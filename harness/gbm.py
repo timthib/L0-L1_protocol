@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from harness.features import feature_names, feature_row
+from harness.features import feature_names, feature_row, timestamp_at
 from harness.scoring import TIE_EPS
 from harness.series import History
 
@@ -104,6 +104,7 @@ class DirectLightGBM:
         import lightgbm as lgb
 
         values = history.values()
+        stamps = history.timestamps()
         self._horizon = history.horizon
         self._boosters = []
         for step in range(history.horizon):
@@ -115,7 +116,9 @@ class DirectLightGBM:
                 target = values[target_index]
                 if target is None:
                     continue
-                row = feature_row(values, origin, self.m, self.frequency)
+                row = feature_row(
+                    values, origin, self.m, self.frequency, timestamp_at(stamps, origin)
+                )
                 if row is None:
                     continue
                 rows.append(row)
@@ -131,8 +134,11 @@ class DirectLightGBM:
         if len(self._boosters) != history.horizon:
             raise RuntimeError("fit once on this window before predict")
         values = history.values()
+        stamps = history.timestamps()
         origin_index = len(values)
-        row = feature_row(values, origin_index, self.m, self.frequency)
+        row = feature_row(
+            values, origin_index, self.m, self.frequency, timestamp_at(stamps, origin_index)
+        )
         if row is None:
             raise ValueError("the origin is missing a lag")
         return [float(booster.predict([row])[0]) for booster in self._boosters]

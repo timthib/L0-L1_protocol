@@ -107,3 +107,13 @@ def score_after_checks(
     # The same instance is refit once on the scoring window, which is the rule.
     value = score_window(model, series, score_window_spec, horizon, m, frequency, train_end)
     return value, bit_identical
+
+
+def empty_run_checkpoint_scores(completed: int) -> list[float]:
+    """A run with no completed iteration has no iteration index and one failure score.
+
+    `checkpoint_iterations(0)` stays empty. This score is still the single checkpoint.
+    """
+    if completed != 0:
+        raise ValueError("this score is only for a run with no completed iteration")
+    return [FAILURE_S]
