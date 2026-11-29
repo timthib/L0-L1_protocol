@@ -60,6 +60,16 @@ def feature_names(m: int, frequency: str) -> tuple[str, ...]:
     return tuple(f"lag_{lag}" for lag in lag_set(m, frequency)) + calendar_names(frequency)
 
 
+def timestamp_at(timestamps: list[object], origin: int) -> datetime | None:
+    """Datetime of the origin being forecast. Other stamps leave the calendar at its default."""
+    if origin < 0 or origin >= len(timestamps):
+        return None
+    stamp = timestamps[origin]
+    if isinstance(stamp, datetime):
+        return stamp
+    return None
+
+
 def feature_row(
     values: list[float | None],
     origin: int,

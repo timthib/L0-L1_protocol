@@ -162,12 +162,12 @@ Why these choices.
 
 | Window scored | The harness fits on | Then, at each origin |
 | --- | --- | --- |
-| D1_sel | All data before D1_sel, minus the gap (D1_train and D1_eval) | `predict` with the history truncated at the origin |
+| D1_sel | All data before D1_sel, minus the gap (D1_train and D1_eval) | `predict` with values truncated at the origin, plus the timestamp of that origin |
 | D1_score | All data before D1_score, minus the gap | Same |
 | D0 | All of D1, minus the gap | Same |
 | after | D1_score part: the D1_score fit; D0 part: the D0 fit | Same |
 
-Why this design. Refitting once per window is what a practitioner does: refit on everything available before deploying, then forecast forward. It costs about three fits per model instead of one fit per origin, which is what makes the search fit the compute budget. The harness, not the model, controls what data a fit receives, so leakage is prevented by construction: `fit` receives only data before the window, `predict` only data before the origin. Data from D1_sel can enter a fit for D1_score; that is after selection, and L1 never sees it.
+Why this design. Refitting once per window is what a practitioner does: refit on everything available before deploying, then forecast forward. It costs about three fits per model instead of one fit per origin, which is what makes the search fit the compute budget. The harness, not the model, controls what data a fit receives, so leakage is prevented by construction. `fit` receives only data before the window. `predict` receives values strictly before the origin, and the timestamp of the origin. That timestamp is the clock of the forecast being issued. It is known when the forecast is made, and it carries no series value. The value at the origin is not included. Data from D1_sel can enter a fit for D1_score; that is after selection, and L1 never sees it.
 
 **Series rules, fixed before any run.**
 
@@ -307,7 +307,7 @@ Why we need it. A score only counts if the model is usable, can be rebuilt, and 
 
 - **1. Output validity.** Correct horizon, no NaN or infinite values.
 - **2. Reproducibility.** The harness re-runs the saved model with the seed stored in the registry and compares its error with the logged error, under the rule below.
-- **3. Temporal leakage.** The model receives data only through `fit` and `predict`, which the harness calls with data before the window and before the origin. The model's process has no file or network access. The check confirms that the model read nothing else.
+- **3. Temporal leakage.** The model receives data only through `fit` and `predict`. `fit` is called with data before the window. `predict` is called with values before the origin and with the timestamp of the origin, which is the clock of the issued forecast and not a series value. The model's process has no file or network access. The check confirms that the model read nothing else.
 
 The budget is a guarantee, not a check. The harness enforces the hard cap so that going beyond it is impossible: the run is stopped at the cap, and only models already saved in the registry count.
 
@@ -417,9 +417,9 @@ ADAS (Hu, Lu and Clune, ICLR 2025), evolutionary top-k search, AIDE and BOHB are
 1. Naive, seasonal naive and drift.
 2. ETS (damped trend chosen by AICc) and Theta, plus MSTL with periods 24 and 168 on hourly series.
 3. Direct ridge on lags and calendar features, over 13 values of alpha.
-4. LightGBM on lags, rolling means and calendar features, over a grid of 8 configurations.
+4. LightGBM on the same lags and calendar features, over a grid of 8 configurations.
 5. Rank everything on D1_eval and build a median ensemble of the top 3.
-6. Submit the ensemble. The harness refits it once per window, like any model.
+6. Submit that same ensemble, built again from the same D1_eval ranking. The harness refits it once per window, like any model. The ranking is not recomputed on any other window.
 
 It is run in the test phase only, on every test task with S seeds, and scored with $J_0$ and P like the elected frameworks. Its checkpoints follow the same iteration rule: with T_1 = 6, iterations 1, 2, 4, 5 and 6. It needs no R, because no search produces it. It is hashed before the pilot; any change becomes a new version in the deviations log. It is a descriptive reference, not an arm, and it enters no test, so $J_0$ against independent sampling stays the single primary comparison. It answers the first reviewer question: does any search beat not searching? It costs test-phase runs only. The gradient-boosting reference stays beside it: it is one fixed model, which the log-gap ratio and B.7 need, while HW-1 is a whole framework.
 
@@ -427,7 +427,7 @@ The gradient-boosting pipeline is fixed, so a reviewer can see it was not tuned 
 
 - **Model.** LightGBM, one direct model per horizon step, L1 loss, seed 0.
 - **Lags.** 1, 2, 3, m, and 2m. Hourly series (m = 24) also use lag 168. That lag is an alternative baseline. MASE still uses m = 24 on all five hourly series.
-- **Calendar.** A linear time index. Hour of day when the series is finer than daily, day of week when it is finer than weekly, month of year when it is finer than yearly. Two Fourier harmonics of the seasonal period m, and two of the year.
+- **Calendar.** A linear time index. Hour of day when the series is finer than daily, day of week when it is finer than weekly, month of year when it is finer than yearly. These three are the clock time of the forecast origin, the first step being predicted, read from that origin's datetime. They are known when the forecast is issued. Each direct model is for one horizon step and sees this same origin clock: the hour of step h is the origin hour plus h, so the feature does not need the value being predicted. Two Fourier harmonics of the seasonal period m, and two of the year, taken from the integer time index. If the origin has no datetime, hour, day of week and month are the constants 0, 0 and 1. That fallback is fixed, not tuned. This list, lags plus calendar, is the whole feature set for the gradient-boosting reference and for HW-1's ridge and LightGBM. There is no rolling-mean column.
 - **Grid, eight points.** num_leaves in {15, 31}, learning_rate in {0.05, 0.1}, n_estimators in {200, 500}. min_child_samples = 20, subsample = 0.8, colsample_bytree = 0.8. For each task the harness keeps the point with the best mean s on D1_eval. A tie within $10^{-6}$ goes to fewer trees, then the lower learning rate, then fewer leaves.
 
 Beside $J_0$ we also report, as a description and not as a test, the share of the log-gap to this reference that the framework closes: $s(\mathrm{framework}) / s(\mathrm{GBM})$. The naive score is 0, so that ratio is the fraction of the way from seasonal naive to the tree. It is computed only on tasks where the tree beats seasonal naive by at least 5% in MASE, $e(\mathrm{GBM}) \le 0.95 \, e(\mathrm{base})$. That cutoff is pre-registered. Tasks that miss it are counted and left out of the ratio.
@@ -780,7 +780,7 @@ These are read together. If RQ1 holds and the overstatements are small, the clai
 
 Why we need it. $J_{\mathrm{sel}}$ needs the models saved at each budget checkpoint, the reproducibility check re-runs saved models, and the test phase re-runs saved frameworks. So at every stage we must retrieve a model or framework knowing exactly where it came from: which meta-run, which iteration, which framework, which task, which seed, which checkpoint. Without that, we end the experiment with a pile of objects of unknown origin, and we cannot answer the research questions.
 
-How it works. Every model is saved with an immutable identity written at save time, not afterwards: run / step / framework / task / seed / checkpoint / model, plus the parent framework hash and a content hash. Nothing changes inside L1's loop at a checkpoint. The harness, outside L1, snapshots all models built up to iteration $t(c)$ and stores them as the set $M(i, \tau, k, c)$. $t(c)$ follows the checkpoint rule: the first iteration, the last, and 3 evenly spaced between them, or every iteration if there are fewer than 5. Each model's record holds the iteration that built it, so the snapshots are taken after the run. Frameworks for the test phase are saved as re-runnable objects (code, prompts, pinned LLM version and its training cutoff, temperature, budget, container), all hashed. L0's final report is saved and hashed per run, before the test phase. All of that lives in a single registry, the only way to retrieve anything. Before the test phase, we freeze the registry and run a retrieval check: for example, fetch every saved model of framework i at step t of run r, and the saved $L1^{*}(r)$ of every run. If a lookup fails, we do not start the test phase.
+How it works. Every model is saved with an immutable identity written at save time, not afterwards: run / step / framework / task / seed / checkpoint / model, plus the parent framework hash and a content hash. Opening the registry again, including from a later process, returns that same identity and payload. Two models that share a run and a model id stay distinct, because the identity is the whole key and not the model id alone. Nothing changes inside L1's loop at a checkpoint. The harness, outside L1, snapshots all models built up to iteration $t(c)$ and stores them as the set $M(i, \tau, k, c)$. $t(c)$ follows the checkpoint rule: the first iteration, the last, and 3 evenly spaced between them, or every iteration if there are fewer than 5. Each model's record holds the iteration that built it, so the snapshots are taken after the run. Frameworks for the test phase are saved as re-runnable objects (code, prompts, pinned LLM version and its training cutoff, temperature, budget, container), all hashed. L0's final report is saved and hashed per run, before the test phase. All of that lives in a single registry, the only way to retrieve anything. Before the test phase, we freeze the registry and run a retrieval check: for example, fetch every saved model of framework i at step t of run r, and the saved $L1^{*}(r)$ of every run. If a lookup fails, we do not start the test phase.
 
 Why this design. Identity written at save time cannot be guessed later. One registry means one source of truth. It lives on the container's private local disk and is copied off the server (B.6), because the cluster keeps no backups and a lost registry cannot prove the seal held. The retrieval check catches missing links while we can still refuse to open the seal. A control-center web app can sit on top of this registry later for visual navigation; the registry has to be right first.
 

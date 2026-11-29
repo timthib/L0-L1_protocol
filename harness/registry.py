@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 import hashlib
 import json
 from pathlib import Path
+from urllib.parse import quote
 
 
 @dataclass(frozen=True)
@@ -40,12 +41,13 @@ class Registry:
         self.root.mkdir(parents=True, exist_ok=True)
         self._records: dict[tuple, Identity] = {}
         self._payloads: dict[tuple, dict] = {}
+        self._load()
 
     def save_model(self, fields: dict, payload: dict) -> Identity:
-        """Copy the caller's fields now. Later edits of that dict do not apply."""
+        """Copy the caller's fields and payload now. Later edits do not apply."""
         frozen_fields = dict(fields)
-        digest = content_hash(payload)
         frozen_payload = json.loads(_canonical(payload))
+        digest = content_hash(frozen_payload)
         identity = Identity(
             run=str(frozen_fields["run"]),
             step=int(frozen_fields["step"]),
@@ -145,8 +147,32 @@ class Registry:
             identity.model,
         )
 
+    def _load(self) -> None:
+        for path in sorted(self.root.glob("*.json")):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            identity = Identity(**data["identity"])
+            payload = json.loads(_canonical(data["payload"]))
+            key = self._key(identity)
+            if key in self._records:
+                raise ValueError("a model identity is immutable once saved")
+            self._records[key] = identity
+            self._payloads[key] = payload
+
+    def _file_name(self, identity: Identity) -> str:
+        """Every field of the identity key, so two models cannot share one file."""
+        parts = (
+            identity.run,
+            str(identity.step),
+            identity.framework,
+            identity.task,
+            str(identity.seed),
+            str(identity.checkpoint),
+            identity.model,
+        )
+        return "__".join(quote(part, safe="-._") for part in parts) + ".json"
+
     def _write(self, identity: Identity, payload: dict) -> None:
-        path = self.root / f"{identity.run}-{identity.model}-{identity.checkpoint}.json"
+        path = self.root / self._file_name(identity)
         path.write_text(
             json.dumps({"identity": asdict(identity), "payload": payload}, sort_keys=True),
             encoding="utf-8",

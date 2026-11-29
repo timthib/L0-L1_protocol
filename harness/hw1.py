@@ -149,9 +149,10 @@ class RidgeDirect:
     def fit(self, history: History) -> None:
         import numpy as np
 
-        from harness.features import feature_row
+        from harness.features import feature_row, timestamp_at
 
         values = history.values()
+        stamps = history.timestamps()
         self._coefs = []
         for step in range(history.horizon):
             rows = []
@@ -160,7 +161,9 @@ class RidgeDirect:
                 target = values[origin + step]
                 if target is None:
                     continue
-                row = feature_row(values, origin, self.m, self.frequency)
+                row = feature_row(
+                    values, origin, self.m, self.frequency, timestamp_at(stamps, origin)
+                )
                 if row is None:
                     continue
                 rows.append(row)
@@ -175,9 +178,14 @@ class RidgeDirect:
 
     def predict(self, history: History, origin: object) -> list[float]:
         del origin
-        from harness.features import feature_row
+        from harness.features import feature_row, timestamp_at
 
-        row = feature_row(history.values(), len(history), self.m, self.frequency)
+        values = history.values()
+        stamps = history.timestamps()
+        origin_index = len(values)
+        row = feature_row(
+            values, origin_index, self.m, self.frequency, timestamp_at(stamps, origin_index)
+        )
         if row is None:
             return [math.nan] * history.horizon
         return [float(sum(c * x for c, x in zip(coef, row))) for coef in self._coefs]
@@ -207,7 +215,19 @@ class MedianEnsemble:
         return out
 
 
-def build_member(name: str, m: int, frequency: str) -> object:
+def build_member(name: str, m: int, frequency: str, **ranked: object) -> object:
+    if name in ("median_ensemble_top3", "submit_ensemble"):
+        # Iteration 5 builds this ensemble. Iteration 6 submits the same one.
+        # The harness refits it once per window, like any other model.
+        if "D1_eval" not in ranked:
+            raise ValueError("HW-1 ranks on D1_eval only")
+        eval_scores = ranked["D1_eval"]
+        extras = {key: value for key, value in ranked.items() if key != "D1_eval"}
+        chosen = top_k_on_eval(eval_scores, 3, **extras)
+        members = [build_member(member_name, m, frequency) for member_name in chosen]
+        return MedianEnsemble(members)
+    if ranked:
+        raise ValueError("HW-1 ranks on D1_eval only")
     if name == "naive":
         return Naive()
     if name == "seasonal_naive":

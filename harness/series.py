@@ -63,12 +63,23 @@ class Series:
         if len(self.timestamps) != len(self.values):
             raise ValueError("timestamps and values differ in length")
 
-    def history(self, end_exclusive: int, horizon: int, guard: AccessGuard | None = None) -> History:
+    def history(
+        self,
+        end_exclusive: int,
+        horizon: int,
+        guard: AccessGuard | None = None,
+        *,
+        include_origin_time: bool = False,
+    ) -> History:
+        """Values stop before `end_exclusive`. The origin's timestamp is included on request."""
         if end_exclusive < 0 or end_exclusive > len(self.values):
             raise IndexError("slice end is outside the series")
+        timestamp_end = end_exclusive + (1 if include_origin_time else 0)
+        if timestamp_end > len(self.timestamps):
+            timestamp_end = len(self.timestamps)
         return History(
             self.values[:end_exclusive],
-            self.timestamps[:end_exclusive],
+            self.timestamps[:timestamp_end],
             horizon,
             end_exclusive,
             guard if guard is not None else AccessGuard(),
