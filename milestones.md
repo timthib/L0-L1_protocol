@@ -1,6 +1,12 @@
 # Milestones: from the validated methodology to frozen results
 
-Status on 28 Nov 2026: the methodology is validated and nothing is built yet. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
+Status on 29 Nov 2026, evening. The methodology is validated. M1 is measured and M2's snapshot is built. M3 has not started. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
+
+What is done:
+
+- **M0.** `methodology.md` is on GitHub `main` at `9ee6271`, which also added `experiment_design/`. There is no `methodology-v1` tag. The server worktrees were branched from `9b40de5`. The task bank used for the snapshot is the copy at `/share/timotheethibault-local/experiment_design`.
+- **M1.** The endpoint, the concurrency ramp, and the limit methods are measured. Report: `wt-m1/setup/risk_probe_report.md` on branch `m1-risk-probes`. Realistic calls hold at 35 parallel and fail the 5% line at 50, so the plan uses 35. `cpu.max` is not available. The CPU fallback and `memory.max` work. GPU-seconds come from device utilisation on a GPU this container is not sharing. On 29 Nov at 20:40 the users `l0l1agent` and `l0l1harness` existed and `snapshot/`, `registry/`, and `work/` were owned by `l0l1harness`. The firewall and the three agent-side checks are not confirmed. The 35-wide update is not committed. Nothing is pushed.
+- **M2.** All 15 tasks are kept. The drop list is empty. Manifest SHA-256 `315573808b08713be8f8bf92593f9a76f4ddf8d617ec05b949a5e854bd736594`. Scored origins, D1_eval / D1_sel / D1_score, and D0: hourly tasks 37 / 27 / 27 and 12; daily tasks 35 / 26 / 26 and 12; TREASURY 22 / 16 / 17 and 12; BFE 26 / 19 / 19 and 12; FLUNET 30 / 21 / 29 and 12. FluNet's selection window has 21 origins, against about 29 in the plan, and stays above the drop floor of 10. Fetchers, the build, the tests, and `windows.json` are on the server branch `m2-data-snapshot` and are not committed. The raw files and the parquet snapshot are not in git.
 
 `methodology.md` is the reference. Section names below (B.6, "Smoke test", etc.) point into it. Where this file simplifies, the methodology wins.
 
@@ -62,6 +68,8 @@ M1 and M2 run in parallel. M3 and M4 are the critical path: if they slip past 5 
 
 **Gate.** The tag exists, and the server clone is at that commit.
 
+**Record, 29 Nov.** The text is committed. The tag is not. The server branches `m1-risk-probes` and `m2-data-snapshot` start at `9b40de5`, four commits behind `9ee6271`.
+
 **Output.** A git tag. The repository at `/share/<USERNAME>-local/l0l1/repo`.
 
 **Depends on.** Nothing.
@@ -101,6 +109,8 @@ Each one is cheap to test now and expensive to discover on 6 Dec.
 
 If parallelism fails, the schedule and R are revised now, not after the pilot.
 
+**Record, 29 Nov.** That revision is made. Usable parallelism is 35 realistic calls (about 8,100 tokens in, 1,000 out): 50/50 success, p50 13.4 s, p95 18.6 s, 1,814 completion tokens/s. At 50 parallel, 3 of 50 returned HTTP 429. Short calls held through 75. The returned model is `deepseek-v4-flash-0731`. Token counts, temperature, and seed work. `memory.max` and `cpu.stat` work. The tree cap is the supervisor in `setup/probes/05_cpu_fallback.py`. Per-process GPU time does not. The private disk was about 99% full, with on the order of 150 GiB free. The 35-wide edit of `setup/probes/03_llm_concurrency.py` and the report are uncommitted on `m1-risk-probes`.
+
 **Output.** `setup/risk_probe_report.md`, probe scripts in `setup/probes/`, the two Linux users and the firewall or proxy rule, left in place for M3 and M4.
 
 **Depends on.** M0 (repository on the server).
@@ -134,6 +144,8 @@ If parallelism fails, the schedule and R are revised now, not after the pilot.
 - Origin counts are within tolerance of the methodology's table.
 - The drop list is written.
 - The manifest is hashed.
+
+**Record, 29 Nov.** The gate on origin counts passes for every task. None are dropped. The three series the lab network could not fetch were obtained from the laptop, same stations and variables, current endpoints: GIOS sensor `DsDziePilsud-PM10-1g` in windows of at most 366 days; XVPCA `contaminant=NO2` at `08112003`, hour fields `h01`–`h24`; Waterinfo Budingen/Gete daily mean discharge, `ts_id` `0169135042` (`DagGem`, Q). The old Waterinfo id `69135042` is retired. `data/sources/gios.py` on the server reads the archival field `Lista archiwalnych wyników pomiarów`. Permissions applied afterwards made `snapshot/` unlistable by Tim's user. The numbers above were read from the build log before that.
 
 **Output.** `data/` code in the repository (committed). The snapshot on the server under `/share/<USERNAME>-local/l0l1/data/` (not committed). `data_report.md` with counts, decisions and hashes.
 
