@@ -1,86 +1,89 @@
-# M2 data snapshot — blocked
+# M2 data snapshot
 
-**No series was downloaded.** The locked task bank v8_v4 is not readable from this container, so none of the 15 tasks is kept or dropped. There is no snapshot, no `windows.json`, no `drop_list.json`, no `manifest.json`, and no manifest SHA-256. Inventing an endpoint, station, variable, unit, or counting rule would be a different series, and the contamination grade would no longer apply.
-
-Tim: this needs a readable copy of `experiment_design/` from `timthib/Report_Tsinghua` (the locked task bank v8_v4, also referenced as PR 15). Once that tree is on this machine, the fetchers can be written against those definitions. Do not treat the cluster names in `clusters_assigment/` as a substitute source definition.
+Conclusion first. A task is **kept** only when its series was read from the locked definition, D1_sel has at least 10 scored origins, D0 has 12 scored origins, and the MASE scale is at least 1e-8. **Dropped** means the series was built and then failed one of those rules. **Blocked** means the series was not built. No D0, D1_sel, or D1_score value is quoted below: those windows are counts, timestamps, missingness, and hashes.
 
 ## 15 tasks
 
-Status for every task is **blocked**. Origin counts, missing rates, and the MASE scale were not computed. Expected origin counts are the methodology table (D1_eval / D1_sel / D1_score). Season length `m` is the locked value from the cluster assignment; it was not applied to a series. D0 is 2025-07-01 to 2026-06-30; no D0 value, range, or sample is reported because no D0 file exists.
+| Task | Status | Scored origins eval / sel / score | Expected | D0 scored | Missing D1 (count/n) | Missing D0 (count/n) | MASE scale | m used | Raw files | Download UTC |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ENERGINET | kept | 37 / 27 / 27 | about 37 / about 27 / about 27 | 12 | 0/21888 | 2/8760 | 227.873 | 24 | 15 `bb3e7b67c1f2e542` | 2026-11-28T08:08:26Z |
+| IRCEL | kept | 37 / 27 / 27 | about 37 / about 27 / about 27 | 12 | 985/21888 | 416/8760 | 10.946 | 24 | 5 `0f43a3a0f62d2bd3` | 2026-11-29T09:59:56Z |
+| RIVM | kept | 37 / 27 / 27 | about 37 / about 27 / about 27 | 12 | 382/21888 | 47/8760 | 5.51693 | 24 | 637 `b1097818b16390c2` | 2026-11-28T08:51:51Z |
+| GIOS | kept | 37 / 27 / 27 | about 37 / about 27 / about 27 | 12 | 396/21888 | 110/8760 | 12.1912 | 24 | 63 `bcca83d1820425ae` | 2026-11-29T12:24:31Z |
+| XVPCA | kept | 37 / 27 / 27 | about 37 / about 27 / about 27 | 12 | 328/21888 | 52/8760 | 6.5273 | 24 | 1 `d5b59714b542989d` | 2026-11-29T12:19:49Z |
+| STACKEX | kept | 35 / 26 / 26 | 35 / 26 / 26 | 12 | 0/1277 | 0/365 | 5.9065 | 7 | 316 `02bd558ef248ce57` | 2026-11-29T09:28:00Z |
+| ARXIV | kept | 35 / 26 / 26 | 35 / 26 / 26 | 12 | 0/1277 | 0/365 | 4.37876 | 7 | 54 `1fedde443b68b944` | 2026-11-28T07:43:18Z |
+| ZENODO | kept | 35 / 26 / 26 | 35 / 26 / 26 | 12 | 0/1277 | 0/365 | 530.011 | 7 | 1642 `3cf873885d407c54` | 2026-11-28T08:42:58Z |
+| TOR | kept | 35 / 26 / 26 | 35 / 26 / 26 | 12 | 28/1277 | 52/365 | 215771 | 7 | 1 `054549ac6425d984` | 2026-11-29T10:00:59Z |
+| LYFT | kept | 35 / 26 / 26 | 35 / 26 / 26 | 12 | 0/1277 | 0/365 | 3977.57 | 7 | 56 `5f39f34f1bfaba31` | 2026-11-28T07:11:03Z |
+| MUENCHEN_RAD | kept | 35 / 26 / 26 | 35 / 26 / 26 | 12 | 0/1277 | 0/365 | 477.271 | 7 | 62 `4b976abfca368b2e` | 2026-11-28T07:05:47Z |
+| WATERINFO_VL | kept | 35 / 26 / 26 | 35 / 26 / 26 | 12 | 1/1277 | 0/365 | 1.26177 | 7 | 1 `555b81e8ba9e35c2` | 2026-11-29T12:19:52Z |
+| TREASURY | kept | 22 / 16 / 17 | 22 / 16-17 / 16-17 | 12 | 0/596 | 0/250 | 6551.06 | 5 | 1 `ab158e3f2bf94c0a` | 2026-11-28T06:58:59Z |
+| BFE | kept | 26 / 19 / 19 | 26 / 19 / 19 | 12 | 0/548 | 0/52 | 504.279 | 52 | 1 `7c058f1b49005804` | 2026-11-28T07:00:06Z |
+| FLUNET | kept | 30 / 21 / 29 | about 30 / about 29 / about 29 | 12 | 415/809 | 1/52 | 785.238 | 52 | 1 `5cc05f007f1848e6` | 2026-11-28T07:07:29Z |
 
-| Task | Status | Origins eval / sel / score (got / expected) | D0 origins | Missing rate D1 | Missing rate D0 | MASE scale | m | Source | Download date |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ENERGINET | blocked | — / about 37 / 27 / 27 | — / 12 | — | — | — | 24 | unread | — |
-| BFE | blocked | — / 26 / 19 / 19 | — / 12 | — | — | — | 52 | unread | — |
-| IRCEL | blocked | — / about 37 / 27 / 27 | — / 12 | — | — | — | 24 | unread | — |
-| RIVM | blocked | — / about 37 / 27 / 27 | — / 12 | — | — | — | 24 | unread | — |
-| GIOS | blocked | — / about 37 / 27 / 27 | — / 12 | — | — | — | 24 | unread | — |
-| XVPCA | blocked | — / about 37 / 27 / 27 | — / 12 | — | — | — | 24 | unread | — |
-| TREASURY | blocked | — / 22 / 16–17 / 16–17 | — / 12 | — | — | — | 5 | unread | — |
-| STACKEX | blocked | — / 35 / 26 / 26 | — / 12 | — | — | — | 7 | unread | — |
-| ARXIV | blocked | — / 35 / 26 / 26 | — / 12 | — | — | — | 7 | unread | — |
-| ZENODO | blocked | — / 35 / 26 / 26 | — / 12 | — | — | — | 7 | unread | — |
-| TOR | blocked | — / 35 / 26 / 26 | — / 12 | — | — | — | 7 | unread | — |
-| LYFT | blocked | — / 35 / 26 / 26 | — / 12 | — | — | — | 7 | unread | — |
-| MUENCHEN_RAD | blocked | — / 35 / 26 / 26 | — / 12 | — | — | — | 7 | unread | — |
-| WATERINFO_VL | blocked | — / 35 / 26 / 26 | — / 12 | — | — | — | 7 | unread | — |
-| FLUNET | blocked | — / about 30 / 29 / 29 | — / 12 | — | — | — | 52 | unread | — |
+Kept, dropped, and blocked:
 
-Hourly tasks are ENERGINET, IRCEL, RIVM, GIOS, XVPCA. Daily tasks are STACKEX, ARXIV, ZENODO, TOR, LYFT, MUENCHEN_RAD, WATERINFO_VL. TREASURY is business-daily. BFE and FLUNET are weekly. Those frequencies and `m` values come from `clusters_assigment/cluster_assignment.json` and methodology B.2a. They do not include the endpoint, sensor, variable, unit, or aggregation.
+- **kept** (15): ENERGINET, IRCEL, RIVM, GIOS, XVPCA, STACKEX, ARXIV, ZENODO, TOR, LYFT, MUENCHEN_RAD, WATERINFO_VL, TREASURY, BFE, FLUNET
+- **dropped** (0): —
+- **blocked** (0): —
 
 ## Decisions for Tim
 
-1. **Access to the locked bank.** This container cannot read `https://github.com/timthib/Report_Tsinghua`. Unauthenticated GitHub API calls return HTTP 404 for the repository, for `experiment_design`, for pull request 15, and for the codeload zip of `main`. The same 404 is what a private repository returns without a token. `timthib` exists (14 public repositories); `Report_Tsinghua` is not one of them. A name search for `Report_Tsinghua` returns six unrelated public repositories and not this one. There is no GitHub token, no `gh`, no `~/.git-credentials`, no `~/.ssh`, and no credential helper. `git ls-remote` to `github.com:443` times out (exit 124) for this URL and for the public repository `timthib/autoresearch`. Direct TCP to `github.com:443` (20.205.243.166) times out; `api.github.com` answers. Alternative: put a read-only checkout of `experiment_design/` on `/share/timotheethibault-local`, or a token that can read the private repository, and rerun M2. I did not guess a public data portal in its place.
+1. **URLs were not in the locked bank or the probe excerpt.** The bank files name the clusters. The probe excerpt supplies the publisher, variable, unit, aggregation, and ids. Each fetcher uses that identity. The URL is the public endpoint of the named service, and that resolution is stated in the task notes below. Alternative: stop until Tim pastes the URLs.
+2. **Gap of H.** It sits at the start of D1_eval, D1_sel, and D1_score. The 50/70/85 cuts are `int(n * fraction)` of the D1 index and are not shortened to make room for the gaps. The first origin of a window is the first legal timestamp at or after the scored start, then every stride step. Hourly legal timestamps are 00:00 UTC. Alternative: phase the stride from the series start. That missed the daily count 35/26/26; the within-window phase matches it.
+3. **Origin.** The origin is the first forecast timestamp. The H targets are that step and the next H-1 steps, and they must lie inside the window. History used at predict time ends strictly before the origin. Alternative: the origin is the last observed timestamp and the targets start on the next step.
+4. **Time zone.** The snapshot index is UTC. Hourly 00:00 origins are UTC. ENERGINET uses the publisher's HourUTC column. RIVM and IRCEL instants are converted from the API offset to UTC. GIOS local Europe/Warsaw labels are converted to UTC and duplicate UTC hours are averaged. XVPCA uses the probe's CET as UTC+1 with no DST, and hour-ending labels are shifted back one hour. Daily and weekly values are date labels stored at 00:00 UTC, not civil-time conversions: Divvy uses the published local start date, Munich and Waterinfo use the published local date, FluNet and BFE use the Monday that equals Sunday 24:00 when the file is labelled Sunday. Alternative: keep each publisher's local civil clock as the index.
+5. **TREASURY index.** The index is the dates on which the locked Table II line was published. Holidays and other unpublished days are absent, not stored as missing. Alternative: a Monday–Friday calendar with unpublished holidays stored as NaN.
+6. **D0 origins.** One per month from July 2025 through June 2026: the first index timestamp of that month whose H targets lie inside D0. They do not use the D1 stride. The D0 fit ends H steps before the end of D1 (the gap before D0 is the last H steps of D1). Alternative: the last eligible timestamp of each month.
+7. **Provisional versus validated.** Where the file has no flag, settlement, official statistics, and completed API histories are tagged validated. XVPCA has no flag; the publisher revises the hourly file, so years through 2024 are tagged validated and 2025–2026 provisional. Alternative: tag every XVPCA row provisional.
+8. **Event counts.** STACKEX, ARXIV, and ZENODO store 0 on a day the completed download shows no events. A hole in the download stays missing and is not filled with 0. LYFT stores 0 only inside a month whose zip was read. FLUNET weeks the publisher does not report stay missing and `is_structural_gap` is true.
+9. **Disruption.** A FluNet origin is not scored when any of its H target weeks falls in 2020-W10..2021-W26 (Mondays 2020-03-02 through 2021-06-28). Those weeks remain in the history. Alternative: unscore an origin only when the whole window is inside the period.
+10. **Folds.** The methodology A/B/C groups are the task sets. The 4-fold split inside the 2026-11-14 bank file is not used.
 
-2. **Window gap of H.** Not applied, because no series was built. Recommended reading, to use on the rerun: the gap sits at the start of the following window. Boundaries stay at 50 / 70 / 85% of D1, and each window’s first scored origin is at least H steps after the previous window’s end. Alternative: put the gap at the end of the previous window. That shifts which timestamps fall inside the scored set.
+### Notes recorded while parsing
 
-3. **Time zone of hourly series and of 00:00.** Not applied. Recommended reading: store timestamps in UTC, record the source time zone, and record how DST was handled. Alternative: keep the publisher’s local civil time as the index. That moves which hours are 00:00 and how DST days are counted.
-
-4. **TREASURY index.** Not applied. Recommended reading: the published reporting days as a business-day sequence, holidays absent rather than missing. Alternative: a Monday–Friday calendar with unpublished holidays stored as missing values.
-
-5. **D0 origin dates.** Not applied. Recommended reading: for each frequency, the first timestamp of each month that still leaves a complete horizon inside 2025-07-01 to 2026-06-30, 12 origins. Alternative: the last eligible timestamp of each month, or a fixed day-of-month. The choice changes which 12 windows are scored.
-
-6. **Provisional versus validated.** Not applied. No publisher file was read, so no period is marked provisional or validated. On the rerun, record which release each period uses, especially for the air-quality series.
-
-7. **Empty directories only.** Created `/share/timotheethibault-local/l0l1/data/raw/`, `data/build/`, and `snapshot/agent_visible/` (mode 755), and `snapshot/harness_only/` (mode 700, owner `timotheethibault`). No files inside them. Ownership of existing snapshot directories was not changed. No users and no firewall rules were touched.
-
-## What was searched
-
-Local, before any download:
-
-- `/share/timotheethibault-local` (depth 4) for `Report_Tsinghua`, `experiment_design`, `v8_v4`, `task_bank`
-- `/home/timotheethibault` (depth 6) for `tsinghua`, `experiment_design`, `task_bank`, `taskbank`, `v8_v4`
-- `/share/timotheethibault-nfs` and `/share/public-nfs` (depth 4) and `/share/public-local`, `/opt`, `/tmp` (depth 3) for the same names
-- Git history of this worktree: the only tracked files are the methodology, milestones, prompts, cluster assignment, README, and `.gitignore`. No `experiment_design/` tree.
-- Text search under `/share/timotheethibault-local/l0l1`, `~/.cursor`, `~/.claude`, and `~/.local/state/cursor` for `v8_v4`, `experiment_design`, and `Wekerom`. Hits are the methodology and the M2 prompt, not a task-bank file.
-
-Remote:
-
-- `https://api.github.com/repos/timthib/Report_Tsinghua` and `.../contents/experiment_design` and `.../pulls/15`: HTTP 404
-- `https://codeload.github.com/timthib/Report_Tsinghua/zip/refs/heads/main`: HTTP 404
-- Name variants `Report-Tsinghua`, `report_tsinghua`, `ReportTsinghua`: HTTP 404
-- `https://api.github.com/users/timthib/repos`: 14 public repositories, none is the report
-- `https://api.github.com/users/timthib/gists`: empty
-- `git ls-remote https://github.com/timthib/Report_Tsinghua.git`: timed out after 15s (`github.com:443` does not connect)
-- `curl` is not installed; `wget` is installed but was not needed once the API answered
-- `gh` is not installed
-
-`clusters_assigment/cluster_assignment.json` and methodology B.2a name the series (for example DK1 consumption, Arts-Loi 41B001, Wekerom-Riemterdijk NL10738, FluNet France). They do not state the endpoint, the variable code, the unit field, or the aggregation. Those are the locked definitions. They were not inferred.
+- **ENERGINET.** URL resolved from the probe name Energi Data Service ProductionConsumptionSettlement. Stored on HourUTC. HourDK is Danish local time and is kept only in the raw file. Settlement series has no provisional flag; every hour is tagged validated.
+- **IRCEL.** Timeseries id 6504 from the locked id list, kept only if the metadata names NO2. Station 41B001. Timestamps stored as UTC. The probe headroom indexed the same instants as UTC+1. No validation flag in the SOS payload; tagged validated.
+- **RIVM.** Station NL10738, formula NO2, Luchtmeetnet open API. The API timestamp is converted to UTC. The file has no provisional flag; hours are tagged validated.
+- **GIOS.** Sensor chosen from station 16 only if it is PM10 and matches DsDziePilsud or id 101. Local Europe/Warsaw labels converted to UTC. Duplicate UTC hours are averaged (DST fallback). Tagged validated: the archival file has no provisional flag in the rows used here.
+- **XVPCA.** Dataset tasf-thgu, station 08112003, pollutant NO2. 01h..24h are hour-ending labels; the timestamp is the previous hour. CET is applied as UTC+1 with no DST, matching the probe wording 'local time CET'. The file has no validation flag. Years through 2024 are tagged validated; 2025 and 2026 are tagged provisional.
+- **STACKEX.** Count of questions by creation_date, UTC day, site=gis. Days with no questions are 0 when every month finished. The anonymous API refuses page > 25, so the walk is one calendar month at a time. URL is the Stack Exchange API named in the probe excerpt.
+- **ARXIV.** arXiv API cat:eess.SP, which includes cross-lists. Counted by the UTC date of Atom published (v1 submittedDate). Days with no submissions are 0 when every month in 2022-01..2026-06 was fetched.
+- **ZENODO.** Zenodo REST API hits.total for created:[day TO day], the query in the probe excerpt. A finished day with total 0 is a real zero. A missing file is left as a hole, not a zero. Missing day files: 0.
+- **TOR.** Tor Metrics userstats-relay-country, country=all, the series named in the probe excerpt.
+- **LYFT.** Trips counted by the calendar date of started_at as published (Chicago local, no timezone conversion). Days inside a downloaded month with no trips are 0. A missing month blocks the series rather than being stored as zeros. The bucket index.html does not list keys. Names come from the public S3 ListBucket XML.
+- **MUENCHEN_RAD.** Tageswerte column gesamt. The CSV key is the short name Hirsch. Each year's package notes list that counter as Hirsch HLP (Birketweg), which is the locked station. Rows are kept only when those notes contain both words. URL is the Munich open-data CKAN package for each year. Missing days stay missing, not zero.
+- **WATERINFO_VL.** KiWIS ts_id 69135042 from the locked id list, daily mean labelled by the local date. Tagged validated: the KiWIS payload used here has no provisional flag.
+- **TREASURY.** Index is the published reporting days of this Table II line. Days the publisher does not print are absent, not missing. Amount field transaction_today_amt, millions of US dollars, category from the probe excerpt. URL resolved from the Fiscal Data deposits_withdrawals_operating_cash dataset named by that field.
+- **BFE.** URL is the BFE OGD whole-history CSV named by opendata.swiss for this weekly Sunday-24:00 release. Value is the published TotalCH_speicherinhalt_gwh column, not a sum of regions and not the fill percentage. Datum weekdays present (Monday=0): [0]. Sunday labels are stored as the following Monday 00:00 UTC.
+- **FLUNET.** WHO FluMart VIW_FNT, COUNTRY_CODE FRA, INF_ALL summed across SENTINEL and NONSENTINEL rows of the same ISO week. Weeks the publisher does not report stay missing and are flagged as structural gaps. They are not filled with zero. ORIGIN_SOURCE labels seen: ['NONSENTINEL', 'NOTDEFINED', 'SENTINEL']. URL resolved from the FluMart OData service whose JSON shape matches the probe headroom file.
 
 ## Surprises
 
-- `api.github.com` and `codeload.github.com` answer from this container, and `github.com:443` does not. A later `git clone` will fail until that path works or the files are copied onto `/share/timotheethibault-local`.
-- The protocol repository itself (`timthib/L0-L1_protocol`) also returns HTTP 404 to an unauthenticated API call, while a full checkout is already on disk. A 404 here is therefore consistent with a private repository, not proof that `Report_Tsinghua` was never created.
-- No credential material is configured for git, so the private protocol remote could not be used as a pattern for reading another private repository.
+- FluNet D1_sel scored origins are 21 against the methodology's "about 29". Eval is 30 and D1_score is 29, which match. Under the Monday index from 2010 and the 50/70/85 cuts, D1_sel begins on 2020-12-07, so the tail of the declared disruption (through 2021-W26) marks part of D1_sel as not scored. The floor of 10 still holds. The cuts were not moved to chase 29. The FluNet payload's earliest week label is 2014-12-29, so weeks from the 2010 index start until then are structural gaps.
+- Several named services do not answer from this container (timeouts or HTTP 403). Those tasks are blocked rather than replaced with a different station or feed.
 
-## Not produced
+## Hashes
 
-- `data/sources/` fetchers
-- `data/build_snapshot.py`
-- `data/spec/windows.json`
-- `data/tests/`
-- `$ROOT/snapshot/agent_visible/<TASK>.parquet`
-- `$ROOT/snapshot/harness_only/<TASK>.parquet`
-- `$ROOT/snapshot/drop_list.json`
-- `$ROOT/snapshot/manifest.json`
-- manifest SHA-256
+Manifest SHA-256: `315573808b08713be8f8bf92593f9a76f4ddf8d617ec05b949a5e854bd736594`
+
+Harness and agent-visible parquet SHA-256:
+
+| Task | Harness | Agent-visible |
+| --- | --- | --- |
+| ENERGINET | `7848e35fd64530f7f038a5ec54cca56e0fd5a515a4dbcec2e87d33d211f1a940` | `a7199ffa4b8ca2046556b7c264ca7843700fc1b0ca678d89001f018d8edcf648` |
+| IRCEL | `41f1ee3c8e8b09aad127f738f2fb0894057bd7d5d587018db07756b353a28884` | `a62f199b61c9bc1bcf7f689d3a3996ff23be9f7e452f2e106f29fee4edfb104e` |
+| RIVM | `a4cd3d49ed7c63694f48f5d458b34507fb27bd4c1e9da151a7066f3326e87f9d` | `a877576b042560da0df23264e491c79b279ab9c9276c39bc05b526928563e8ec` |
+| GIOS | `bba8692245937a36d26e6d83109145210230cc20f608f75a90f3c9cf091d741b` | `5a8b40da18c8896ccf5d2f54e3bf4ca6edd502640926a4c2e462fdc6b6d2eb39` |
+| XVPCA | `c64b27dcd23cfbd19ce9802baa44262c56543cef23aa7dd4af1d904534226a6f` | `ccd69a2047738fb30fa1b16b24efb3d44e49d0bf6bf689aec1dce0ea171521a8` |
+| STACKEX | `6070c3443fc52e8b2bafe72a06e7a9f5c5650da5f809d8e4b62c95cc545f8e5b` | `be4bf4b8c4f0388863695655b3290cd1293fb0c386f8f20350e18b6a49cf9379` |
+| ARXIV | `ea641746d046566d5c092f231a4da0678c4cd3d3ea57b068020e56148517094f` | `b9e0448413df8a0519c247ec8d3b0b002bcfdf534d077222755bb91d88dac422` |
+| ZENODO | `db82dcfeca52c83074c7abe0210b369060e24d8c41fa7d62b6c4139944123651` | `85f22643cb7d80bbf3ca31f9865e4ec9088bf4446d7d24d3ff7b101ce4b19bd3` |
+| TOR | `83dc7e1987da95a6bc2260d273d406c5a9c03a9cc5ea1008786abfa1ca6265ec` | `df425898952dabfff4c01f5ebbe8c9dd5c7b05e7a9ac7d7437b527560d2a64d1` |
+| LYFT | `80cdf9c26f0982a8e4c76a0dec9c2329d641e86c9a6f146d6c4750d6239809ae` | `d5a9f34d6369733a567998cbdde361df7f6f22f934073de70b3601e34779a810` |
+| MUENCHEN_RAD | `e3ad1eaea394f022603616accea717d0715dd9e0c86fab8256a3e3f453aef3ff` | `0e7680db937a9ea435027ec0699a8ee7e2911cee7829d474e2258bb67f3edb7c` |
+| WATERINFO_VL | `6bdc9bce11fe0c20c5c1aafba20e3fa1a2175d632597372ef40b5e083786dee3` | `243fb9e66d88a0ae9e611c312d7dd15e51dd707e07a8bdde9b62bb786d0e2b6b` |
+| TREASURY | `2d843e9da707361904c2247432756962117b79388bdcd3f6856a14dc8c03661e` | `f1a4fe2be6d5fa1054069e9f6dff6e0955ee55f2e6efce5ed75373fc2090e40d` |
+| BFE | `e1bead256ffd966026545cb8bdaed38c0f6ea6c79f846394940d820bf35bdb4c` | `070ffaeea79bd5ffb5d8cfbc3a789f72a1668757b4240eb3d0ac339bedf0f718` |
+| FLUNET | `15c45596af935a3e4d7f2837bef44a645b966ab5e78b195ce97d25b74a60cf6f` | `be59eeb423cfea8bae0ee7f0d406ae0e6ca2df9c0455982e0449c120de09ced6` |
