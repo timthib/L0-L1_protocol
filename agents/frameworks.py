@@ -13,10 +13,7 @@ from pathlib import Path
 
 FILES = ("framework.py", "prompts.md", "config.yaml")
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-
-FALLBACK_PY = """def run(api, budget, seed):
-    return api.run_l1(budget, seed)
-"""
+RUN_RE = re.compile(r"(?m)^def run\(api, budget, seed\):")
 
 
 def directory_hash(root: Path) -> str:
@@ -42,7 +39,7 @@ def write_framework(root: Path, framework_py: str, prompts: str, config: dict) -
 
 
 def parse_frameworks(text: str, n: int) -> list[dict]:
-    """Pull framework objects out of an L0 completion. Incomplete parses return what is valid."""
+    """Complete frameworks only. A block needs <<<END>>> and run(api, budget, seed)."""
     delimited = _parse_delimited(text, n)
     if delimited:
         return delimited
@@ -54,13 +51,23 @@ def _parse_delimited(text: str, n: int) -> list[dict]:
     for chunk in text.split("<<<FRAMEWORK ")[1:]:
         name, _, rest = chunk.partition(">>>")
         name = name.strip().split()[0] if name.strip() else ""
+        # A cut completion has no closing marker. It does not count.
+        if "<<<END>>>" not in rest:
+            continue
         code = _between(rest, "<<<PY>>>", "<<<PROMPTS>>>")
         prompts = _between(rest, "<<<PROMPTS>>>", "<<<CONFIG>>>")
         config_text = _between(rest, "<<<CONFIG>>>", "<<<END>>>")
         config = _config_lines(config_text)
-        if not NAME_RE.fullmatch(name) or not re.search(r"(?m)^def run\(api, budget, seed\):", code):
+        if not NAME_RE.fullmatch(name) or not RUN_RE.search(code):
             continue
-        parsed.append({"name": name, "framework_py": code.strip() + "\n", "prompts": prompts.strip() + "\n", "config": config})
+        parsed.append(
+            {
+                "name": name,
+                "framework_py": code.strip() + "\n",
+                "prompts": prompts.strip() + "\n",
+                "config": config,
+            }
+        )
         if len(parsed) == n:
             break
     return parsed
@@ -73,7 +80,7 @@ def _between(text: str, start: str, end: str) -> str:
     begin += len(start)
     stop = text.find(end, begin)
     if stop < 0:
-        return text[begin:]
+        return ""
     return text[begin:stop]
 
 
@@ -114,7 +121,7 @@ def _parse_json(text: str, n: int) -> list[dict]:
         code = str(row.get("framework_py") or "")
         prompts = str(row.get("prompts") or "")
         config = row.get("config") if isinstance(row.get("config"), dict) else {}
-        if not NAME_RE.fullmatch(name) or "def run" not in code:
+        if not NAME_RE.fullmatch(name) or not RUN_RE.search(code):
             continue
         parsed.append(
             {
@@ -129,12 +136,25 @@ def _parse_json(text: str, n: int) -> list[dict]:
     return parsed
 
 
-def fallback_framework(index: int) -> dict:
-    """A valid directory when the completion did not parse. No forecasting method."""
-    return {
-        "name": f"fw{index}",
-        "framework_py": FALLBACK_PY,
-        "prompts": "Call run. The sandbox has the listed tools.\n",
-        "config": {"n": 2, "t_1": 6},
-        "source": "fallback",
-    }
+def history_text(rows: list[dict]) -> str:
+    """Earlier frameworks as the next L0 call sees them: the three files and the hash."""
+    blocks = []
+    for row in rows:
+        folder = Path(row["path"])
+        blocks.append(
+            "\n".join(
+                [
+                    f"framework: {row['name']}",
+                    f"framework_hash: {row['framework_hash']}",
+                    "framework.py:",
+                    (folder / "framework.py").read_text(encoding="utf-8").rstrip("\n"),
+                    "prompts:",
+                    (folder / "prompts.md").read_text(encoding="utf-8").rstrip("\n"),
+                    "config.yaml:",
+                    (folder / "config.yaml").read_text(encoding="utf-8").rstrip("\n"),
+                ]
+            )
+        )
+    if not blocks:
+        return ""
+    return "\n\n".join(blocks) + "\n"

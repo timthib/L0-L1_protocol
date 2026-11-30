@@ -55,16 +55,41 @@ def child_can_widen_affinity() -> bool:
     return flag == b"1"
 
 
-def agent_prefix() -> list[str] | None:
-    """sudo -n to l0l1agent, or None when the password prompt blocks it."""
+class UidDropFailed(RuntimeError):
+    """sudo -n to l0l1agent did not happen. The run stops."""
+
+
+def agent_prefix() -> list[str]:
+    """sudo -n to l0l1agent. A password prompt or any other failure stops the run."""
     probe = subprocess.run(
         ["sudo", "-n", "-u", "l0l1agent", "--", "true"],
         capture_output=True,
         text=True,
     )
-    if probe.returncode == 0:
-        return ["sudo", "-n", "-u", "l0l1agent", "--"]
-    return None
+    if probe.returncode != 0:
+        raise UidDropFailed("uid drop to l0l1agent failed")
+    return ["sudo", "-n", "-u", "l0l1agent", "--"]
+
+
+def observed_agent_uid(root_pid: int) -> int | None:
+    """Uid of the scripted L1 process under this scope, if it is visible."""
+    try:
+        root = psutil.Process(root_pid)
+        procs = [root, *root.children(recursive=True)]
+    except psutil.Error:
+        return None
+    found = []
+    for proc in procs:
+        try:
+            command = proc.cmdline()
+            uid = proc.uids().real
+        except psutil.Error:
+            continue
+        if any("scripted_l1" in part for part in command):
+            found.append(uid)
+    if not found:
+        return None
+    return found[-1]
 
 
 def _cgroup_from_pid(pid: int) -> str | None:
@@ -187,9 +212,17 @@ def run_tool_process(
     pair = cores if cores is not None else sorted(os.sched_getaffinity(0))[:ALLOTTED_CORES]
     cpu_list = ",".join(str(cpu) for cpu in pair)
     prefix = agent_prefix()
-    inner = [python, "-m", "agents.scripted_l1"]
-    if prefix:
-        inner = prefix + inner
+    # sudo resets the environment. Pass the repo in, and nothing else the agent does not need.
+    inner = [
+        *prefix,
+        "env",
+        f"PYTHONPATH={repo}",
+        "PYTHONUNBUFFERED=1",
+        f"CUDA_VISIBLE_DEVICES={gpu_index}",
+        python,
+        "-m",
+        "agents.scripted_l1",
+    ]
     argv = user_scope_argv(["taskset", "-c", cpu_list, *inner])
     scope_at = argv.index("--scope")
     argv = argv[: scope_at + 1] + ["--unit", unit] + argv[scope_at + 1 :]
@@ -208,8 +241,13 @@ def run_tool_process(
     account = ScopeAccount(budget, proc.pid, gpu_index)
     account.start()
     assert proc.stdin is not None and proc.stdout is not None
+    agent_uid = None
     try:
         for line in proc.stdout:
+            if agent_uid is None:
+                agent_uid = observed_agent_uid(proc.pid)
+                if agent_uid != 999:
+                    raise UidDropFailed("uid drop to l0l1agent failed")
             if not line.strip():
                 continue
             request = json.loads(line)
@@ -217,17 +255,21 @@ def run_tool_process(
             proc.stdin.write(json.dumps(response) + "\n")
             proc.stdin.flush()
     finally:
+        if agent_uid != 999:
+            _kill(observed_pids(proc.pid))
         proc.stdin.close()
         proc.wait(timeout=30)
         account.finish()
+    if agent_uid != 999:
+        raise UidDropFailed("uid drop to l0l1agent failed")
     stderr = proc.stderr.read() if proc.stderr is not None else ""
     return {
         "returncode": proc.returncode,
         "stderr_type": _stderr_type(stderr),
         "calls": session.calls,
         "submitted": len(session.submitted),
-        "sandbox_uid": 999 if prefix else os.getuid(),
-        "uid_drop": prefix is not None,
+        "sandbox_uid": 999,
+        "uid_drop": True,
         "affinity_cores": pair,
         "child_can_widen_affinity": child_can_widen_affinity(),
         "account_error": account.error,
@@ -235,6 +277,15 @@ def run_tool_process(
         "gpu_seconds": budget.gpu_seconds,
         "cpu_samples": account.cpu_samples,
     }
+
+
+def observed_pids(root_pid: int) -> list[int]:
+    try:
+        root = psutil.Process(root_pid)
+        procs = [root, *root.children(recursive=True)]
+    except psutil.Error:
+        return [root_pid]
+    return [proc.pid for proc in procs]
 
 
 def _stderr_type(stderr: str) -> str | None:

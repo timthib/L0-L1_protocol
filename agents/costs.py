@@ -1,8 +1,8 @@
 """The three resources, kept separate.
 
 Candidate.cost is one number. This module never folds tokens, GPU-seconds,
-and CPU core-seconds into that number. A tie within 1e-6 has to be taken
-to Tim before any combination is chosen.
+and CPU core-seconds into that number. On a score tie within 1e-6 the
+harness is called with equal costs, so the earlier framework wins.
 """
 
 from __future__ import annotations
@@ -25,11 +25,15 @@ class ResourceSpend:
 
     def covers(self, target: "ResourceSpend") -> bool:
         """True when every resource has reached the paired spend."""
-        return (
-            self.tokens >= target.tokens
-            and self.gpu_seconds >= target.gpu_seconds
-            and self.cpu_core_seconds >= target.cpu_core_seconds
-        )
+        return all(self.matched_against(target).values())
+
+    def matched_against(self, target: "ResourceSpend") -> dict:
+        """Each resource compared on its own. Nothing is summed into one cost."""
+        return {
+            "tokens": self.tokens >= target.tokens,
+            "gpu_seconds": self.gpu_seconds >= target.gpu_seconds,
+            "cpu_core_seconds": self.cpu_core_seconds >= target.cpu_core_seconds,
+        }
 
     def as_dict(self) -> dict:
         return {

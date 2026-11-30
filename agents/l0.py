@@ -5,8 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from agents.context import starting_context
-from agents.frameworks import fallback_framework, parse_frameworks, write_framework
+from agents.frameworks import parse_frameworks, write_framework
 from agents.llm import GatewayClient
+
+# Two framework directories did not fit in 2500 completion tokens.
+FRAMEWORK_MAX_TOKENS = 8000
 
 WRITE_INSTRUCTION = (
     "Write exactly {n} frameworks. Put them in the reply itself. "
@@ -37,6 +40,16 @@ def context_for(spec: dict) -> str:
     )
 
 
+def iteration_user_text(*, n: int, history: str | None, report: str | None) -> str:
+    """The user turn. History and the report are omitted when the arm does not show them."""
+    parts = [WRITE_INSTRUCTION.format(n=n)]
+    if history:
+        parts.append("Frameworks you wrote earlier:\n" + history)
+    if report:
+        parts.append("Report, T_train only:\n" + report)
+    return "\n\n".join(parts)
+
+
 def write_iteration(
     client: GatewayClient,
     spec: dict,
@@ -47,41 +60,50 @@ def write_iteration(
     history: str | None,
     report: str | None,
 ) -> tuple[list[dict], int]:
-    """One L0 call. History and the report are omitted when the arm does not show them."""
-    messages = [{"role": "system", "content": context_for(spec)}]
-    user = [WRITE_INSTRUCTION.format(n=n)]
-    if history:
-        user.append("Frameworks you wrote earlier:\n" + history)
-    if report:
-        user.append("Report, T_train only:\n" + report)
-    messages.append({"role": "user", "content": "\n\n".join(user)})
-    content, tokens = client.complete(messages, seed=seed, max_tokens=2500)
+    """Complete frameworks only. A short reply is called again, inside the call cap.
+
+    A canned framework is not stored. If the replies stay short, the run fails.
+    One call is left for the final report.
+    """
+    rows: list[dict] = []
+    tokens = 0
     raw_dir = dest.parent / "l0_completions"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    (raw_dir / f"call-{client.calls}.txt").write_text(content, encoding="utf-8")
-    parsed = parse_frameworks(content, n)
-    rows = []
-    for index in range(n):
-        if index < len(parsed):
-            item = dict(parsed[index])
-            item["source"] = "llm"
-        else:
-            item = fallback_framework(index + 1)
-        name = item["name"]
-        folder = dest / name
-        suffix = 2
-        while folder.exists():
-            folder = dest / f"{name}-{suffix}"
-            suffix += 1
-        digest = write_framework(folder, item["framework_py"], item["prompts"], item["config"])
-        rows.append(
+    while len(rows) < n:
+        if client.calls >= client.call_cap - 1:
+            raise RuntimeError("the reply is still short of complete frameworks")
+        need = n - len(rows)
+        messages = [
+            {"role": "system", "content": context_for(spec)},
             {
-                "name": folder.name,
-                "path": str(folder),
-                "framework_hash": digest,
-                "source": item["source"],
-            }
-        )
+                "role": "user",
+                "content": iteration_user_text(n=need, history=history, report=report),
+            },
+        ]
+        content, used = client.complete(messages, seed=seed + client.calls, max_tokens=FRAMEWORK_MAX_TOKENS)
+        tokens += used
+        (raw_dir / f"call-{client.calls}.txt").write_text(content, encoding="utf-8")
+        parsed = parse_frameworks(content, need)
+        if not parsed:
+            continue
+        for item in parsed:
+            name = item["name"]
+            folder = dest / name
+            suffix = 2
+            while folder.exists():
+                folder = dest / f"{name}-{suffix}"
+                suffix += 1
+            digest = write_framework(folder, item["framework_py"], item["prompts"], item["config"])
+            rows.append(
+                {
+                    "name": folder.name,
+                    "path": str(folder),
+                    "framework_hash": digest,
+                    "source": "llm",
+                }
+            )
+            if len(rows) == n:
+                break
     return rows, tokens
 
 

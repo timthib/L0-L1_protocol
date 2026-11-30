@@ -14,14 +14,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from agents.costs import ResourceSpend, scores_need_a_combined_cost
+from agents.frameworks import history_text
 from agents.l0 import final_report_text, write_iteration
-from agents.l1 import ToolSession, load_submitted
+from agents.l1 import FIT_TIMEOUT_S, ToolSession, _series_payload, _window_payload
 from agents.llm import GatewayClient
+from agents.modelproc import CheckTimeout, run_as_agent
 from agents.report import agent_visible_report, contains_score, feedback_report, hash_text, strip_scores
 from agents.sandbox import run_tool_process
 from harness.budget import RunBudget
 from harness.checkpoints import checkpoint_iterations
-from harness.referee import empty_run_checkpoint_scores, score_after_checks, score_window
+from harness.referee import empty_run_checkpoint_scores
 from harness.registry import Registry
 from harness.scoring import FAILURE_S
 from harness.selection import Candidate, elect, handover, j_sel, overfit_gap, selection_gap
@@ -69,16 +71,7 @@ def run_arm(
     def one_batch(n: int) -> None:
         nonlocal batch
         batch += 1
-        history = None
-        report = None
-        if spec.show_history and scored:
-            history = "\n".join(
-                f"{row['name']} {row['framework_hash']}" for row in scored
-            )
-        if spec.show_scores and scored:
-            report = feedback_report(scored)
-        elif scored and not spec.fresh_until_cost:
-            report = strip_scores(feedback_report(scored))
+        history, report = arm_context(spec, scored)
         rows, tokens = write_iteration(
             client,
             task,
@@ -89,11 +82,12 @@ def run_arm(
             report=report,
         )
         spend.tokens += tokens
-        for row in rows:
+        for position, row in enumerate(rows):
             scored.append(
                 _execute_framework(
                     row,
                     batch=batch,
+                    position=position,
                     spec=spec,
                     client=client,
                     task=task,
@@ -149,24 +143,21 @@ def run_arm(
     )
 
     tie = scores_need_a_combined_cost([row["j_sel"] for row in scored])
-    ranked = False
-    elected = None
-    if tie:
-        ranked = False
-    elif scored:
-        candidates = [
-            Candidate(
-                id=row["name"],
-                score=row["j_sel"],
-                cost=0.0,
-                iteration=1,
-                position=index,
-            )
-            for index, row in enumerate(scored)
-        ]
-        handed = handover(candidates, min(N_E, len(candidates)))
-        elected = elect(handed).id
-        ranked = True
+    # A tie within 1e-6 does not fold the three resources into Candidate.cost.
+    # Equal costs fall through to iteration, then position in the iteration.
+    candidates = [
+        Candidate(
+            id=row["name"],
+            score=row["j_sel"],
+            cost=0.0,
+            iteration=row["iteration"],
+            position=row["position"],
+        )
+        for row in scored
+    ]
+    handed = handover(candidates, min(N_E, len(candidates)))
+    elected = elect(handed).id
+    ranked = True
 
     readback = _read_back(repo, arm_dir / "registry", client.run_id, task, seed, scored)
     summary = {
@@ -185,7 +176,7 @@ def run_arm(
         "elected": elected,
         "final_report_sha256": final_hash,
         "readback": readback,
-        "cost_matched": spend.covers(paired) if paired is not None else None,
+        "cost_matched": spend.matched_against(paired) if paired is not None else None,
         "child_can_widen_affinity": scored[0]["child_can_widen_affinity"] if scored else None,
         "uid_drop": scored[0]["uid_drop"] if scored else None,
         "sandbox_uid": scored[0]["sandbox_uid"] if scored else None,
@@ -195,10 +186,26 @@ def run_arm(
     return summary
 
 
+def arm_context(spec: ArmSpec, scored: list[dict]) -> tuple[str | None, str | None]:
+    """What the next L0 call is allowed to see.
+
+    History is the framework directory. No-feedback gets that history and no
+    score. Independent sampling gets neither history nor a score.
+    """
+    history = history_text(scored) if spec.show_history and scored else None
+    report = None
+    if scored and spec.show_scores:
+        report = feedback_report(scored)
+    elif scored and not spec.fresh_until_cost:
+        report = strip_scores(feedback_report(scored))
+    return history, report
+
+
 def _execute_framework(
     row: dict,
     *,
     batch: int,
+    position: int,
     spec: ArmSpec,
     client: GatewayClient,
     task: dict,
@@ -234,7 +241,16 @@ def _execute_framework(
         submit = "pass"
         code = session.submitted[-1]["code"]
     checkpoint_scores, s_eval, s_sel, stored = _checkpoint_scores(
-        code, session, built, task, budget, registry, client.run_id, row, seed
+        code,
+        session,
+        built,
+        task,
+        budget,
+        registry,
+        client.run_id,
+        row,
+        seed,
+        python=python,
     )
     if not stored:
         submit = "fail"
@@ -245,6 +261,8 @@ def _execute_framework(
         "j_sel": value,
         "overfit_gap": overfit_gap(s_eval, checkpoint_scores[-1]),
         "selection_gap": selection_gap(s_sel, checkpoint_scores[-1]),
+        "iteration": batch,
+        "position": position,
         "checkpoint_count": len(checkpoint_scores),
         "child_can_widen_affinity": sandbox["child_can_widen_affinity"],
         "uid_drop": sandbox["uid_drop"],
@@ -254,7 +272,7 @@ def _execute_framework(
     }
 
 
-def _checkpoint_scores(code, session, built, task, budget, registry, run_id, row, seed):
+def _checkpoint_scores(code, session, built, task, budget, registry, run_id, row, seed, *, python):
     if session.calls == 0 or code is None:
         if session.calls == 0:
             if checkpoint_iterations(0):
@@ -273,41 +291,31 @@ def _checkpoint_scores(code, session, built, task, budget, registry, run_id, row
         {"code": code, "m": task["m"], "kind": "fit_predict"},
     )
     with budget.uncharged():
-        first = load_submitted(code)
-        second = load_submitted(code)
-        s_score, _bit = score_after_checks(
-            first,
-            second,
-            built["series"],
-            built["sel_window"],
-            built["score_window"],
-            task["H"],
-            task["m"],
-            task["frequency"],
-            built["train_end"],
-        )
-        s_eval = score_window(
-            load_submitted(code),
-            built["series"],
-            built["eval_window"],
-            task["H"],
-            task["m"],
-            task["frequency"],
-            built["train_end"],
-        )
-        s_sel = score_window(
-            load_submitted(code),
-            built["series"],
-            built["sel_window"],
-            task["H"],
-            task["m"],
-            task["frequency"],
-            built["train_end"],
-        )
+        scored_model = _score_in_agent(code, built, task, python)
     points = checkpoint_iterations(1)
     if points != [1]:
         raise RuntimeError("one completed iteration has checkpoint 1")
-    return [s_score], s_eval, s_sel, True
+    return [scored_model["s_score"]], scored_model["s_eval"], scored_model["s_sel"], True
+
+
+def _score_in_agent(code: str, built: dict, task: dict, python: str) -> dict:
+    """Reload the submitted source in the agent process and score it there."""
+    job = {
+        "op": "score",
+        "code": code,
+        "series": _series_payload(built["series"]),
+        "eval_window": _window_payload(built["eval_window"]),
+        "sel_window": _window_payload(built["sel_window"]),
+        "score_window": _window_payload(built["score_window"]),
+        "horizon": task["H"],
+        "train_end": built["train_end"],
+        "task": {"m": task["m"], "frequency": task["frequency"]},
+    }
+    try:
+        result = run_as_agent(job, timeout=FIT_TIMEOUT_S, preferred_python=python)
+    except CheckTimeout:
+        return {"s_score": FAILURE_S, "s_eval": FAILURE_S, "s_sel": FAILURE_S}
+    return result
 
 
 def _save_framework_record(registry: Registry, run_id: str, task: dict, row: dict, seed: int) -> None:

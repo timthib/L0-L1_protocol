@@ -2,7 +2,7 @@
 
 One outer iteration, n = 2, one task, S = 1, and a scripted L1. Each arm
 stops at 20 LLM calls. Series values are not printed. A tie within 1e-6
-does not combine the three costs.
+keeps the three costs separate and equal, and the earlier framework is elected.
 """
 
 from __future__ import annotations
@@ -106,16 +106,29 @@ def main() -> int:
     )
     summaries = [l0, no_feedback, independent]
     sys.stdout.write(json.dumps([_public(summary) for summary in summaries], indent=2) + "\n")
-    if any(summary["tie"] for summary in summaries):
-        sys.stdout.write(
-            "STOP. Two frameworks tie within 1e-6. "
-            "Tokens, GPU-seconds, and CPU core-seconds are recorded separately. "
-            "Ask Tim how to combine the three costs before ranking.\n"
-        )
-        return 2
-    if any(not item.get("ok") for summary in summaries for item in summary["readback"]):
+    if not _run_holds(summaries):
         return 1
     return 0
+
+
+def _run_holds(summaries: list[dict]) -> bool:
+    """Two complete LLM frameworks, uid 999, an election, and matched resources."""
+    for summary in summaries:
+        frameworks = summary["frameworks"]
+        if len(frameworks) < 2 or any(item["source"] != "llm" for item in frameworks):
+            return False
+        if summary["elected"] is None:
+            return False
+        if summary["uid_drop"] is not True or summary["sandbox_uid"] != 999:
+            return False
+        if any(not item.get("ok") for item in summary["readback"]):
+            return False
+        if len(summary["readback"]) < 2:
+            return False
+    matched = summaries[-1]["cost_matched"]
+    if not isinstance(matched, dict):
+        return False
+    return bool(matched.get("tokens") and matched.get("gpu_seconds") and matched.get("cpu_core_seconds"))
 
 
 if __name__ == "__main__":

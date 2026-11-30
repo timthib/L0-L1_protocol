@@ -7,16 +7,14 @@ iteration. Ten minutes per fit.
 
 from __future__ import annotations
 
-import math
-import multiprocessing as mp
-
-from harness.checks import output_valid
-from harness.contract import roll_forward
 from harness.series import Series, Window
 
 TOOL_CALL_LIMIT = 30
 FIT_TIMEOUT_S = 600
 TOOLS = ("task_spec", "get_train", "get_eval", "submit_model")
+PINNED_IMPORTS = frozenset(
+    {"numpy", "pandas", "scipy", "sklearn", "statsmodels", "lightgbm", "torch"}
+)
 
 
 class ToolLimit(Exception):
@@ -35,36 +33,64 @@ class SubmittedModel:
         return self._predict(history, origin)
 
 
+def _pinned_import(name, globals=None, locals=None, fromlist=(), level=0):
+    """Import a pinned library. Anything else, including lightgbm when absent, fails closed."""
+    if level:
+        raise ImportError(name)
+    root = name.split(".", 1)[0]
+    if root not in PINNED_IMPORTS:
+        raise ImportError(root)
+    return __import__(name, globals, locals, fromlist, level)
+
+
 def load_submitted(code: str) -> SubmittedModel:
-    """Build fit and predict from the submitted source. No imports, no files."""
+    """Build fit and predict. Pinned libraries import; other modules do not."""
     safe = {
+        "__import__": _pinned_import,
+        "__build_class__": __build_class__,
         "range": range,
         "len": len,
         "int": int,
         "float": float,
+        "str": str,
+        "bool": bool,
         "list": list,
+        "tuple": tuple,
+        "dict": dict,
+        "set": set,
+        "abs": abs,
+        "min": min,
+        "max": max,
+        "sum": sum,
+        "round": round,
+        "enumerate": enumerate,
+        "zip": zip,
+        "map": map,
+        "filter": filter,
+        "sorted": sorted,
+        "reversed": reversed,
+        "any": any,
+        "all": all,
+        "isinstance": isinstance,
+        "callable": callable,
+        "iter": iter,
+        "next": next,
         "None": None,
         "True": True,
         "False": False,
+        "ValueError": ValueError,
+        "TypeError": TypeError,
+        "ZeroDivisionError": ZeroDivisionError,
+        "StopIteration": StopIteration,
+        "Exception": Exception,
     }
-    namespace = {"__builtins__": safe, "math": math}
+    namespace = {"__builtins__": safe}
     exec(code, namespace)  # noqa: S102  the source is the submitted model
     fit = namespace.get("fit")
     predict = namespace.get("predict")
     if not callable(fit) or not callable(predict):
         raise ValueError("submit_model needs fit and predict")
     return SubmittedModel(fit, predict)
-
-
-def _check_worker(code: str, values: list, timestamps: list, fit_end: int, origins: list, horizon: int, queue) -> None:
-    try:
-        model = load_submitted(code)
-        series = Series(values, timestamps)
-        window = Window("D1_eval", fit_end, tuple(origins))
-        trace = roll_forward(model, series, window, horizon)
-        queue.put("pass" if output_valid(trace, window, horizon) else "fail")
-    except Exception:
-        queue.put("fail")
 
 
 def check_on_eval(
@@ -74,33 +100,46 @@ def check_on_eval(
     horizon: int,
     timeout_s: float = FIT_TIMEOUT_S,
 ) -> str:
-    """Fit and require H finite values on D1_eval. The result is pass or fail."""
+    """Fit on D1_eval inside the agent process. The result is pass or fail, never a score."""
     if window.name != "D1_eval":
         raise ValueError("submit_model is checked on D1_eval")
-    ctx = mp.get_context("fork")
-    queue = ctx.Queue()
-    proc = ctx.Process(
-        target=_check_worker,
-        args=(
-            code,
-            list(series.values),
-            list(series.timestamps),
-            window.fit_end,
-            list(window.origins),
-            horizon,
-            queue,
-        ),
-    )
-    proc.start()
-    proc.join(timeout_s)
-    if proc.is_alive():
-        proc.kill()
-        proc.join()
+    from agents.modelproc import CheckTimeout, run_as_agent
+
+    try:
+        result = run_as_agent(
+            {
+                "op": "check",
+                "code": code,
+                "series": _series_payload(series),
+                "window": _window_payload(window),
+                "horizon": horizon,
+            },
+            timeout=timeout_s,
+        )
+    except CheckTimeout:
         return "fail"
-    if queue.empty():
-        return "fail"
-    status = queue.get()
+    status = result.get("status") if isinstance(result, dict) else None
     return status if status in {"pass", "fail"} else "fail"
+
+
+def _series_payload(series: Series) -> dict:
+    from datetime import datetime
+
+    stamps = []
+    for value in series.timestamps:
+        if isinstance(value, datetime):
+            stamps.append({"__dt__": value.isoformat()})
+        else:
+            stamps.append(value)
+    return {"values": list(series.values), "timestamps": stamps}
+
+
+def _window_payload(window: Window) -> dict:
+    return {
+        "name": window.name,
+        "fit_end": window.fit_end,
+        "origins": [{"index": origin.index, "scored": origin.scored} for origin in window.origins],
+    }
 
 
 class ToolSession:
