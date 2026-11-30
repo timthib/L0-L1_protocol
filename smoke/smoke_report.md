@@ -1,6 +1,6 @@
 # M6 smoke test
 
-M6 is not done. This repair is commit `12fec0b` on `m6-smoke`, above `c7f4098`. The import block is cleared, and the six rows that stopped on it now pass. The over-budget row still fails, because the 2-core allotment does not hold. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. e stays the planning value, 3 GPU-minutes. Tok_L1 from one completed L1 run is 1984. The largest R that fits is still unknown, and R was not recomputed.
+M6 is not done. This repair is commit `12fec0b` on `m6-smoke`, above `c7f4098`. The import block is cleared, and the six rows that stopped on it now pass. The over-budget row still fails, because the 2-core allotment does not hold. Seed noise stays open. The cost row stays open: the smoke log does not replace the B.6 planning value of Tok_L1, 50k. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. e stays the planning value, 3 GPU-minutes. The largest R that fits is still unknown, and R was not recomputed.
 
 The 2-task GPU time beside e is 0 GPU-minutes: one stored framework, one seed, ARXIV and ZENODO, both finished with GPU-seconds 0. That 0 is a measurement. It is not e, and it was not multiplied by 5/2.
 
@@ -21,7 +21,7 @@ The 2-task GPU time beside e is 0 GPU-minutes: one stored framework, one seed, A
 | Reports | pass | final report saved and hashed 063cfe9b313491410e4ca373f53d4018660ac3e9cc539901467a745e102ce96d; no T_eval and no D0 in L0's reports | The hash matches the saved file. |
 | Registry retrieval | pass | lookups=12, each matched by run, step, framework, task, seed, and checkpoint | A run with nothing saved would still be a fail. These twelve were saved. |
 | Outer iterations | pass | completed=1; fewer than 5=yes; L1 checkpoints saved=12; token cap=45000; tokens used in the outer=24471 | Short run reported. I stays 10. The cap was not raised. |
-| Costs | pass | Tok_L1=1984; e stays 3 GPU-minutes; 2-task GPU time=0 GPU-minutes; per-run log below | These replace Tok_L1 only. e is not replaced. The largest R is still unknown. |
+| Costs | open | tokens 1448 to 2002, including 1984; GPU-seconds 0; CPU core-seconds, harness CPU, and wall-clock in the per-run log; 2-task GPU time 0 GPU-minutes | Logged. They do not replace the B.6 assumptions. The API rate limit stays 35 parallel. The ramp was not rerun. |
 
 Seasonal naive scores 0 on D1_eval, D1_sel, and D1_score for every kept task. Omitted steps are horizon steps whose seasonal lag is missing. Counts only.
 
@@ -60,11 +60,11 @@ Completed L1 runs. Each row is one framework, one task, one seed. framework.run 
 | dynamic_blend | ZENODO | 202 | 1971 | 0 | 1.746 | 0.000 | 17.39 | fail |
 | dynamic_blend | ZENODO | 303 | 1972 | 0 | 1.759 | 0.000 | 16.87 | fail |
 
-Tok_L1 is the first of these, 1984. The twelve completed runs used 1448 to 2002 tokens. Median wall-clock is 17.2 s. Three times that median is about 52 s, a hang guard only, not part of the cost.
+The twelve completed runs used 1448 to 2002 tokens, including 1984. GPU-seconds are 0. CPU core-seconds, harness CPU, and wall-clock are in the table. These are logged and do not replace the B.6 assumptions. The wall-clock hang guard stays unset.
 
-## Recomputed B.6
+## Planning values
 
-S = 3 and I = 10 stay fixed. e stays 3 GPU-minutes. The 2-task GPU time written beside it is 0. Tok_L1 in the methodology is 1984. The fit of R = 8, R = 5, and R = 3 against 19 Dec was not recomputed. The largest R that fits is still unknown. The end date stays 19 Dec 2026.
+S = 3 and I = 10 stay fixed. e stays 3 GPU-minutes. The 2-task GPU time written beside it is 0. Tok_L1 stays the planning value, 50k. The fit of R = 8, R = 5, and R = 3 against 19 Dec was not recomputed. The largest R that fits is still unknown. The end date stays 19 Dec 2026. The wall-clock hang guard stays unset.
 
 ## Counts
 

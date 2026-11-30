@@ -294,7 +294,7 @@ Left as they are. None of them failed this gate:
 
 **Depends on.** M3, M4.
 
-**Record, 30 Nov.** Not done. Branch `m6-smoke` at `12fec0b`, above `c7f4098`. The seasonal-naive score, the sandbox, the tiny run, the reports, the registry, the outer-iteration count, and the cost log pass. The token cap, the GPU cap, and the CPU core-second cap pass. The 2-core allotment fails, so the over-budget row stays a fail. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. e stays 3 GPU-minutes. Tok_L1 is 1984 from one completed L1 run. The largest R that fits is still unknown.
+**Record, 30 Nov.** Not done. Branch `m6-smoke` at `12fec0b`, above `c7f4098`. The seasonal-naive score, the sandbox, the tiny run, the reports, the registry, and the outer-iteration count pass. The cost row is open: the smoke log does not replace the planning value of Tok_L1, which stays 50k. The token cap, the GPU cap, and the CPU core-second cap pass. The 2-core allotment fails, so the over-budget row stays a fail. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. e stays 3 GPU-minutes. The largest R that fits is still unknown.
 
 ---
 
