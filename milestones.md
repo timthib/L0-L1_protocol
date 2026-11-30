@@ -1,8 +1,8 @@
 # Milestones: from the validated methodology to frozen results
 
-Status on 29 Nov 2026, evening. M1, M2, and M3 are done. M4 has not started. M0's text is committed. The `methodology-v1` tag does not exist, so M0 is not done. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
+Status on 30 Nov 2026, morning. M1, M2, M3, and M4 are done. M5 has not started. M0's text is committed. The `methodology-v1` tag does not exist, so M0 is not done. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
 
-## Done by 29 Nov
+## Done by 30 Nov
 
 Counts, timestamps, missingness, and hashes only. No series values.
 
@@ -13,6 +13,8 @@ Counts, timestamps, missingness, and hashes only. No series values.
 **M2, branch `m2-data-snapshot`, `54b297d`.** All 15 tasks are kept. The manifest SHA-256 is `315573808b08713be8f8bf92593f9a76f4ddf8d617ec05b949a5e854bd736594`. FluNet's D1_sel count is 21. It is not a drop. Scored origins, D1_eval / D1_sel / D1_score, and D0: hourly 37 / 27 / 27 and 12; daily 35 / 26 / 26 and 12; TREASURY 22 / 16 / 17 and 12; BFE 26 / 19 / 19 and 12; FLUNET 30 / 21 / 29 and 12. The raw files and the parquet snapshot are not in git.
 
 **M3.** `98eefd7` on `m3-harness`, then the fix `3866aaa` on `m3-harness-fix`, then the methodology commit `f5d718a`. Twenty-three protocol tests pass. The HW-1 hash is `35839c6a52a3632060670dbaf9c409c7e9cc1d46e3b2684012e679d054c7c8cf`, not `8769ff1a…`. The registry reloads. Calendar columns follow the origin timestamp. HW-1 iterations 5 and 6 build the median of the D1_eval top 3. A run with no completed iteration has one failure score, −log 2.
+
+**M4, branch `m4-agents`, `89e0a30`.** One tiny run of each arm, on a synthetic series with ARXIV's shape (daily, H = 7, m = 7). One outer iteration, n = 2, S = 1. The snapshot was not read. Each arm elected a framework and wrote a run-local registry under `/share/timotheethibault-local/l0l1/m4-runs/`. The tool process ran as uid 999. Sixteen arm tests pass. The no-feedback harness report has no score line. `framework.run` was stored and not executed: the L1 of this run is scripted and submits seasonal naive, so the L0 scores are 0. scipy, scikit-learn, statsmodels, and LightGBM do not import for uid 999. LightGBM stays uninstalled.
 
 `methodology.md` is the reference. Section names below (B.6, "Smoke test", etc.) point into it. Where this file simplifies, the methodology wins.
 
@@ -208,6 +210,20 @@ If parallelism fails, the schedule and R are revised now, not after the pilot.
 **Output.** `agents/` and `arms/` in the repository.
 
 **Depends on.** M1 (endpoint, sandbox, gateway feasibility). Its integration with M3 happens in M6.
+
+**Record, 30 Nov.** Done, with the limits below. Branch `m4-agents` at `89e0a30` (the agents landed in `f685172`; this commit scores only complete frameworks and elects the earlier one on a tie). The run is not in git. It lives in `/share/timotheethibault-local/l0l1/m4-runs/`.
+
+The gateway is DashScope, model `deepseek-v4-flash-0731`. L0 spent 4,673 tokens, 0 GPU-seconds, and 0.110 CPU core-seconds, and elected `adaptive_ensemble` (`a552d0b8ef3ae3b9fc9e9bbd0560ba230f70f663a703c1f555d81b15f65edf40`). No-feedback spent 5,365 tokens and elected `adaptive_ensemble` (`b9aa823529f3775250e44dd3f64de6f3157ec151f5876e57692b716a458e8899`). Independent sampling drew until each of the three resources had reached that L0 spend, then wrote its own final report: 8,468 tokens, 0 GPU-seconds, 0.197 CPU core-seconds, four frameworks, elected `adaptive_ensemble` (`a03bb7940856920d6e1a094cdc8851291b0cc01d32ab5452ebad75ccc24a7d60`). The three resources are compared separately. They are not added into one cost. GPU 7 was the free device. GPU-seconds are 0 because the submitted model does not use the GPU.
+
+Sixteen tests in `arms/tests/test_arms.py` pass. The no-feedback check is one of them, and the run also refuses to keep a report that still matches that check. Both no-feedback files on disk have no `J_sel` line. The final report still contains the prose word "scores". The checker looks for the singular word, so that line stays.
+
+Left as they are. None of them failed this gate:
+
+- The L1 that ran is `agents/scripted_l1.py`. It calls `task_spec`, `get_train`, `get_eval`, and `submit_model`. The model repeats the value from m steps earlier. `framework.run` is not called. M6 is where a stored framework has to run.
+- The validity check and the scoring reload run as uid 999 with `/share/timotheethibault-nfs/miniconda3/envs/arf/bin/python`. That interpreter imports numpy, pandas, and torch. python 3.14 does not: its numpy sits in Tim's home, which uid 999 cannot read. scipy, scikit-learn, statsmodels, and LightGBM are absent from the `arf` environment. LightGBM stays uninstalled until Tim says otherwise. The shared starting context still says all seven import.
+- The tool payload stops at the end of D1_eval. The scoring reload is a second process, same uid, and it receives the series. This run's series was synthetic.
+- A child can widen its affinity. `taskset` is the allotment, not a seal. The scope's `cpu.stat` still counts the time. Same finding as M1.
+- On a `J_sel` tie within 1e-6 the driver passes equal costs, so the earlier framework wins. It does not fold the three resources into the harness's single evaluation cost. The harness tie-break is unchanged, for when a single cost is supplied.
 
 ---
 
