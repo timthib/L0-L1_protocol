@@ -7,7 +7,6 @@ still come from the scope's cpu.stat. Descendants are remembered by pid.
 from __future__ import annotations
 
 import os
-import signal
 import subprocess
 import threading
 import time
@@ -15,6 +14,7 @@ from pathlib import Path
 
 from agents.gpu import sample_utilization
 from harness.budget import Descendant, RunBudget, parse_cpu_stat
+from harness.treekill import kill_tree
 
 AGENT_USER = "l0l1agent"
 CLK = os.sysconf("SC_CLK_TCK")
@@ -65,12 +65,9 @@ def _descendants(cgroup: str) -> list[Descendant]:
     return found
 
 
-def _kill(pids: list[int]) -> None:
-    for pid in pids:
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+def _kill(cgroup: str | None, pids: list[int]) -> int:
+    """Kill the tree. PermissionError propagates and fails the cap."""
+    return kill_tree(cgroup, pids)
 
 
 def _cmdline(pid: int) -> list[str]:
@@ -126,6 +123,9 @@ class ScopeAccount:
         self.lock = threading.Lock()
         self.cpu_thread = threading.Thread(target=self._cpu_loop, daemon=True)
         self.gpu_thread = threading.Thread(target=self._gpu_loop, daemon=True)
+        self.cgroup: str | None = None
+        self.kill_error: str | None = None
+        self.descendants_alive: int | None = None
 
     def start(self) -> None:
         self.cpu_thread.start()
@@ -136,23 +136,39 @@ class ScopeAccount:
         self.cpu_thread.join(timeout=5)
         self.gpu_thread.join(timeout=5)
 
+    def _remember(self) -> str | None:
+        if self.cgroup is not None:
+            return self.cgroup
+        for pid in _walk(self.root_pid):
+            cgroup = _cgroup(pid)
+            if cgroup and self.unit in cgroup:
+                self.cgroup = cgroup
+                return cgroup
+        return None
+
+    def _stop_tree(self, cgroup: str | None, pids: list[int]) -> None:
+        try:
+            self.descendants_alive = _kill(cgroup, pids)
+        except PermissionError:
+            self.kill_error = "PermissionError"
+            self.descendants_alive = None
+            raise
+
     def _cpu_loop(self) -> None:
-        locked = None
         while not self.stop.is_set():
-            if locked is None:
-                for pid in _walk(self.root_pid):
-                    cgroup = _cgroup(pid)
-                    if cgroup and self.unit in cgroup:
-                        locked = cgroup
-                        break
-            if locked:
-                stat_path = Path("/sys/fs/cgroup") / locked.lstrip("/") / "cpu.stat"
-                if stat_path.exists():
-                    usage = parse_cpu_stat(stat_path.read_text(encoding="utf-8"))
-                    with self.lock:
-                        killed = self.budget.note_cpu_stat(usage, _descendants(locked))
-                    if killed:
-                        _kill(killed)
+            try:
+                locked = self._remember()
+                if locked:
+                    stat_path = Path("/sys/fs/cgroup") / locked.lstrip("/") / "cpu.stat"
+                    if stat_path.exists():
+                        usage = parse_cpu_stat(stat_path.read_text(encoding="utf-8"))
+                        with self.lock:
+                            killed = self.budget.note_cpu_stat(usage, _descendants(locked))
+                        if killed:
+                            self._stop_tree(locked, killed)
+                            return
+            except PermissionError:
+                return
             self.stop.wait(0.05)
 
     def _gpu_loop(self) -> None:
@@ -162,8 +178,15 @@ class ScopeAccount:
                 util = sample_utilization(self.gpu_index)
                 now = time.monotonic()
                 with self.lock:
-                    self.budget.note_gpu(util, now - previous)
+                    still_going = self.budget.note_gpu(util, now - previous)
                 previous = now
+                if not still_going:
+                    locked = self._remember()
+                    pids = [item.pid for item in _descendants(locked)] if locked else [self.root_pid]
+                    self._stop_tree(locked, pids)
+                    return
+            except PermissionError:
+                return
             except Exception:
                 pass
             self.stop.wait(0.5)

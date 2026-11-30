@@ -1,48 +1,74 @@
 # M6 smoke test
 
-Two rows stop the milestone. A child under taskset can widen its affinity to every CPU, so the 2-core allotment does not hold and that row fails. The L0 framework file cannot be loaded as uid 999: both stored frameworks import scipy, scikit-learn, and lightgbm at module level, and executing the file raises ImportError before run returns. Those libraries were not installed. The tiny run stopped on the first framework, so e and Tok_L1 were not measured and the largest R is not established. S stays 3, I stays 10, and the end date stays 19 Dec 2026. The planning values are not replaced.
+M6 is not done. This repair is on `m6-smoke`, above `c7f4098`. The import block is cleared, and the six rows that stopped on it now pass. The over-budget row still fails, because the 2-core allotment does not hold. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. e stays the planning value, 3 GPU-minutes. Tok_L1 from one completed L1 run is 1984. The largest R that fits is still unknown, and R was not recomputed.
 
-e and Tok_L1 were not measured. The tiny run stopped before a saved L1 model. A zero is not a measured cost and is not used to decide R. M1 already revised parallelism from about 50 to 35. That ramp was not run again.
+The 2-task GPU time beside e is 0 GPU-minutes: one stored framework, one seed, ARXIV and ZENODO, both finished with GPU-seconds 0. That 0 is a measurement. It is not e, and it was not multiplied by 5/2.
 
 ## 14 rows
 
-| Row | Result | Measured | What it changes in the plan |
+| Row | Result | Measured | What remains |
 | --- | --- | --- | --- |
-| Seasonal naive and the MASE scale | fail | max |s|=0.6931; scale_ok on 15 tasks; drop list empty; failure tasks=['FLUNET', 'GIOS', 'IRCEL', 'RIVM', 'TOR', 'XVPCA'] | No series dropped. The drop list stays empty. A missing lag makes the forecast non-finite, and the harness returns the failure value. |
-| Windows and origins | pass | 15 tasks recomputed; mismatches=[]; D1_sel below 10=[]; disruption scored hits=[] | Origin counts are the recomputed ones. FluNet stays kept. |
-| Determinism | pass | max |Δs|=0 on every kept task, tolerance 0.01 | The 0.01 rule stays. |
+| Seasonal naive and the MASE scale | pass | score 0 on every kept task and every window; scale at least 1e-8 on 15 tasks; omitted lag steps below; drop list empty | No series dropped. Seasonal naive scores 0 on the steps that remain. |
+| Windows and origins | pass | 15 tasks recomputed at c7f4098; mismatches=[]; D1_sel below 10=[]; disruption scored hits=[] | Not rerun. Origin counts are the recomputed ones. FluNet stays kept. |
+| Determinism | pass | max \|Δs\|=0 on every kept task, tolerance 0.01 | Not rerun. The 0.01 rule stays. |
 | Seed noise | open | SD_seed=0.001888 on ['ARXIV', 'ZENODO'] with S=3 | Not compared with MDE. S is not raised. The pilot sets that. |
-| Tiny end-to-end | fail | framework.run calls=0; arms=1; candidate_executed=None; stop=missing_library:scipy | A stored framework has to execute. The scripted L1 does not count. The missing libraries were not installed. |
-| Sandbox | pass | protected checks failed=[]; raw cache readable=True | Snapshot, network, and the granted work directory hold. data/raw was not relocked. |
-| LLM endpoint | pass | model=deepseek-v4-flash-0731; latency_s=1.259; status=200 | Parallelism stays 35. The ramp was not rerun. |
-| Over budget | fail | tokens stop=tokens; gpu stop=gpu, gpu-seconds=0.06654, burn finished=True; cpu child_widened=True; parent affinity=2; allotted=[0, 3] | Caps stay separate. The 2-core allotment is not weakened. cpu.stat is not treated as the allotment. |
-| Reproducibility | pass | failures=1 ['unseeded_stochastic'] | The 5% rule is unchanged. Exact GPU equality is recorded and is not a pass rule. |
-| Broken model | pass | s = -log 2 | The failure value stays -log 2. |
-| Reports | fail | not written; the tiny run stopped before a report | A no-feedback report keeps no numeric score. The prose word is not enough to fail. |
-| Registry retrieval | fail | lookups=0 | Identity is still written at save time. The hash has to match. No model was saved after the stop. |
-| Outer iterations | fail | L0 writes completed=[1]; fewer than 5=None; L1 checkpoints saved=0; token cap=45000 | The cap was not raised to draw a longer curve. I stays 10 for the plan and was not run. |
-| Costs | fail | not measured; no saved L1 model | These would replace Tok_L1 = 50k and e = 3 GPU-minutes. They do not, because the short run stopped. Tim decides whether B.6 is rewritten before the hash. |
+| Tiny end-to-end | pass | framework.run returned 12 times; 2 stored frameworks; 2 tasks; S=3; uid 999 on every run; one submitted model passed the check | The stored frameworks executed. The one-line framework was not used. |
+| Sandbox | pass | 07_sandbox_checks.sh printed RESULT sandbox_checks=PASS; protected checks failed=[]; raw cache readable=false | uid 999 cannot read data/raw. snapshot/agent_visible stays readable. |
+| LLM endpoint | pass | model=deepseek-v4-flash-0731; latency_s=1.259; status=200 | Not rerun. Parallelism stays 35. The ramp was not rerun. |
+| Over budget | fail | token cap from c7f4098: stop=tokens, model saved before the cap kept, later save refused; GPU cap pass, tree dead, burn finished=false, trip sample 0.628 GPU-seconds (not e); CPU core-second cap pass, tree dead, grid finished=false, 0.578 core-seconds; allotment fail, child_widened=true, parent affinity=2, allotted=[0, 3] | The row stays a fail while the allotment fails. The core-second cap is a separate pass. cpu.max was not used, and the pass line was not weakened. |
+| Reproducibility | pass | failures=1 ['unseeded_stochastic'] | Not rerun. The 5% rule is unchanged. Exact GPU equality is recorded and is not a pass rule. |
+| Broken model | pass | s = -log 2 | Not rerun. The failure value stays -log 2. |
+| Reports | pass | final report saved and hashed 063cfe9b313491410e4ca373f53d4018660ac3e9cc539901467a745e102ce96d; no T_eval and no D0 in L0's reports | The hash matches the saved file. |
+| Registry retrieval | pass | lookups=12, each matched by run, step, framework, task, seed, and checkpoint | A run with nothing saved would still be a fail. These twelve were saved. |
+| Outer iterations | pass | completed=1; fewer than 5=yes; L1 checkpoints saved=12; token cap=45000; tokens used in the outer=24471 | Short run reported. I stays 10. The cap was not raised. |
+| Costs | pass | Tok_L1=1984; e stays 3 GPU-minutes; 2-task GPU time=0 GPU-minutes; per-run log below | These replace Tok_L1 only. e is not replaced. The largest R is still unknown. |
 
-Origins whose seasonal lag is missing. These are counts of origins, not series values. On each of these the harness returns the failure value instead of 0.
+Seasonal naive scores 0 on D1_eval, D1_sel, and D1_score for every kept task. Omitted steps are horizon steps whose seasonal lag is missing. Counts only.
 
-| Task | D1_eval | D1_sel | D1_score |
-| --- | --- | --- | --- |
-| FLUNET | 18 | 17 | 0 |
-| GIOS | 3 | 3 | 1 |
-| IRCEL | 20 | 12 | 9 |
-| RIVM | 6 | 0 | 2 |
-| TOR | 0 | 4 | 2 |
-| XVPCA | 1 | 2 | 0 |
+| Task | Omitted lag steps | Scale at least 1e-8 |
+| --- | --- | --- |
+| ENERGINET | 0 | yes |
+| IRCEL | 113 | yes |
+| RIVM | 38 | yes |
+| GIOS | 20 | yes |
+| XVPCA | 10 | yes |
+| STACKEX | 0 | yes |
+| ARXIV | 0 | yes |
+| ZENODO | 0 | yes |
+| TOR | 10 | yes |
+| LYFT | 0 | yes |
+| MUENCHEN_RAD | 0 | yes |
+| WATERINFO_VL | 0 | yes |
+| TREASURY | 0 | yes |
+| BFE | 0 | yes |
+| FLUNET | 77 | yes |
+
+Completed L1 runs. Each row is one framework, one task, one seed. framework.run returned. GPU-seconds of 0 are a measurement. A run that had died before framework.run returned would not be in this table.
+
+| Framework | Task | Seed | Tokens | GPU-seconds | CPU core-seconds | Harness CPU s | Wall s | Model check |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| adaptive_ensemble | ARXIV | 101 | 1984 | 0 | 1.847 | 0.000 | 18.14 | fail |
+| adaptive_ensemble | ARXIV | 202 | 1987 | 0 | 1.696 | 0.000 | 18.24 | fail |
+| adaptive_ensemble | ARXIV | 303 | 2002 | 0 | 1.695 | 0.000 | 17.06 | fail |
+| adaptive_ensemble | ZENODO | 101 | 1974 | 0 | 1.797 | 0.000 | 18.34 | fail |
+| adaptive_ensemble | ZENODO | 202 | 1990 | 0 | 1.745 | 0.000 | 18.49 | fail |
+| adaptive_ensemble | ZENODO | 303 | 1990 | 0 | 1.680 | 0.000 | 16.15 | fail |
+| dynamic_blend | ARXIV | 101 | 1944 | 0 | 1.699 | 0.000 | 18.33 | fail |
+| dynamic_blend | ARXIV | 202 | 1963 | 0 | 1.782 | 0.000 | 16.56 | fail |
+| dynamic_blend | ARXIV | 303 | 1448 | 0 | 1.725 | 0.064 | 12.14 | pass |
+| dynamic_blend | ZENODO | 101 | 1968 | 0 | 1.665 | 0.000 | 16.43 | fail |
+| dynamic_blend | ZENODO | 202 | 1971 | 0 | 1.746 | 0.000 | 17.39 | fail |
+| dynamic_blend | ZENODO | 303 | 1972 | 0 | 1.759 | 0.000 | 16.87 | fail |
+
+Tok_L1 is the first of these, 1984. The twelve completed runs used 1448 to 2002 tokens. Median wall-clock is 17.2 s. Three times that median is about 52 s, a hang guard only, not part of the cost.
 
 ## Recomputed B.6
 
-S = 3 and I = 10 stay fixed. n = 4, three arms, three folds, five training tasks and five election tasks. Search GPU cap is 8 days × 24 h × 4 GPUs × 0.70. Test cap is 2 days at the same use. Wall-clock uses 35-wide parallelism. API price is $0.15 per million tokens, blended. The methodology table was not edited.
-
-The table at R = 8, R = 5, and R = 3 is not filled. e and Tok_L1 were not measured, so a fit against 19 Dec cannot be computed. The largest R is not established. S was not lowered below 3 and I was not lowered below 10.
+S = 3 and I = 10 stay fixed. e stays 3 GPU-minutes. The 2-task GPU time written beside it is 0. Tok_L1 in the methodology is 1984. The fit of R = 8, R = 5, and R = 3 against 19 Dec was not recomputed. The largest R that fits is still unknown. The end date stays 19 Dec 2026.
 
 ## Counts
 
-Scored origins, recomputed from the raw files and checked against the hashed snapshot. No series values.
+Scored origins, from the windows row at c7f4098. That row was not rerun. No series values.
 
 | Task | D1_eval | D1_sel | D1_score | D0 |
 | --- | --- | --- | --- | --- |
@@ -64,15 +90,15 @@ Scored origins, recomputed from the raw files and checked against the hashed sna
 
 ## Notes
 
-- Manifest SHA-256 315573808b08713be8f8bf92593f9a76f4ddf8d617ec05b949a5e854bd736594. Drop list tasks: [].
-- GPU index 7. Occupied at selection: [0, 1, 2, 5].
+- Manifest SHA-256 315573808b08713be8f8bf92593f9a76f4ddf8d617ec05b949a5e854bd736594. Drop list tasks: []. FluNet's D1_sel count is 21.
+- GPU index 7. Occupied at selection: [0, 1]. GPU-seconds are samples of utilization.gpu. Driver accounting was not enabled.
 - Sandbox work directory is the existing grant `work/m1probe`. A new grant was not created.
-- data/raw remains readable by uid 999. `apply_permissions.sh` does not modify `$ROOT/data`, and this run did not change ownership.
-- Reproducibility bit-identical flags: [{"model": "seeded_torch_zero_noise", "within_5_percent": true, "bit_identical": true}, {"model": "seeded_torch_noise", "within_5_percent": true, "bit_identical": true}, {"model": "unseeded_stochastic", "within_5_percent": false, "bit_identical": false}].
-- The L0 file's run function only calls api.run_l1. The imports of scipy, scikit-learn, and lightgbm run when the file is loaded. statsmodels was not imported. LightGBM stays uninstalled.
-- A separate one-line framework, whose file does not import those libraries, did execute as uid 999 and the gateway returned deepseek-v4-flash-0731. That path check is not the tiny run and is not a cost.
-- The GPU cap set the stop flag and refused the later save. The burn still printed completion. Killing the uid 999 process raised EPERM. The row stays a fail.
-- The CPU grid was started on 2 cores. A child called sched_setaffinity and reached every CPU. The row stays a fail.
+- uid 999's read of `$ROOT/data` was removed with an ACL on the directory. The files were not rewritten. Owners and modes inside `snapshot/` and `registry/` were not changed. `07_sandbox_checks.sh` printed `RESULT sandbox_checks=PASS`. A raw file is unreadable as l0l1agent, and `snapshot/agent_visible` is readable.
+- Reproducibility bit-identical flags, not rerun: [{"model": "seeded_torch_zero_noise", "within_5_percent": true, "bit_identical": true}, {"model": "seeded_torch_noise", "within_5_percent": true, "bit_identical": true}, {"model": "unseeded_stochastic", "within_5_percent": false, "bit_identical": false}].
+- uid 999 imports numpy, pandas, scipy, scikit-learn, statsmodels, lightgbm, and torch from the `arf` interpreter. The import does not read Tim's home. The module does not install packages.
+- The one-line framework that ran as uid 999 in the earlier attempt is a path check. It is not a cost.
+- The token cap was left as it stood at c7f4098. The GPU and CPU burns were rerun. Both trees died, including a setpgrp child, and only the model saved before the cap remains. The GPU trip sample is not e.
+- The CPU grid was started on 2 cores. A child called sched_setaffinity and reached every CPU. The core-second cap still stopped the tree. The over-budget row stays a fail.
 - I = 10 was not run. The outer-iteration cap was not raised.
-- Three resources on a J_sel tie stay separate. Equal costs elect the earlier framework.
 
+This LXC container cannot delegate the cgroup v2 cpu controller. Writing `+cpu` to `cgroup.subtree_control` returns EACCES (errno 13), and a user scope has no `cpu.max`. `taskset` is inherited across fork, and a child can call `sched_setaffinity` for every CPU. Please delegate the cpu controller to this container so `cpu.max` can pin each L1 run to 2 cores. Memory and the core-second account already work.

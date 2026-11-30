@@ -661,6 +661,170 @@ def _code_from_registry(registry_dir: Path, row: dict) -> str:
     return ""
 
 
+STORED_FRAMEWORKS = (
+    Path("/share/timotheethibault-local/l0l1/m6-runs/tiny/l0/frameworks/adaptive_ensemble"),
+    Path("/share/timotheethibault-local/l0l1/m6-runs/tiny/l0/frameworks/dynamic_blend"),
+)
+
+
+def run_stored(held: dict[str, HeldTask], gpu_index: int, run_root: Path) -> dict:
+    """R = 1, the two stored frameworks, two tasks, S = 3. framework.run has to return."""
+    run_root.mkdir(parents=True, exist_ok=True)
+    arm_dir = run_root / "l0"
+    arm_dir.mkdir(parents=True, exist_ok=True)
+    registry = Registry(arm_dir / "registry")
+    client = GatewayClient("m6-stored", call_cap=4, gate=LlmGate(LLM_PARALLELISM))
+    frameworks = []
+    for folder in STORED_FRAMEWORKS:
+        code_text = (folder / "framework.py").read_text(encoding="utf-8")
+        if "scipy" not in code_text or "sklearn" not in code_text or "lightgbm" not in code_text:
+            raise RuntimeError("stored framework does not import the pinned libraries")
+        frameworks.append(
+            {
+                "name": folder.name,
+                "path": str(folder),
+                "framework_hash": directory_hash(folder),
+                "iteration": 1,
+                "position": len(frameworks),
+            }
+        )
+    l1_rows: list[dict] = []
+    points: dict[str, list[dict]] = {row["name"]: [] for row in frameworks}
+    run_called = 0
+    for position, row in enumerate(frameworks):
+        folder = Path(row["path"])
+        code_text = (folder / "framework.py").read_text(encoding="utf-8")
+        prompts = (folder / "prompts.md").read_text(encoding="utf-8")
+        for task_name in SMOKE_TASKS:
+            for seed in SEEDS:
+                task = held[task_name]
+                result = _run_agent(
+                    _job(task, code_text, prompts, seed, client.run_id),
+                    gpu_index,
+                    f"m6s-{position}-{task_name}-{seed}",
+                )
+                if result.get("stop"):
+                    print(
+                        f"l1 {row['name']} {task_name} seed {seed} stop {result.get('stop')} {result.get('library') or result.get('error')}",
+                        flush=True,
+                    )
+                    return {"stop": result, "l1": l1_rows, "outer": 1, "run_called": run_called}
+                if not result.get("run_called"):
+                    return {
+                        "stop": {
+                            "stop": "run_did_not_return",
+                            "error": result.get("error"),
+                            "framework": row["name"],
+                            "task": task_name,
+                            "seed": seed,
+                        },
+                        "l1": l1_rows,
+                        "outer": 1,
+                        "run_called": run_called,
+                    }
+                run_called += 1
+                print(
+                    f"l1 {row['name']} {task_name} seed {seed} status {result.get('status')} tokens {int(result.get('tokens') or 0)} gpu_s {float(result.get('gpu_seconds') or 0.0):.4f}",
+                    flush=True,
+                )
+                code = result.get("code") or ""
+                scored = _score(code, task)
+                _save_framework(registry, client.run_id, task, row, seed, 1)
+                saved = _save(registry, client.run_id, task, row, seed, 1, scored, code)
+                points[row["name"]].append(
+                    {
+                        "task": task_name,
+                        "seed": seed,
+                        "s_score": scored["s_score"],
+                        "s_eval": scored["s_eval"],
+                        "s_sel": scored["s_sel"],
+                    }
+                )
+                l1_rows.append(
+                    {
+                        "arm": "l0",
+                        "framework": row["name"],
+                        "task": task_name,
+                        "seed": seed,
+                        "step": 1,
+                        "content_hash": saved["hash"],
+                        "tokens": int(result.get("tokens") or 0),
+                        "cpu_core_seconds": float(result.get("cpu_core_seconds") or 0.0),
+                        "gpu_seconds": float(result.get("gpu_seconds") or 0.0),
+                        "wall_s": float(result.get("wall_s") or 0.0),
+                        "harness_cpu_s": scored["harness_cpu_s"],
+                        "status": result.get("status"),
+                        "run_called": True,
+                        "run_l1_called": bool(result.get("run_l1_called")),
+                        "sandbox_uid": result.get("sandbox_uid"),
+                    }
+                )
+    summaries = []
+    for row in frameworks:
+        if points[row["name"]]:
+            summaries.append(
+                {"name": row["name"], "framework_hash": row["framework_hash"], **_framework_j(points[row["name"]])}
+            )
+    visible = _filter_report(feedback_report(summaries) if summaries else "bank: T_train\n", drop_numbers=False)
+    spec = held[SMOKE_TASKS[0]].spec
+    final_text, final_tokens = final_report_text(client, spec, visible, 1)
+    final_text = _filter_report(final_text, drop_numbers=False)
+    (arm_dir / "agent_report.txt").write_text(visible, encoding="utf-8")
+    (arm_dir / "final_report.txt").write_text(final_text, encoding="utf-8")
+    final_hash = hash_text(final_text)
+    (arm_dir / "final_report.sha256").write_text(final_hash + "\n", encoding="utf-8")
+    lookups = []
+    for row in l1_rows:
+        request = {
+            "run": client.run_id,
+            "step": row["step"],
+            "framework": row["framework"],
+            "task": row["task"],
+            "seed": row["seed"],
+            "checkpoint": 1,
+            "model": "submitted",
+        }
+        found = _lookup(arm_dir / "registry", request, row["content_hash"])
+        lookups.append(
+            {
+                "ok": bool(found.get("ok") and found.get("matches")),
+                "model_matches": bool(found.get("matches")),
+                "task": row["task"],
+                "seed": row["seed"],
+                "framework": row["framework"],
+            }
+        )
+    report_ok = HELD_OUT.search(visible) is None and HELD_OUT.search(final_text) is None
+    token_total = sum(row["tokens"] for row in l1_rows) + final_tokens
+    one = next((row for row in l1_rows if row["run_called"]), None)
+    pair = None
+    if one:
+        same = [
+            row["gpu_seconds"]
+            for row in l1_rows
+            if row["framework"] == one["framework"] and row["seed"] == one["seed"]
+        ]
+        pair = sum(same)
+    return {
+        "run_id": client.run_id,
+        "outer": 1,
+        "outer_cap": ARM_TOKEN_CAP,
+        "completed_fewer_than_5": True,
+        "run_called": run_called,
+        "uid_ok": all(row["sandbox_uid"] == 999 for row in l1_rows),
+        "l1": l1_rows,
+        "lookups": lookups,
+        "lookup_ok": bool(lookups) and all(item["ok"] for item in lookups),
+        "report_pass": report_ok and bool(final_hash),
+        "final_report_sha256": final_hash,
+        "final_tokens": final_tokens,
+        "token_total": token_total,
+        "tok_l1": None if one is None else one["tokens"],
+        "gpu_seconds_two_tasks": pair,
+        "frameworks": [row["name"] for row in frameworks],
+    }
+
+
 def _public_arm(arm: dict) -> dict:
     body = dict(arm)
     body.pop("l1", None)

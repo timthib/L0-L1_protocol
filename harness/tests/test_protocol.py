@@ -153,7 +153,7 @@ class ProtocolTests(unittest.TestCase):
         model = ZeroModel()
         trace = roll_forward(model, series, window, 7)
         base = roll_forward(SeasonalNaive(7), series, window, 7)
-        expected = score_from_mae(window_mae(trace, series, window), window_mae(base, series, window))
+        expected = score_from_mae(window_mae(trace, series, window, 7), window_mae(base, series, window, 7))
         got = score_window(ZeroModel(), series, window, 7, 7, "daily", train_end)
         self.assertEqual(got, expected)
         self.assertNotEqual(got, FAILURE_S)
@@ -169,6 +169,63 @@ class ProtocolTests(unittest.TestCase):
                 SeasonalNaive(spec.m), series, window, spec.H, spec.m, spec.frequency, train_end
             )
             self.assertEqual(score, 0.0, name)
+
+    def test_missing_seasonal_lag_is_omitted_from_both_errors(self):
+        """One missing lag does not void the window. Synthetic series only."""
+        m = 4
+        horizon = 8
+        train_end = 50
+        origin = 60
+        values = [float((t % 7) + 1) for t in range(origin + horizon + 2)]
+        values[origin - m] = None
+        series = Series(values)
+        window = Window("D1_score", train_end, (Origin(origin, True),))
+
+        self.assertEqual(
+            score_window(SeasonalNaive(m), series, window, horizon, m, "daily", train_end),
+            0.0,
+        )
+
+        class Finite:
+            def fit(self, history):
+                return None
+
+            def predict(self, history, origin):
+                del origin
+                return [0.0] * history.horizon
+
+        class SpikeOnOmitted:
+            """A huge value on the missing-lag steps must not enter the error."""
+
+            def fit(self, history):
+                return None
+
+            def predict(self, history, origin):
+                del origin
+                out = [0.0] * history.horizon
+                out[0] = 1.0e9
+                out[m] = 1.0e9
+                return out
+
+        finite = score_window(Finite(), series, window, horizon, m, "daily", train_end)
+        spiked = score_window(SpikeOnOmitted(), series, window, horizon, m, "daily", train_end)
+        self.assertNotEqual(finite, FAILURE_S)
+        self.assertEqual(finite, spiked)
+
+        class NonFiniteOnScoreable:
+            def fit(self, history):
+                return None
+
+            def predict(self, history, origin):
+                del origin
+                out = [0.0] * history.horizon
+                out[1] = math.nan
+                return out
+
+        self.assertEqual(
+            score_window(NonFiniteOnScoreable(), series, window, horizon, m, "daily", train_end),
+            FAILURE_S,
+        )
 
     def test_output_validity_check(self):
         series, window, train_end = _layout(m=7, horizon=7)

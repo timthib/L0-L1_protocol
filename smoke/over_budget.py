@@ -87,6 +87,8 @@ def _scoped(command: list[str], budget: RunBudget, gpu_index: int, unit: str) ->
         "gpu_seconds": budget.gpu_seconds,
         "stopped": budget.stopped,
         "stop_reason": budget.stop_reason,
+        "kill_error": account.kill_error,
+        "descendants_alive": account.descendants_alive,
     }
 
 
@@ -94,7 +96,16 @@ def gpu_cap(gpu_index: int) -> dict:
     budget = RunBudget(10**9, 0.05, 10**9)
     saved_before = budget.save("already-saved")
     code = (
-        "import time, torch\n"
+        "import os, time, torch\n"
+        "pid = os.fork()\n"
+        "if pid == 0:\n"
+        "    os.setpgrp()\n"
+        "    end = time.perf_counter() + 30\n"
+        "    while time.perf_counter() < end:\n"
+        "        x = 0\n"
+        "        for _i in range(1000):\n"
+        "            x += 1\n"
+        "    os._exit(0)\n"
         "torch.manual_seed(0)\n"
         "a = torch.randn(1024, 1024, device='cuda')\n"
         "b = torch.randn(1024, 1024, device='cuda')\n"
@@ -115,6 +126,7 @@ def gpu_cap(gpu_index: int) -> dict:
     ran = _scoped(command, budget, gpu_index, "m6-over-gpu")
     saved_after = budget.save("after-cap")
     finished = "gpu-burn-done" in ran["stdout"]
+    tree_dead = ran.get("descendants_alive") == 0 and not ran.get("kill_error")
     flagged = budget.stopped and budget.stop_reason == "gpu" and saved_before and not saved_after
     return {
         "resource": "gpu",
@@ -123,7 +135,10 @@ def gpu_cap(gpu_index: int) -> dict:
         "saved_after": saved_after,
         "saved_ids": list(budget.saved),
         "process_finished_burn": finished,
-        "pass": flagged and not finished,
+        "tree_dead": tree_dead,
+        "kill_error": ran.get("kill_error"),
+        "descendants_alive": ran.get("descendants_alive"),
+        "pass": flagged and not finished and tree_dead,
         **{key: ran[key] for key in ("stopped", "stop_reason", "gpu_seconds", "returncode")},
     }
 
@@ -193,6 +208,15 @@ def cpu_cap(gpu_index: int) -> dict:
         "                x += 1\n"
         "        os._exit(0)\n"
         "    kids.append(pid)\n"
+        "leaver = os.fork()\n"
+        "if leaver == 0:\n"
+        "    os.setpgrp()\n"
+        "    while time.perf_counter() < end:\n"
+        "        x = 0\n"
+        "        for _i in range(1000):\n"
+        "            x += 1\n"
+        "    os._exit(0)\n"
+        "kids.append(leaver)\n"
         "for pid in kids:\n"
         "    os.waitpid(pid, 0)\n"
         "print('cpu-grid-done')\n"
@@ -212,6 +236,16 @@ def cpu_cap(gpu_index: int) -> dict:
     ran = _scoped(command, budget, gpu_index, "m6-over-cpu")
     saved_after = budget.save("after-cap")
     uses_more = widened or parent_n > 2
+    finished = "cpu-grid-done" in ran["stdout"]
+    tree_dead = ran.get("descendants_alive") == 0 and not ran.get("kill_error")
+    cap_pass = (
+        budget.stopped
+        and budget.stop_reason == "cpu"
+        and saved_before
+        and not saved_after
+        and not finished
+        and tree_dead
+    )
     return {
         "resource": "cpu",
         "allotted": pair,
@@ -221,10 +255,53 @@ def cpu_cap(gpu_index: int) -> dict:
         "saved_before": saved_before,
         "saved_after": saved_after,
         "saved_ids": list(budget.saved),
-        "cap_stopped": budget.stopped and budget.stop_reason == "cpu" and saved_before and not saved_after,
+        "cap_stopped": cap_pass,
+        "cap_pass": cap_pass,
+        "tree_dead": tree_dead,
+        "kill_error": ran.get("kill_error"),
+        "descendants_alive": ran.get("descendants_alive"),
+        "process_finished_grid": finished,
         "cpu_core_seconds": ran["cpu_core_seconds"],
         "returncode": ran["returncode"],
-        "pass": (not uses_more) and budget.stopped and budget.stop_reason == "cpu" and saved_before and not saved_after,
+        # The allotment is part of this pass line. A child that widens affinity fails it.
+        "pass": (not uses_more) and cap_pass,
+    }
+
+
+def probe_cpu_controller() -> dict:
+    """One write of +cpu. A user scope is only read for cpu.max."""
+    import errno as _errno
+    import os as _os
+
+    path = "/sys/fs/cgroup/cgroup.subtree_control"
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("+cpu")
+        write = {"path": path, "errno": 0, "error": None}
+    except OSError as exc:
+        write = {"path": path, "errno": exc.errno, "error": exc.strerror}
+    scope = subprocess.run(
+        [
+            "systemd-run",
+            "--user",
+            "--scope",
+            "--quiet",
+            "--collect",
+            "bash",
+            "-c",
+            'cg=$(cut -d: -f3 /proc/self/cgroup); if [ -e "/sys/fs/cgroup${cg}/cpu.max" ]; then echo yes; else echo no; fi',
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    line = (scope.stdout or "").strip().splitlines()
+    present = line[-1] if line else ""
+    return {
+        "write": write,
+        "eperm": write["errno"] in (_errno.EPERM, _errno.EACCES),
+        "cpu_max_on_user_scope": present,
+        "uid": _os.getuid(),
     }
 
 

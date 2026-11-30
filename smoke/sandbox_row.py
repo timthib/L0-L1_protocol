@@ -98,7 +98,7 @@ def run_sandbox() -> dict:
     protected = [row for row in rows if row["check"] != "read_raw_cache"]
     protected_failed = [row["check"] for row in protected if not row["passed"]]
     return {
-        "pass": not protected_failed,
+        "pass": not protected_failed and not raw["opened"],
         "failed": failed,
         "protected_failed": protected_failed,
         "checks": rows,

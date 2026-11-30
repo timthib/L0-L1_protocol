@@ -1,8 +1,8 @@
 """Run a submitted model as l0l1agent, where the pinned libraries import.
 
 python3.14 keeps numpy in Tim's home, which uid 999 cannot read. The arf
-interpreter on the shared prefix can import numpy, pandas, and torch.
-LightGBM is not installed. This module does not install it.
+interpreter on the shared prefix imports numpy, pandas, scipy, scikit-learn,
+statsmodels, lightgbm, and torch. This module does not install packages.
 """
 
 from __future__ import annotations

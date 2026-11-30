@@ -8,7 +8,7 @@ import statistics
 from harness.checks import predictions_bit_identical, relative_error_ok
 from harness.contract import roll_forward
 from harness.models import SeasonalNaive
-from harness.referee import score_window, window_mae
+from harness.referee import omitted_lag_steps, score_window, window_mae
 from harness.scoring import FAILURE_S
 from smoke.bank import HeldTask
 
@@ -106,16 +106,28 @@ def seasonal_naive_row(held: dict[str, HeldTask]) -> dict:
     worst = 0.0
     failed = []
     scale_failed = []
+    per_task = []
     for name, task in held.items():
         if not task.scale_ok:
             scale_failed.append(name)
+        scores = {}
+        omitted = 0
         for window in WINDOWS:
             value = _score(SeasonalNaive(task.m_used), task, window)
+            scores[window] = value
+            omitted += omitted_lag_steps(task.series, task.windows[window], task.m_used, task.horizon)
             gap = abs(value)
             worst = max(worst, gap)
             if gap > 1e-8:
                 failed.append(name)
-                break
+        per_task.append(
+            {
+                "task": name,
+                "scale_ok": task.scale_ok,
+                "scores": scores,
+                "omitted_lag_steps": omitted,
+            }
+        )
     return {
         "pass": not failed and not scale_failed,
         "tasks": len(held),
@@ -123,6 +135,7 @@ def seasonal_naive_row(held: dict[str, HeldTask]) -> dict:
         "scale_failed": scale_failed,
         "score_failed": sorted(set(failed)),
         "drop_list_empty": True,
+        "per_task": per_task,
     }
 
 
@@ -223,8 +236,8 @@ def _rerun(model_a, model_b, held: HeldTask) -> dict:
     window = held.windows["D1_sel"]
     first = roll_forward(model_a, held.series, window, held.horizon)
     second = roll_forward(model_b, held.series, window, held.horizon)
-    logged = window_mae(first, held.series, window)
-    rerun = window_mae(second, held.series, window)
+    logged = window_mae(first, held.series, window, held.m_used)
+    rerun = window_mae(second, held.series, window, held.m_used)
     bit_identical = predictions_bit_identical(
         [record.forecast for record in first.predicts],
         [record.forecast for record in second.predicts],

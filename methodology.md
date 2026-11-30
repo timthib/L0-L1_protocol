@@ -214,7 +214,7 @@ Why we need it. The arms are compared at equal cost, and the comparison is fair 
 
 **Framework format.** One hashed directory: `framework.py`, which defines `run(api, budget, seed)`, the prompts, and a `config.yaml`. This is the object saved for the test phase.
 
-**Record, 30 Nov.** The agents and the three arm drivers are built, on branch `m4-agents` at `89e0a30`. The rules in this section are unchanged. The tiny run called the four tools and wrote a registry; its L1 was scripted and did not execute `framework.run`. uid 999 imports numpy, pandas, and torch from the `arf` environment, and does not import scipy, scikit-learn, statsmodels, or LightGBM. The counts, the hashes, and the open limits are in the M4 record in `milestones.md`.
+**Record, 30 Nov.** The agents and the three arm drivers are built, on branch `m4-agents` at `89e0a30`. The rules in this section are unchanged. The tiny run called the four tools and wrote a registry; its L1 was scripted and did not execute `framework.run`. uid 999 imports numpy, pandas, scipy, scikit-learn, statsmodels, LightGBM, and torch from the `arf` environment. The module does not install packages at import time. The counts, the hashes, and the open limits are in the M4 record in `milestones.md`.
 
 <a id="p4"></a>
 
@@ -254,7 +254,7 @@ Why this measure. MASE divides the absolute forecast error by the in-sample erro
 
 **MASE, fixed before any run.**
 
-The scale is the in-sample MAE of seasonal naive on that task's D1_train only. Seasonal naive repeats the value from m steps earlier. One MASE per task: absolute errors are averaged over every horizon step and every forecast origin in the window, then divided by the scale. Horizon steps are not weighted differently. Missing target values, structural gaps and origins in a declared disruption period are left out of both the numerator and the scale, and the counts are logged. The scale is the same for a model and for seasonal naive on a task, so it cancels in s. It matters only for the MASE values reported and for the difficulty check.
+The scale is the in-sample MAE of seasonal naive on that task's D1_train only. Seasonal naive repeats the value from m steps earlier. One MASE per task: absolute errors are averaged over every horizon step and every forecast origin in the window, then divided by the scale. Horizon steps are not weighted differently. Missing target values, structural gaps and origins in a declared disruption period are left out of both the numerator and the scale, and the counts are logged. A horizon step whose seasonal lag is missing is left out of both the model error and the seasonal-naive error, and the count is logged. The lag is the value seasonal naive would repeat at that step, including a later step in the same horizon that would repeat an earlier missing lag. Seasonal naive scores 0 on the steps that remain. A submitted model that returns a non-finite value on a step where the target and the lag are both present gets the failure value −log 2. The scale is the same for a model and for seasonal naive on a task, so it cancels in s. It matters only for the MASE values reported and for the difficulty check.
 
 Season length m by frequency: hourly 24, daily 7, business-daily 5, weekly 52 (or 1 if the training history is shorter than $3 \times 52$), monthly 12, quarterly 4, yearly 1. All 15 clusters have a frequency and one m. The five hourly series all use m = 24, including ENERGINET. Lag 168 is an alternative baseline and a gradient-boosting lag. It is the same rule for every hourly series, and it is not the MASE period. TREASURY is business-daily, so m = 5. These periods are hashed with the test plan. If a series file later shows a different sampling rate, the plan is re-hashed before any run.
 
@@ -363,7 +363,7 @@ Why we need it. A full experiment is expensive, and a broken pipe found late was
 
 | What we run | What we test | Pass criterion |
 | --- | --- | --- |
-| Seasonal naive fitted on all tasks | The MASE scale, and the drop rule | Scale at least $10^{-8}$ after the m = 1 fallback, or the task is on the hashed drop list |
+| Seasonal naive fitted on all tasks | The MASE scale, and the drop rule | Scale at least $10^{-8}$ after the m = 1 fallback, or the task is on the hashed drop list. Seasonal naive scores 0 on every kept task |
 | Window split and origins | Origin counts per window, structural gaps and disruption periods | At least 10 origins in D1_sel on every kept task; counts match the origins table; no scored origin inside a declared disruption period |
 | Same configuration, same seed, twice | Determinism of s | $|\Delta s| < 0.01$ on every task |
 | S seeds on the smoke-test tasks | Seed noise against the effect the plan can detect | $\mathrm{SD_{seed}} \le \mathrm{MDE}/2$. If it fails, raise S before the plan is hashed |
@@ -685,7 +685,7 @@ The cost unit is the L1 run: one framework, one task, one seed, a full inner loo
 | $n$ | Frameworks per outer iteration, chosen by L0. Planning value 4. |
 | $n_E$ | Frameworks each run hands over to T_eval: the top $n_E$ of all iterations by $J_{\mathrm{sel}}$ on T_train. Fixed in the test plan, planning value 4. |
 | $\lvert T_{\mathrm{train}} \rvert$, $\lvert T_{\mathrm{eval}} \rvert$ | Tasks per bank. 5 each. |
-| $\mathrm{Tok_{L1}}$ | LLM tokens per L1 run. Planning value 50k. |
+| $\mathrm{Tok_{L1}}$ | LLM tokens per L1 run. 1984, the token count of one completed smoke-test L1 run (one framework, one task, one seed). |
 | $e$ | GPU minutes to evaluate one framework on one seed across the 5 training tasks. Planning value 3. |
 
 $$
@@ -710,15 +710,15 @@ Worked example, with the planning values above. Days on one 3090 is $H / 24$, on
 
 | Setting | R | S | I | Runs N | L1 runs L | GPU-h | Days on 1×3090 | Tokens | API cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Minimum valid | 3 | 3 | 10 | 27 | ~18k | ~180 | ~7 | ~0.9B | ~\$135 |
-| Comfortable | 5 | 3 | 10 | 45 | ~30k | ~300 | ~12 | ~1.5B | ~\$220 |
-| **The target** | 8 | 3 | 10 | 72 | ~48k | ~475 | ~20 | ~2.4B | ~\$360 |
+| Minimum valid | 3 | 3 | 10 | 27 | ~18k | ~180 | ~7 | ~35M | ~\$5 |
+| Comfortable | 5 | 3 | 10 | 45 | ~30k | ~300 | ~12 | ~59M | ~\$9 |
+| **The target** | 8 | 3 | 10 | 72 | ~48k | ~475 | ~20 | ~94M | ~\$14 |
 
-Beside the search: the pilot (about 5 L0 and 5 independent-sampling runs on one fold, about 65 GPU-h), and the test phase (elected frameworks on the test tasks, the RQ3 re-runs on the training and election tasks, the RQ4 points and the zero-search reference: about 7k L1 runs, about 70 GPU-h). The whole study is about 600 GPU-hours and about \$450 of API under the planning values.
+Beside the search: the pilot (about 5 L0 and 5 independent-sampling runs on one fold, about 65 GPU-h), and the test phase (elected frameworks on the test tasks, the RQ3 re-runs on the training and election tasks, the RQ4 points and the zero-search reference: about 7k L1 runs, about 70 GPU-h). The whole study is about 600 GPU-hours and about \$18 of API at the measured $\mathrm{Tok_{L1}}$ and the planning value of $e$.
 
 Two planning values can move these numbers severalfold, and the smoke test measures both: $\mathrm{Tok_{L1}}$ (an agent that re-sends its context can use several times more; prompt caching cuts the price) and $e$ (many forecasting models run on CPU, which makes it smaller). Wall-clock time is the binding constraint: the target fits in about three weeks only with about ten L1 runs in parallel, within the API rate limit.
 
-> **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 600 GPU-hours and \$450 of API under the planning values, replaced by the smoke test's measurements before the plan is hashed.
+> **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 600 GPU-hours at the planning value of $e$, and about \$18 of API at the measured $\mathrm{Tok_{L1}}$.
 
 **Compute and schedule.** Everything runs in one LXC container with RTX 3090 GPUs on the NICS-EFC cluster (10.1.3.43): one GPU until 6 December 2026, four GPUs from 7 to 19 December 2026, requested dedicated. All runs and the test phase end on 19 December 2026. Writing continues afterwards, from results already frozen.
 

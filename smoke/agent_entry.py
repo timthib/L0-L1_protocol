@@ -115,9 +115,8 @@ def _l1(job: dict, series: Series, window: Window) -> dict:
             "role": "system",
             "content": (
                 "You write fit(history) and predict(history, origin) for one series. "
-                "This container imports numpy, pandas, and torch. "
-                "scipy, scikit-learn, statsmodels, and lightgbm do not import. "
-                "Use only libraries that import. predict returns H finite floats. "
+                "This container imports numpy, pandas, scipy, scikit-learn, statsmodels, "
+                "lightgbm, and torch. predict returns H finite floats. "
                 "history.values() is the past. history.horizon is H. "
                 "Return only the two functions."
             ),

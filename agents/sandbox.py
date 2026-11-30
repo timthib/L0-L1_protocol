@@ -1,15 +1,15 @@
-"""The L1 process: memory scope, 2-core allotment, tree kill by pid.
+"""The L1 process: memory scope, 2-core allotment, tree kill by cgroup.kill.
 
-cpu.max is not delegated. prlimit does not cap a tree, and killpg misses a
-child that has called setpgrp. The scope's cpu.stat is the CPU account.
-A child can widen its own affinity; taskset is the allotment, not a seal.
+cpu.max is not delegated. os.kill of uid 999 raises EPERM. cgroup.kill on the
+user scope also kills a child that has called setpgrp. A failed kill fails
+the cap. The scope's cpu.stat is the CPU account. A child can widen its own
+affinity; taskset is the allotment, not a seal.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import threading
 import time
@@ -20,6 +20,7 @@ import psutil
 from agents.gpu import sample_utilization
 from agents.l1 import ToolSession
 from harness.budget import Descendant, RunBudget, parse_cpu_stat, user_scope_argv
+from harness.treekill import kill_tree
 
 ALLOTTED_CORES = 2
 
@@ -126,12 +127,9 @@ def _descendants(cgroup: str) -> list[Descendant]:
     return found
 
 
-def _kill(pids: list[int]) -> None:
-    for pid in pids:
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+def _kill(pids: list[int], cgroup: str | None = None) -> None:
+    """Kill the tree. PermissionError propagates and fails the cap."""
+    kill_tree(cgroup, pids)
 
 
 def _clean_env(gpu_index: int, repo: Path) -> dict[str, str]:
@@ -156,6 +154,9 @@ class ScopeAccount:
         self.cpu_thread = threading.Thread(target=self._cpu_loop, daemon=True)
         self.gpu_thread = threading.Thread(target=self._gpu_loop, daemon=True)
         self.error: str | None = None
+        self.kill_failed = False
+        self.descendants_alive: int | None = None
+        self.cgroup: str | None = None
         self.cpu_samples = 0
 
     def start(self) -> None:
@@ -167,10 +168,24 @@ class ScopeAccount:
         self.cpu_thread.join(timeout=5)
         self.gpu_thread.join(timeout=5)
 
+    def _remember_cgroup(self) -> str | None:
+        if self.cgroup is None:
+            self.cgroup = _cgroup_from_pid(self.root_pid)
+        return self.cgroup
+
+    def _stop_tree(self, cgroup: str | None, pids: list[int]) -> None:
+        try:
+            self.descendants_alive = kill_tree(cgroup, pids)
+        except PermissionError:
+            self.kill_failed = True
+            self.error = "PermissionError"
+            self.descendants_alive = None
+            raise
+
     def _cpu_loop(self) -> None:
         while not self.stop.is_set():
             try:
-                cgroup = _cgroup_from_pid(self.root_pid)
+                cgroup = self._remember_cgroup()
                 if cgroup:
                     self.cpu_samples += 1
                     stat_path = Path("/sys/fs/cgroup") / cgroup.lstrip("/") / "cpu.stat"
@@ -179,7 +194,10 @@ class ScopeAccount:
                         with self.lock:
                             killed = self.budget.note_cpu_stat(usage, _descendants(cgroup))
                         if killed:
-                            _kill(killed)
+                            self._stop_tree(cgroup, killed)
+                            return
+            except PermissionError:
+                return
             except Exception as exc:
                 self.error = type(exc).__name__
             self.stop.wait(0.02)
@@ -191,8 +209,15 @@ class ScopeAccount:
                 util = sample_utilization(self.gpu_index)
                 now = time.monotonic()
                 with self.lock:
-                    self.budget.note_gpu(util, now - previous)
+                    still_going = self.budget.note_gpu(util, now - previous)
                 previous = now
+                if not still_going:
+                    cgroup = self._remember_cgroup()
+                    pids = [item.pid for item in _descendants(cgroup)] if cgroup else observed_pids(self.root_pid)
+                    self._stop_tree(cgroup, pids)
+                    return
+            except PermissionError:
+                return
             except Exception as exc:
                 self.error = type(exc).__name__
             self.stop.wait(0.5)
@@ -256,7 +281,11 @@ def run_tool_process(
             proc.stdin.flush()
     finally:
         if agent_uid != 999:
-            _kill(observed_pids(proc.pid))
+            try:
+                _kill(observed_pids(proc.pid), account.cgroup or _cgroup_from_pid(proc.pid))
+            except PermissionError:
+                account.kill_failed = True
+                account.error = "PermissionError"
         proc.stdin.close()
         proc.wait(timeout=30)
         account.finish()
