@@ -417,6 +417,7 @@ class ProtocolTests(unittest.TestCase):
 
         argv = user_scope_argv(["python", "fit.py"])
         self.assertIn("MemoryMax=4G", argv)
+        self.assertIn("CPUQuota=200%", argv)
         self.assertFalse(any("cpu.max" in part for part in argv))
 
         quiet = RunBudget(token_cap=10, gpu_cap=1.0, cpu_cap=1.0)

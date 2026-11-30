@@ -1,9 +1,9 @@
 """The L1 process: memory scope, 2-core allotment, tree kill by cgroup.kill.
 
-cpu.max is not delegated. os.kill of uid 999 raises EPERM. cgroup.kill on the
-user scope also kills a child that has called setpgrp. A failed kill fails
-the cap. The scope's cpu.stat is the CPU account. A child can widen its own
-affinity; taskset is the allotment, not a seal.
+cpu.max is the 2-core allotment, via CPUQuota=200%. A child can still widen
+its affinity mask. The quota keeps the scope at 2 cores of runtime. cgroup.kill
+on the user scope also kills a child that has called setpgrp. A failed kill fails
+the cap. The scope's cpu.stat is the CPU account.
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
 """Hard caps on tokens, GPU-seconds, and CPU core-seconds.
 
 CPU core-seconds are the scope's cpu.stat usage_usec, children included.
-The tree is stopped by killing every seen descendant by pid. cpu.max is not
-used: it is not delegated in this container. GPU-seconds integrate device
+The tree is stopped by killing every seen descendant by pid. cpu.max is the
+2-core allotment, set by CPUQuota=200% on the scope. GPU-seconds integrate device
 utilisation. There is no per-process GPU clock. LLM calls run 35 at a time.
 The harness's own refit and scoring are not charged.
 """
@@ -141,9 +141,31 @@ class RunBudget:
         self.stop_reason = reason
 
 
+def enable_cpu_subtree() -> None:
+    """Pass the cpu controller to scopes under this user manager.
+
+    The manager's cgroup has the controller. It does not hand it to children
+    until subtree_control says so, and the user owns that file.
+    """
+    import os
+    from pathlib import Path
+
+    uid = os.getuid()
+    base = Path(f"/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service")
+    for path in (
+        base / "cgroup.subtree_control",
+        base / "app.slice" / "cgroup.subtree_control",
+    ):
+        try:
+            path.write_text("+cpu")
+        except OSError:
+            continue
+
+
 def user_scope_argv(command: list[str]) -> list[str]:
-    """memory.max at the 4 GB planning cap. cpu.max is not part of the command."""
-    argv = [
+    """4 GB memory cap and a 2-core cpu.max. CPUQuota=200% is that cap."""
+    enable_cpu_subtree()
+    return [
         "systemd-run",
         "--user",
         "--scope",
@@ -151,12 +173,11 @@ def user_scope_argv(command: list[str]) -> list[str]:
         f"MemoryMax={MEMORY_MAX}",
         "-p",
         "MemorySwapMax=0",
+        "-p",
+        "CPUQuota=200%",
         "--",
         *command,
     ]
-    if any("cpu.max" in part for part in argv):
-        raise RuntimeError("cpu.max is not delegated to this user")
-    return argv
 
 
 class LlmGate:

@@ -187,6 +187,51 @@ def _affinity(pair: list[int], gpu_index: int) -> dict:
     return body
 
 
+def _quota_cores(gpu_index: int) -> dict:
+    """Eight processes try every CPU. cpu.max is what keeps them at 2 cores."""
+    budget = RunBudget(10**9, 1e9, 1e9)
+    code = (
+        "import os, time\n"
+        "end = time.perf_counter() + 3\n"
+        "kids = []\n"
+        "for _ in range(8):\n"
+        "    pid = os.fork()\n"
+        "    if pid == 0:\n"
+        "        try:\n"
+        "            os.sched_setaffinity(0, set(range(os.cpu_count() or 1)))\n"
+        "        except OSError:\n"
+        "            pass\n"
+        "        while time.perf_counter() < end:\n"
+        "            x = 0\n"
+        "            for _i in range(1000):\n"
+        "                x += 1\n"
+        "        os._exit(0)\n"
+        "    kids.append(pid)\n"
+        "for pid in kids:\n"
+        "    os.waitpid(pid, 0)\n"
+        "print('quota-burn-done')\n"
+    )
+    command = [
+        *agent_prefix(),
+        "env",
+        f"CUDA_VISIBLE_DEVICES={gpu_index}",
+        ARF_PYTHON,
+        "-c",
+        code,
+    ]
+    started = time.perf_counter()
+    ran = _scoped(command, budget, gpu_index, "m6-quota-cores")
+    wall = time.perf_counter() - started
+    cores = ran["cpu_core_seconds"] / wall if wall else 0.0
+    return {
+        "measured_cores": cores,
+        "wall_s": wall,
+        "cpu_core_seconds": ran["cpu_core_seconds"],
+        "finished": "quota-burn-done" in ran["stdout"],
+        "stopped": ran["stopped"],
+    }
+
+
 def cpu_cap(gpu_index: int) -> dict:
     all_cpus = sorted(os.sched_getaffinity(0))
     pair = all_cpus[:2]
@@ -235,7 +280,14 @@ def cpu_cap(gpu_index: int) -> dict:
     ]
     ran = _scoped(command, budget, gpu_index, "m6-over-cpu")
     saved_after = budget.save("after-cap")
-    uses_more = widened or parent_n > 2
+    quota = _quota_cores(gpu_index)
+    # cpu.max is the allotment. A wide affinity mask is recorded, not the pass line.
+    uses_more = (
+        (not quota["finished"])
+        or quota["stopped"]
+        or quota["measured_cores"] < 1.2
+        or quota["measured_cores"] > 2.5
+    )
     finished = "cpu-grid-done" in ran["stdout"]
     tree_dead = ran.get("descendants_alive") == 0 and not ran.get("kill_error")
     cap_pass = (
@@ -252,6 +304,9 @@ def cpu_cap(gpu_index: int) -> dict:
         "parent_affinity_n": parent_n,
         "child_widened": widened,
         "uses_more_than_2": uses_more,
+        "measured_cores": quota["measured_cores"],
+        "quota_wall_s": quota["wall_s"],
+        "quota_cpu_core_seconds": quota["cpu_core_seconds"],
         "saved_before": saved_before,
         "saved_after": saved_after,
         "saved_ids": list(budget.saved),
@@ -263,7 +318,7 @@ def cpu_cap(gpu_index: int) -> dict:
         "process_finished_grid": finished,
         "cpu_core_seconds": ran["cpu_core_seconds"],
         "returncode": ran["returncode"],
-        # The allotment is part of this pass line. A child that widens affinity fails it.
+        # Affinity can stay wider than 2 CPUs. The pass line is the measured cores.
         "pass": (not uses_more) and cap_pass,
     }
 
