@@ -1,6 +1,6 @@
 # M6 smoke test
 
-M6 is not done. This repair is on `m6-smoke`, above `c7f4098`. The import block is cleared, and the six rows that stopped on it now pass. The over-budget row still fails, because the 2-core allotment does not hold. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. e stays the planning value, 3 GPU-minutes. Tok_L1 from one completed L1 run is 1984. The largest R that fits is still unknown, and R was not recomputed.
+M6 is not done. This repair is commit `12fec0b` on `m6-smoke`, above `c7f4098`. The import block is cleared, and the six rows that stopped on it now pass. The over-budget row still fails, because the 2-core allotment does not hold. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. e stays the planning value, 3 GPU-minutes. Tok_L1 from one completed L1 run is 1984. The largest R that fits is still unknown, and R was not recomputed.
 
 The 2-task GPU time beside e is 0 GPU-minutes: one stored framework, one seed, ARXIV and ZENODO, both finished with GPU-seconds 0. That 0 is a measurement. It is not e, and it was not multiplied by 5/2.
 
