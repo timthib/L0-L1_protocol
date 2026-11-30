@@ -214,6 +214,8 @@ Why we need it. The arms are compared at equal cost, and the comparison is fair 
 
 **Framework format.** One hashed directory: `framework.py`, which defines `run(api, budget, seed)`, the prompts, and a `config.yaml`. This is the object saved for the test phase.
 
+**Record, 30 Nov.** The agents and the three arm drivers are built, on branch `m4-agents` at `89e0a30`. The rules in this section are unchanged. The tiny run called the four tools and wrote a registry; its L1 was scripted and did not execute `framework.run`. uid 999 imports numpy, pandas, and torch from the `arf` environment, and does not import scipy, scikit-learn, statsmodels, or LightGBM. The counts, the hashes, and the open limits are in the M4 record in `milestones.md`.
+
 <a id="p4"></a>
 
 ### Step 4: select models and score frameworks
