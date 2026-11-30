@@ -1,6 +1,6 @@
 # Milestones: from the validated methodology to frozen results
 
-Status on 30 Nov 2026, morning. M1, M2, M3, and M4 are done. M5 has not started. M0's text is committed. The `methodology-v1` tag does not exist, so M0 is not done. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
+Status on 30 Nov 2026. M1, M2, M3, M4, and M5 are done. M0's text is committed. The `methodology-v1` tag does not exist, so M0 is not done. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
 
 ## Done by 30 Nov
 
@@ -15,6 +15,14 @@ Counts, timestamps, missingness, and hashes only. No series values.
 **M3.** `98eefd7` on `m3-harness`, then the fix `3866aaa` on `m3-harness-fix`, then the methodology commit `f5d718a`. Twenty-three protocol tests pass. The HW-1 hash is `35839c6a52a3632060670dbaf9c409c7e9cc1d46e3b2684012e679d054c7c8cf`, not `8769ff1a…`. The registry reloads. Calendar columns follow the origin timestamp. HW-1 iterations 5 and 6 build the median of the D1_eval top 3. A run with no completed iteration has one failure score, −log 2.
 
 **M4, branch `m4-agents`, `89e0a30`.** One tiny run of each arm, on a synthetic series with ARXIV's shape (daily, H = 7, m = 7). One outer iteration, n = 2, S = 1. The snapshot was not read. Each arm elected a framework and wrote a run-local registry under `/share/timotheethibault-local/l0l1/m4-runs/`. The tool process ran as uid 999. Sixteen arm tests pass. The no-feedback harness report has no score line. `framework.run` was stored and not executed: the L1 of this run is scripted and submits seasonal naive, so the L0 scores are 0. scipy, scikit-learn, statsmodels, and LightGBM do not import for uid 999. LightGBM stays uninstalled.
+
+**M5, branch `m5-analysis`, `4a1fbe7`.** Analysis is `analysis/`. The status page is `monitor/`. The methodology was not edited, and M4 was not rerun. The snapshot was not opened. Synthetic registries use the harness schema, with identity written at save time. They live at `/share/timotheethibault-local/l0l1/m5-synthetic/` and are not in git. `effect` and `null` are mode 700, about 30M each. `ops` is the run registry the page reads.
+
+On the planted effect, L0 minus independent sampling, the mean of D(g) is 0.375. The cluster interval and the two-level interval are both [0.375, 0.375]. The sign-flip p is 1/32768. All 15 clusters are above 0. The folds agree. RQ1 is settled on that synthetic registry. J₀ is 0.5 and P is 0.75.
+
+The planted null is not rejected, in two places. On the effect registry the secondary comparison is all zeros: the sign-flip p is 1, the Holm p is 1, and the one-sided upper bound is below δ = log 1.05. The primary test is not in that family. On the null registry the primary sign-flip p is 12952/32768. The interval includes 0. ZENODO has D(g) = 0 and stays in. The three folds do not agree in sign, so the pooled result is not a result.
+
+The status page ran as uid 999. That user cannot read `m5-synthetic/effect` or `snapshot/harness_only`. The page shows progress, budget against the caps, the failure rate, and API errors. A task-bank record is refused.
 
 `methodology.md` is the reference. Section names below (B.6, "Smoke test", etc.) point into it. Where this file simplifies, the methodology wins.
 
@@ -253,6 +261,8 @@ Left as they are. None of them failed this gate:
 **Output.** `analysis/` (to be hashed in M8), `monitor/`. Results charts wait until M12.
 
 **Depends on.** The registry schema from M3. It can start from the schema alone.
+
+**Record, 30 Nov.** Done. See "Done by 30 Nov".
 
 ---
 
