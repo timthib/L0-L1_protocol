@@ -1,6 +1,6 @@
 # M6 smoke test
 
-M6 is not done. The inner-loop measurement is commit `INNER` on `m6-smoke`. The import block is cleared, and the six rows that stopped on it now pass. The over-budget row passes. cpu.max holds a widened 8-process burn at 1.989 cores. Seed noise stays open. The cost row stays open: Tok_L1 is 19480, from one full inner loop that returned, and e stays the planning value, 3 GPU-minutes, because that loop saved no model and the 5-task evaluation was not run. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. R = 8 finishes by 19 Dec 2026. The plan was not re-hashed.
+M6 is not done. The inner-loop measurement is commit `7574ef8` on `m6-smoke`. The import block is cleared, and the six rows that stopped on it now pass. The over-budget row passes. cpu.max holds a widened 8-process burn at 1.989 cores. Seed noise stays open. The cost row stays open: Tok_L1 is 19480, from one full inner loop that returned, and e stays the planning value, 3 GPU-minutes, because that loop saved no model and the 5-task evaluation was not run. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. R = 8 finishes by 19 Dec 2026. The plan was not re-hashed.
 
 The 2-task GPU time beside e is 0 GPU-minutes: one stored framework, one seed, ARXIV and ZENODO, both finished with GPU-seconds 0. That 0 is a measurement. It is not e, and it was not multiplied by 5/2.
 
