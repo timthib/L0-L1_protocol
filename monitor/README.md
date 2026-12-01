@@ -1,0 +1,47 @@
+# L0-L1 monitor
+
+A static site: the explainer, the live run view, and the pre-registered result frames. Localhost is where it is built. Vercel is where it will be published later. This tree does not deploy.
+
+The cluster is not reachable from Vercel. A feed reaches the site only when a later laptop deploy copies a file into this project and builds again. There is no switch that turns sealed figures on.
+
+## Localhost
+
+```bash
+cd monitor
+npm install
+npm run dev
+```
+
+The dev server listens on `http://127.0.0.1:5173`.
+
+```bash
+npm run build
+npm run preview
+```
+
+`npm run preview` serves the production build on `http://127.0.0.1:4173`. That build does not include `fixtures/results.sample.json`. With neither data file present, the live page says the feed is not published yet, and each result frame says it is waiting for the sealed batch.
+
+## Two files, both gitignored
+
+| File | When it exists | What the site does without it |
+| --- | --- | --- |
+| `monitor/data/live.json` | During the search, written by `monitor/reader` on a laptop | The live panels say the feed is not published yet |
+| `monitor/data/results.json` | After the test phase, written by the hashed analysis program | Each frame says the figure is waiting for the sealed batch |
+
+Neither file is in the first git deploy. Do not commit them. The reader refuses to publish while either path is staged, and it never writes `results.json`.
+
+In development only, when `results.json` is absent, the result frames may fill from `fixtures/results.sample.json`. Those numbers are a layout sample. They are not the sealed batch.
+
+## Vercel
+
+Set the project root directory to `monitor/`. `vercel.json` in this folder is the Vite build. It sets no environment variables.
+
+`vercel link`, and the first deploy, need Tim's Vercel login. This session stops at the project files and that command. It does not deploy, and it does not log in.
+
+```bash
+cd monitor
+vercel link
+vercel deploy
+```
+
+Do not add Vercel environment variables. The site has no API key and no server path.
