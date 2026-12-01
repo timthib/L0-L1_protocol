@@ -74,7 +74,7 @@ def _job(task: HeldTask, framework_py: str, prompts: str, seed: int, run_id: str
     }
 
 
-def _run_agent(job: dict, gpu_index: int, unit: str) -> dict:
+def _run_agent(job: dict, gpu_index: int, unit: str, timeout: float = 240) -> dict:
     budget = RunBudget(10**9, 10**9, 10**9)
     pair = sorted(os.sched_getaffinity(0))[:2]
     cpu_list = ",".join(str(cpu) for cpu in pair)
@@ -115,7 +115,7 @@ def _run_agent(job: dict, gpu_index: int, unit: str) -> dict:
     watcher.start()
     started = time.perf_counter()
     try:
-        stdout, _stderr = proc.communicate(json.dumps(job), timeout=240)
+        stdout, _stderr = proc.communicate(json.dumps(job), timeout=timeout)
     except subprocess.TimeoutExpired:
         proc.kill()
         stdout, _stderr = proc.communicate()
@@ -825,6 +825,90 @@ def run_stored(held: dict[str, HeldTask], gpu_index: int, run_root: Path) -> dic
     }
 
 
+def _t1(folder: Path) -> int:
+    for line in (folder / "config.yaml").read_text(encoding="utf-8").splitlines():
+        if line.startswith("t_1:"):
+            return int(line.split(":", 1)[1].strip())
+    raise RuntimeError("the framework config has no t_1")
+
+
+def run_inner_loop(held: dict[str, HeldTask], gpu_index: int, run_root: Path) -> dict:
+    """One stored framework, one training task, one seed, its T_1, until framework.run returns.
+
+    The 12-call smoke is not this run. A 1-task GPU time is not e.
+    """
+    run_root.mkdir(parents=True, exist_ok=True)
+    folder = STORED_FRAMEWORKS[0]
+    t_1 = _t1(folder)
+    task_name = "ARXIV"
+    seed = 101
+    task = held[task_name]
+    code_text = (folder / "framework.py").read_text(encoding="utf-8")
+    prompts = (folder / "prompts.md").read_text(encoding="utf-8")
+    job = _job(task, code_text, prompts, seed, "m6-inner")
+    job["t_1"] = t_1
+    # The planning cap is a guess. This measurement is not stopped by that guess.
+    job["token_cap"] = 2_000_000
+    result = _run_agent(job, gpu_index, "m6-inner", timeout=4 * 60 * 60)
+    completed = int(result.get("iterations_completed") or 0)
+    full = bool(
+        result.get("run_called")
+        and result.get("returned")
+        and result.get("run_l1_called")
+        and completed == t_1
+        and result.get("stop") is None
+        and result.get("error") is None
+        and result.get("sandbox_uid") == 999
+    )
+    code = result.get("code") or ""
+    scored = _score(code, task) if full else {"harness_cpu_s": 0.0}
+    evaluation = None
+    if full and code:
+        evaluation = measure_eval(code, [held[name] for name in FOLD_TRAIN], gpu_index)
+    iterations = []
+    for row in result.get("iterations") or []:
+        iterations.append(
+            {
+                "iteration": row.get("iteration"),
+                "tokens": row.get("tokens"),
+                "llm_calls": row.get("llm_calls"),
+                "tool_calls": row.get("tool_calls"),
+                "check": row.get("check"),
+            }
+        )
+    return {
+        "full": full,
+        "framework": folder.name,
+        "task": task_name,
+        "seed": seed,
+        "t_1": t_1,
+        "iterations_completed": completed,
+        "iterations": iterations,
+        "llm_calls": result.get("llm_calls"),
+        "tool_calls": result.get("tool_calls"),
+        "tokens": int(result.get("tokens") or 0),
+        "gpu_seconds": float(result.get("gpu_seconds") or 0.0),
+        "cpu_core_seconds": float(result.get("cpu_core_seconds") or 0.0),
+        "harness_cpu_s": float(scored.get("harness_cpu_s") or 0.0),
+        "wall_s": float(result.get("wall_s") or 0.0),
+        "status": result.get("status"),
+        "stop": result.get("stop"),
+        "error": result.get("error"),
+        "sandbox_uid": result.get("sandbox_uid"),
+        "model_saved": bool(code),
+        "evaluation_5": None
+        if evaluation is None
+        else {
+            "tasks": evaluation["tasks"],
+            "gpu_seconds": evaluation["gpu_seconds"],
+            "gpu_minutes": evaluation["gpu_minutes"],
+            "harness_cpu_s": evaluation["harness_cpu_s"],
+            "max_util": evaluation["max_util"],
+            "samples": evaluation["samples"],
+        },
+    }
+
+
 def _public_arm(arm: dict) -> dict:
     body = dict(arm)
     body.pop("l1", None)
@@ -833,3 +917,48 @@ def _public_arm(arm: dict) -> dict:
     body["lookup_count"] = len(lookups)
     # matches was compared to "" above. Recompute properly below if hash is present.
     return body
+
+
+def main() -> int:
+    """One full inner loop. Does not run the other smoke rows."""
+    from agents.gpu import pick_free_gpu
+    from smoke.bank import load_all
+
+    out_dir = Path("/share/timotheethibault-local/l0l1/m6-runs/inner")
+    gpu = pick_free_gpu()
+    os.environ["CUDA_VISIBLE_DEVICES"] = str(gpu["index"])
+    held, _public = load_all(out_dir / "hashcheck")
+    body = run_inner_loop(held, gpu["index"], out_dir)
+    body["gpu_index"] = gpu["index"]
+    body["occupied"] = gpu["occupied_indexes"]
+    text = json.dumps(body, indent=2) + "\n"
+    secret_path = Path("/share/timotheethibault-local/l0l1/.env")
+    if secret_path.exists():
+        for line in secret_path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("DASHSCOPE_API_KEY="):
+                secret = line.split("=", 1)[1].strip().strip('"').strip("'")
+                if secret and secret in text:
+                    raise SystemExit("refusing to write a result that contains the API key")
+    (out_dir / "result.json").write_text(text, encoding="utf-8")
+    print(
+        "inner "
+        f"full={body['full']} framework={body['framework']} task={body['task']} "
+        f"seed={body['seed']} t_1={body['t_1']} completed={body['iterations_completed']} "
+        f"tokens={body['tokens']} gpu_s={body['gpu_seconds']:.4f} "
+        f"cpu_s={body['cpu_core_seconds']:.4f} harness_cpu_s={body['harness_cpu_s']:.4f} "
+        f"wall_s={body['wall_s']:.2f} model_saved={body['model_saved']} "
+        f"uid={body['sandbox_uid']}",
+        flush=True,
+    )
+    if body["evaluation_5"] is not None:
+        ev = body["evaluation_5"]
+        print(
+            f"eval5 tasks={ev['tasks']} gpu_min={ev['gpu_minutes']:.6f} "
+            f"harness_cpu_s={ev['harness_cpu_s']:.4f}",
+            flush=True,
+        )
+    return 0 if body["full"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -685,8 +685,8 @@ The cost unit is the L1 run: one framework, one task, one seed, a full inner loo
 | $n$ | Frameworks per outer iteration, chosen by L0. Planning value 4. |
 | $n_E$ | Frameworks each run hands over to T_eval: the top $n_E$ of all iterations by $J_{\mathrm{sel}}$ on T_train. Fixed in the test plan, planning value 4. |
 | $\lvert T_{\mathrm{train}} \rvert$, $\lvert T_{\mathrm{eval}} \rvert$ | Tasks per bank. 5 each. |
-| $\mathrm{Tok_{L1}}$ | LLM tokens per L1 run. Planning value 50k. A smoke run of the two stored frameworks used 1448 to 2002 tokens. Eleven of the twelve model checks failed. That count is in the smoke report. It does not replace this planning value. |
-| $e$ | GPU minutes to evaluate one framework on one seed across the 5 training tasks. Planning value 3. |
+| $\mathrm{Tok_{L1}}$ | LLM tokens per L1 run. 19480, measured on 1 Dec 2026: one framework (`adaptive_ensemble`), one task (ARXIV), one seed (101), T_1 = 6, 12 LLM calls, 30 tool calls. The run returned as uid 999. The smoke range 1448 to 2002 is not this count. |
+| $e$ | GPU minutes to evaluate one framework on one seed across the 5 training tasks. Planning value 3. The inner loop saved no model, so that evaluation was not run. The loop's GPU-seconds are 0. That 0 is not $e$. |
 
 $$
 N = A \cdot F \cdot R
@@ -706,19 +706,21 @@ $$
 
 $L$ is the number of L1 runs in the search, $H$ the GPU hours, $\mathrm{Tok}$ the tokens. API cost is $\mathrm{Tok}$ times the blended price of the pinned model, about \$0.14 per million input and \$0.28 per million output tokens; we plan with \$0.15 per million blended, before any cache discount.
 
-Worked example, with the planning values above. Days on one 3090 is $H / 24$, one GPU kept fully busy.
+Worked example. GPU-hours use the planning value of $e$. Tokens and API cost use the measured $\mathrm{Tok_{L1}}$. Days on one 3090 is $H / 24$, one GPU kept fully busy.
 
 | Setting | R | S | I | Runs N | L1 runs L | GPU-h | Days on 1×3090 | Tokens | API cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Minimum valid | 3 | 3 | 10 | 27 | ~18k | ~180 | ~7 | ~0.9B | ~\$135 |
-| Comfortable | 5 | 3 | 10 | 45 | ~30k | ~300 | ~12 | ~1.5B | ~\$220 |
-| **The target** | 8 | 3 | 10 | 72 | ~48k | ~475 | ~20 | ~2.4B | ~\$360 |
+| Minimum valid | 3 | 3 | 10 | 27 | ~18k | ~180 | ~7 | ~347M | ~\$52 |
+| Comfortable | 5 | 3 | 10 | 45 | ~30k | ~300 | ~12 | ~579M | ~\$87 |
+| **The target** | 8 | 3 | 10 | 72 | ~48k | ~475 | ~20 | ~926M | ~\$139 |
 
-Beside the search: the pilot (about 5 L0 and 5 independent-sampling runs on one fold, about 65 GPU-h), and the test phase (elected frameworks on the test tasks, the RQ3 re-runs on the training and election tasks, the RQ4 points and the zero-search reference: about 7k L1 runs, about 70 GPU-h). The whole study is about 600 GPU-hours and about \$450 of API under the planning values.
+Beside the search: the pilot (about 5 L0 and 5 independent-sampling runs on one fold, about 65 GPU-h), and the test phase (elected frameworks on the test tasks, the RQ3 re-runs on the training and election tasks, the RQ4 points and the zero-search reference: about 7k L1 runs, about 70 GPU-h). The whole study is about 600 GPU-hours at the planning value of $e$, and about \$175 of API at the measured $\mathrm{Tok_{L1}}$.
 
-Two planning values can move these numbers severalfold, and the smoke test measures both: $\mathrm{Tok_{L1}}$ (an agent that re-sends its context can use several times more; prompt caching cuts the price) and $e$ (many forecasting models run on CPU, which makes it smaller). Wall-clock time is the binding constraint: the target fits in about three weeks only with about ten L1 runs in parallel, within the API rate limit.
+$\mathrm{Tok_{L1}}$ is the measured inner loop. $e$ is still the planning value, because the 5-task evaluation was not run. Wall-clock of that one L1 run is 67.81 s. At 35-wide parallelism, search plus test wall-clock at R = 8 is about 29 hours. Counted from 1 Dec 2026, one GPU through 6 Dec and four GPUs from 7 Dec through 19 Dec give 974 GPU-hours at 70% use and 456 hours of wall-clock. R = 8 needs about 610 GPU-hours, including the pilot and the test phase, and about 29 hours of wall-clock. It finishes by 19 Dec 2026. The largest R that fits is 8. The end date does not move, and the plan is not re-hashed.
 
-> **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 600 GPU-hours and \$450 of API under the planning values, replaced when a full inner loop has been measured.
+> **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 600 GPU-hours at the planning value of $e$, and about \$175 of API at the measured $\mathrm{Tok_{L1}}$. R = 8 finishes by 19 Dec 2026.
+
+Caps for one L1 run, from that measurement: 19480 LLM tokens, 0 GPU-seconds, 7.121 CPU core-seconds. The wall-clock hang guard is not set.
 
 **Compute and schedule.** Everything runs in one LXC container with RTX 3090 GPUs on the NICS-EFC cluster (10.1.3.43): one GPU until 6 December 2026, four GPUs from 7 to 19 December 2026, requested dedicated. All runs and the test phase end on 19 December 2026. Writing continues afterwards, from results already frozen.
 
