@@ -30,6 +30,28 @@ npm run preview
 
 Neither file is in the first git deploy. Do not commit them. The reader refuses to publish while either path is staged, and it never writes `results.json`.
 
+## Reader
+
+The reader walks a monitor root on a laptop. It accepts `<root>/<arm>/summary.json` and, later, `<root>/<fold>/<arm>/<run>/`. It writes the live feed only.
+
+```bash
+python3 monitor/reader/export.py --root "$MONITOR_ROOT" --out /tmp/l0l1-live.json
+```
+
+`--out` has to be outside this repo. If `data/raw` or `data/snapshot` under the repo can be opened, or if `--snapshot` points at a readable fixture, the reader exits and writes nothing.
+
+```bash
+python3 monitor/reader/publish.py --root "$MONITOR_ROOT"
+```
+
+Publish is the only command that writes `monitor/data/live.json`. It refuses when `monitor/data/live.json` or `monitor/data/results.json` is staged. It still does not write `results.json`.
+
+```bash
+python3 -m unittest discover -s monitor/reader/tests -v
+```
+
+The harness check cells say "not recorded" unless a `harness_checks.json` sidecar is in the run directory. That sidecar is not written by the arm driver today.
+
 In development only, when `results.json` is absent, the result frames may fill from `fixtures/results.sample.json`. Those numbers are a layout sample. They are not the sealed batch.
 
 ## Vercel
