@@ -294,6 +294,8 @@ Left as they are. None of them failed this gate:
 
 **Depends on.** M3, M4.
 
+**Record, 30 Nov.** Not done. Branch `m6-smoke` at `12fec0b`, above `c7f4098`. The seasonal-naive score, the sandbox, the tiny run, the reports, the registry, and the outer-iteration count pass. The cost row is open: the smoke log does not replace the planning value of Tok_L1, which stays 50k. The token cap, the GPU cap, and the CPU core-second cap pass. The 2-core allotment passes by cpu.max: an 8-process burn that widened its affinity used 1.989 cores. The over-budget row passes. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. e stays 3 GPU-minutes. The largest R that fits is still unknown.
+
 ---
 
 ## M7 · Pilot (7–8 Dec)

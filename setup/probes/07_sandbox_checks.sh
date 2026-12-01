@@ -68,7 +68,12 @@ if [[ ! -e "$ROOT/snapshot/harness_only/placeholder.txt" && -d "$ROOT/snapshot/h
   fi
 fi
 
-runuser -u l0l1agent -- env ROOT="$ROOT" HOME_DIR="$HOME_DIR" PORT="$PORT" RUN_ID="$RUN_ID" python3 - << 'PY'
+if [[ "$(id -u)" -eq 0 ]]; then
+  launcher=(runuser -u l0l1agent --)
+else
+  launcher=(sudo -n -u l0l1agent --)
+fi
+"${launcher[@]}" env ROOT="$ROOT" HOME_DIR="$HOME_DIR" PORT="$PORT" RUN_ID="$RUN_ID" python3 - << 'PY'
 import json, os, urllib.request
 root = os.environ["ROOT"]
 home = os.environ["HOME_DIR"]
