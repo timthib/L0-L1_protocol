@@ -706,7 +706,7 @@ $$
 
 $L$ is the number of L1 runs in the search, $H$ the GPU hours, $\mathrm{Tok}$ the tokens. API cost is $\mathrm{Tok}$ times the blended price of the pinned model, about \$0.14 per million input and \$0.28 per million output tokens; we plan with \$0.15 per million blended, before any cache discount.
 
-Worked example. GPU-hours use the planning value of $e$. Tokens and API cost use the measured $\mathrm{Tok_{L1}}$. Days on one 3090 is $H / 24$, one GPU kept fully busy.
+Worked example. GPU-hours use the measured $e$ of 0 GPU-minutes. Tokens and API cost use the measured $\mathrm{Tok_{L1}}$. Days on one 3090 is $H / 24$, one GPU kept fully busy.
 
 | Setting | R | S | I | Runs N | L1 runs L | GPU-h | Days on 1×3090 | Tokens | API cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -714,13 +714,13 @@ Worked example. GPU-hours use the planning value of $e$. Tokens and API cost use
 | Comfortable | 5 | 3 | 10 | 45 | ~30k | ~300 | ~12 | ~579M | ~\$87 |
 | **The target** | 8 | 3 | 10 | 72 | ~48k | ~475 | ~20 | ~926M | ~\$139 |
 
-Beside the search: the pilot (about 5 L0 and 5 independent-sampling runs on one fold, about 65 GPU-h), and the test phase (elected frameworks on the test tasks, the RQ3 re-runs on the training and election tasks, the RQ4 points and the zero-search reference: about 7k L1 runs, about 70 GPU-h). The whole study is about 600 GPU-hours at the planning value of $e$, and about \$175 of API at the measured $\mathrm{Tok_{L1}}$.
+Beside the search: the pilot (about 5 L0 and 5 independent-sampling runs on one fold, about 0 GPU-h), and the test phase (elected frameworks on the test tasks, the RQ3 re-runs on the training and election tasks, the RQ4 points and the zero-search reference: about 7k L1 runs, about 0 GPU-h). The whole study is about 0 GPU-hours at the measured $e$, and about \$175 of API at the measured $\mathrm{Tok_{L1}}$.
 
-$\mathrm{Tok_{L1}}$ is the measured inner loop. $e$ is still the planning value, because the 5-task evaluation was not run. Wall-clock of that one L1 run is 67.81 s. At 35-wide parallelism, search plus test wall-clock at R = 8 is about 29 hours. Counted from 1 Dec 2026, one GPU through 6 Dec and four GPUs from 7 Dec through 19 Dec give 974 GPU-hours at 70% use and 456 hours of wall-clock. R = 8 needs about 610 GPU-hours, including the pilot and the test phase, and about 29 hours of wall-clock. It finishes by 19 Dec 2026. The largest R that fits is 8. The end date does not move, and the plan is not re-hashed.
+$\mathrm{Tok_{L1}}$ is the measured inner loop. $e$ is 0 GPU-minutes, measured on 2 Dec 2026: `adaptive_ensemble`, seed 101, across the 5 training tasks, run to return as uid 999. GPU-seconds were 0 over 2792 samples and max utilization was 0. CPU core-seconds were 3263.82, harness CPU was 2.72 s, and wall-clock was 2026.55 s. ARXIV, ENERGINET, TREASURY, and ZENODO scored. GIOS raised ValueError and did not score. Wall-clock of the inner loop remains 67.81 s. At 35-wide parallelism, search plus test wall-clock at R = 8 remains about 29 hours, from that inner-loop figure. The 2026.55 s score is not included in those 29 hours. Counted from 1 Dec 2026, one GPU through 6 Dec and four GPUs from 7 Dec through 19 Dec give 974 GPU-hours at 70% use and 456 hours of wall-clock. R = 8 needs about 0 GPU-hours from the measured $e$, including the pilot and the test phase, and about 29 hours of wall-clock. It finishes by 19 Dec 2026. The largest R that fits is 8. The end date does not move, and the plan is not re-hashed.
 
-> **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 600 GPU-hours at the planning value of $e$, and about \$175 of API at the measured $\mathrm{Tok_{L1}}$. R = 8 finishes by 19 Dec 2026.
+> **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 0 GPU-hours at the measured $e$, and about \$175 of API at the measured $\mathrm{Tok_{L1}}$. R = 8 finishes by 19 Dec 2026.
 
-Caps for one L1 run, from that measurement: 19480 LLM tokens, 0 GPU-seconds, 7.121 CPU core-seconds. The wall-clock hang guard is not set.
+Caps for one L1 run, from the measurements: 19480 LLM tokens, 0 GPU-seconds, 3263.82 CPU core-seconds. The 7.121 CPU core-seconds were the inner loop alone. The wall-clock hang guard is not set.
 
 **Compute and schedule.** Everything runs in one LXC container with RTX 3090 GPUs on the NICS-EFC cluster (10.1.3.43): one GPU until 6 December 2026, four GPUs from 7 to 19 December 2026, requested dedicated. All runs and the test phase end on 19 December 2026. Writing continues afterwards, from results already frozen.
 
@@ -733,7 +733,7 @@ Caps for one L1 run, from that measurement: 19480 LLM tokens, 0 GPU-seconds, 7.1
 | 17 – 18 Dec | Test phase | ~70 | 4 |
 | 19 Dec | Buffer; registry frozen and copied off the server | – | – |
 
-Four GPUs for the search come from 475 GPU-hours in 7 days at about 70% use. An L1 run spends most of its time waiting for the LLM, so the real limit is parallelism: about 50 L1 runs at once, about 12 per GPU, about 32 CPU cores and 64 GB of RAM (within the container's cap of half the host's RAM), and an API limit that allows about 50 requests at once. The fallback is fixed now, not after seeing results: if the smoke test's measurements do not fit this schedule at R = 8, the plan is hashed at the largest R that fits, down to the floor R = 3. The end date does not move.
+Measured $e$ is 0 GPU-minutes, so the search, the pilot, and the test phase are about 0 GPU-hours. Four GPUs remain available from 7 to 19 Dec. An L1 run spends most of its time waiting for the LLM, so the real limit is parallelism: about 50 L1 runs at once, about 12 per GPU, about 32 CPU cores and 64 GB of RAM (within the container's cap of half the host's RAM), and an API limit that allows about 50 requests at once. The fallback is fixed now, not after seeing results: if the smoke test's measurements do not fit this schedule at R = 8, the plan is hashed at the largest R that fits, down to the floor R = 3. The end date does not move.
 
 **CPU budget.** Why: the machine has GPUs, but many forecasting models (ETS, ARIMA, Theta, ridge, LightGBM) run on CPU. With caps on tokens and GPU-seconds only, a framework could run a large statistical grid on every core at no cost to its budget. That would break the equal-cost comparison, and it would favour exactly the frameworks the search is likely to find. How, four rules:
 

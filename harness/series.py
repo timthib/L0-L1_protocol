@@ -32,12 +32,17 @@ class History:
         horizon: int,
         end_index: int,
         guard: AccessGuard,
+        *,
+        m: int | None = None,
+        frequency: str | None = None,
     ) -> None:
         self._values = list(values)
         self._timestamps = list(timestamps)
         self.horizon = horizon
         self.end_index = end_index
         self.guard = guard
+        self.m = m
+        self.frequency = frequency
 
     def values(self) -> list[float | None]:
         return list(self._values)
@@ -47,6 +52,49 @@ class History:
 
     def __len__(self) -> int:
         return len(self._values)
+
+    def __getitem__(self, key):
+        """A row index, or the ``value`` column. The slice is unchanged."""
+        if key == "value":
+            return self.frame()["value"]
+        if isinstance(key, int):
+            return self._values[key]
+        raise KeyError(key)
+
+    def copy(self):
+        """A table with the value column and, when known, the calendar columns."""
+        return self.frame().copy()
+
+    @property
+    def columns(self):
+        return self.frame().columns
+
+    @property
+    def iloc(self):
+        return self.frame().iloc
+
+    def frame(self):
+        """One row per value. The origin timestamp is not an extra row."""
+        import pandas as pd
+
+        from harness.features import _calendar_values, calendar_names
+
+        column = [float("nan") if value is None else float(value) for value in self._values]
+        table = {"value": column}
+        if self.m is not None and self.frequency is not None:
+            names = calendar_names(self.frequency)
+            rows = [[] for _ in names]
+            for index in range(len(self._values)):
+                stamp = self._timestamps[index] if index < len(self._timestamps) else None
+                clock = _calendar_values(index, self.m, self.frequency, stamp)
+                fields = [float(index), *clock]
+                if len(fields) != len(names):
+                    raise RuntimeError("calendar width")
+                for slot, item in zip(rows, fields):
+                    slot.append(item)
+            for name, slot in zip(names, rows):
+                table[name] = slot
+        return pd.DataFrame(table)
 
     def request_rows_after_slice(self) -> None:
         self.guard.note("rows", "after-slice")
@@ -70,6 +118,8 @@ class Series:
         guard: AccessGuard | None = None,
         *,
         include_origin_time: bool = False,
+        m: int | None = None,
+        frequency: str | None = None,
     ) -> History:
         """Values stop before `end_exclusive`. The origin's timestamp is included on request."""
         if end_exclusive < 0 or end_exclusive > len(self.values):
@@ -83,6 +133,8 @@ class Series:
             horizon,
             end_exclusive,
             guard if guard is not None else AccessGuard(),
+            m=m,
+            frequency=frequency,
         )
 
 

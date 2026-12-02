@@ -82,7 +82,14 @@ def _complete(messages: list[dict], seed: int, max_tokens: int, run_id: str) -> 
     return content, total, model, latency
 
 
-def _check(code: str, series: Series, window: Window, horizon: int) -> tuple[str, str]:
+def _check(
+    code: str,
+    series: Series,
+    window: Window,
+    horizon: int,
+    m: int | None,
+    frequency: str | None,
+) -> tuple[str, str]:
     """The fit limit is the harness limit. The child returns pass or fail, never a series."""
     job = {
         "op": "check",
@@ -90,6 +97,8 @@ def _check(code: str, series: Series, window: Window, horizon: int) -> tuple[str
         "series": _series_payload(series),
         "window": _window_payload(window),
         "horizon": horizon,
+        "m": m,
+        "frequency": frequency,
     }
     proc = subprocess.Popen(
         [sys.executable, "-m", "agents.modelproc"],
@@ -114,7 +123,8 @@ def _check(code: str, series: Series, window: Window, horizon: int) -> tuple[str
     status = payload.get("status") if isinstance(payload, dict) else None
     if status == "pass":
         return "pass", ""
-    return "fail", "invalid_output"
+    reason = payload.get("error") if isinstance(payload, dict) else None
+    return "fail", str(reason or "invalid_output")
 
 
 def _use_tool(used: int) -> bool:
@@ -180,7 +190,7 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
         check_error = "no_submit"
         iter_tokens = 0
         while attempts < 2 and status != "pass" and spent < cap and _use_tool(used):
-            content, tokens, model, latency = _complete(messages, seed + calls, 700, run_id)
+            content, tokens, model, latency = _complete(messages, seed + calls, 4096, run_id)
             calls += 1
             attempts += 1
             if model != PINNED_MODEL:
@@ -204,7 +214,12 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
             used += 1
             tool_calls += 1
             code = _extract_code(content)
-            status, check_error = _check(code, series, window, int(job["horizon"])) if code else ("fail", "no_code")
+            spec = job["task_spec"]
+            status, check_error = (
+                _check(code, series, window, int(job["horizon"]), spec.get("m"), spec.get("frequency"))
+                if code
+                else ("fail", "no_code")
+            )
             if status == "pass":
                 saved = code
             messages.append({"role": "assistant", "content": content[:500]})
@@ -212,8 +227,9 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
                 {
                     "role": "user",
                     "content": (
-                        f"Iteration {iteration} of {t_1} finished the check with {status}. "
-                        "The check is pass or fail. Submit fit and predict for the next iteration."
+                        f"Iteration {iteration} of {t_1} finished the check with {status}"
+                        + (f" ({check_error})." if status != "pass" and check_error else ".")
+                        + " Submit fit and predict. predict returns H finite floats."
                     ),
                 }
             )
@@ -281,7 +297,7 @@ def _l1_short(job: dict, series: Series, window: Window) -> dict:
         },
     ]
     while calls < 2 and saved is None and spent < cap:
-        content, tokens, model, latency = _complete(messages, seed + calls, 700, run_id)
+        content, tokens, model, latency = _complete(messages, seed + calls, 4096, run_id)
         calls += 1
         if model != PINNED_MODEL:
             return {
@@ -298,7 +314,12 @@ def _l1_short(job: dict, series: Series, window: Window) -> dict:
         if before >= cap or spent > cap:
             break
         code = _extract_code(content)
-        status, check_error = _check(code, series, window, int(job["horizon"])) if code else ("fail", "no_code")
+        spec = job["task_spec"]
+        status, check_error = (
+            _check(code, series, window, int(job["horizon"]), spec.get("m"), spec.get("frequency"))
+            if code
+            else ("fail", "no_code")
+        )
         models[-1]["check"] = status
         models[-1]["check_error"] = check_error
         if status == "pass":

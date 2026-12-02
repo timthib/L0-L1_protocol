@@ -874,6 +874,7 @@ def run_inner_loop(held: dict[str, HeldTask], gpu_index: int, run_root: Path) ->
                 "llm_calls": row.get("llm_calls"),
                 "tool_calls": row.get("tool_calls"),
                 "check": row.get("check"),
+                "check_error": row.get("check_error"),
             }
         )
     return {

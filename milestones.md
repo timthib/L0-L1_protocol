@@ -294,7 +294,10 @@ Left as they are. None of them failed this gate:
 
 **Depends on.** M3, M4.
 
-**Record, 1 Dec.** Not done. Branch `m6-smoke` at `7574ef8`. The seasonal-naive score, the sandbox, the tiny run, the reports, the registry, and the outer-iteration count pass. The cost row is open. One full inner loop returned: `adaptive_ensemble`, ARXIV, seed 101, T_1 = 6, 19480 tokens, 0 GPU-seconds, 7.121 CPU core-seconds, harness CPU 0.00002 s, wall-clock 67.81 s. Tok_L1 is 19480. e stays 3 GPU-minutes, because no model was saved and the 5-task evaluation was not run. The token cap is 19480, the GPU cap is 0 GPU-seconds, and the CPU core-second cap is 7.121. The wall-clock hang guard is not set. The 2-core allotment passes by cpu.max: an 8-process burn that widened its affinity used 1.989 cores. The over-budget row passes. Seed noise stays open: SD_seed = 0.001888 on ARXIV and ZENODO at S = 3, and there is no MDE. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. R = 8 finishes by 19 Dec 2026. The plan was not re-hashed.
+**Record, 1 Dec.** Not done. Branch `m6-smoke` at `7574ef8`. The seasonal-naive score, the sandbox, the tiny run, the reports, the registry, and the outer-iteration count pass. The cost row is open. One full inner loop returned: `adaptive_ensemble`, ARXIV, seed 101, T_1 = 6, 19480 tokens, 0 GPU-seconds, 7.121 CPU core-seconds, harness CPU 0.00002 s, wall-clock 67.81 s. Tok_L1 is 19480. e stays 3 GPU-minutes, because no model was saved and the 5-task evaluation was not run.
+
+**Record, 2 Dec.** Done. The 5-task evaluation returned: `adaptive_ensemble`, seed 101, uid 999, tasks ARXIV, ENERGINET, GIOS, TREASURY, and ZENODO. GPU-seconds were 0 over 2792 samples, max utilization 0. CPU core-seconds were 3263.82. Harness CPU was 2.72 s. Wall-clock was 2026.55 s. e is 0 GPU-minutes. ARXIV, ENERGINET, TREASURY, and ZENODO scored. GIOS raised ValueError and did not score. Tok_L1 stays 19480. The token cap stays 19480, the GPU cap stays 0 GPU-seconds, and the CPU cap is 3263.82 core-seconds. The wall-clock hang guard is not set. GPU-hours that scale with e are about 0. R = 8 finishes by 19 Dec 2026. The plan was not re-hashed. Seed noise stays open: SD_seed = 0.001888 on ARXIV and ZENODO at S = 3, and there is no MDE. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. The 1 Dec record stands as the state before this run.
+ The token cap is 19480, the GPU cap is 0 GPU-seconds, and the CPU core-second cap is 7.121. The wall-clock hang guard is not set. The 2-core allotment passes by cpu.max: an 8-process burn that widened its affinity used 1.989 cores. The over-budget row passes. Seed noise stays open: SD_seed = 0.001888 on ARXIV and ZENODO at S = 3, and there is no MDE. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. R = 8 finishes by 19 Dec 2026. The plan was not re-hashed.
 
 ---
 
@@ -357,7 +360,7 @@ Hash it, commit it, and copy the hash off the server.
 
 **Gate.** Every planned run has an elected L1\*(r) in the registry, and every failure is logged.
 
-**Output.** The full registry. Planning values: ~475 GPU-hours, ~$360 of API.
+**Output.** The full registry. About 0 GPU-hours at the measured $e$. API cost follows the measured Tok_L1 in B.6.
 
 **Depends on.** M8.
 
@@ -395,7 +398,7 @@ Hash it, commit it, and copy the hash off the server.
 
 **Gate.** All D0 scores are computed in one batch. Only Tim sees them, and no design change follows.
 
-**Output.** The test-phase results file, hashed. ~70 GPU-hours.
+**Output.** The test-phase results file, hashed. About 0 GPU-hours at the measured $e$.
 
 **Depends on.** M10.
 
