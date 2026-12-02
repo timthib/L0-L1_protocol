@@ -19,13 +19,13 @@ npm run build
 npm run preview
 ```
 
-`npm run preview` serves the production build on `http://127.0.0.1:4173`. That build does not include `fixtures/results.sample.json`. With neither data file present, the live page says the feed is not published yet, and each result frame says it is waiting for the sealed batch.
+`npm run preview` serves the production build on `http://127.0.0.1:4173`. That build does not include `fixtures/results.sample.json`. With neither data file present, the live page draws the search with every node not started, and each result frame says it is waiting for the sealed batch.
 
 ## Two files, both gitignored
 
 | File | When it exists | What the site does without it |
 | --- | --- | --- |
-| `monitor/data/live.json` | During the search, written by `monitor/reader` on a laptop | The live panels say the feed is not published yet |
+| `monitor/data/live.json` | During the search, written by `monitor/reader` on a laptop | The live board is drawn. Every node is not started |
 | `monitor/data/results.json` | After the test phase, written by the hashed analysis program | Each frame says the figure is waiting for the sealed batch |
 
 Neither file is in the first git deploy. Do not commit them. The reader refuses to publish while either path is staged, and it never writes `results.json`.

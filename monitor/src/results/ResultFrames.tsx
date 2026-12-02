@@ -127,9 +127,9 @@ export function ResultFrames() {
   const diversity = file?.diversity;
 
   return (
-    <div>
+    <div className="results-board">
       <h1>Pre-registered results</h1>
-      <p className="prose">
+      <p className="intro">
         Read RQ1 first, with B.7 beside it, then the RQ4 curves, then the diagnostics. The page
         draws the analysis file. It does not compute J0, P, the sign-flip, or either bootstrap.
       </p>

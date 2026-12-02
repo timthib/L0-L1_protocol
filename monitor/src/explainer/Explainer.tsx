@@ -1,3 +1,6 @@
+import { ArmDiffs } from "../protocol/ArmDiffs";
+import { Schemas } from "./schemas";
+
 const glossary: { term: string; meaning: string }[] = [
   {
     term: "Task",
@@ -37,8 +40,7 @@ const glossary: { term: string; meaning: string }[] = [
   },
   {
     term: "Seed",
-    meaning:
-      "One independent L1 run of a framework. Seeds do not see each other. The plan targets three.",
+    meaning: "One independent L1 run of a framework. Seeds do not see each other. The plan targets three.",
   },
   {
     term: "Checkpoint",
@@ -100,8 +102,7 @@ const glossary: { term: string; meaning: string }[] = [
   },
   {
     term: "Delta",
-    meaning:
-      "The smallest gain worth acting on, fixed before any run: log 1.05, a 5 percent MASE improvement.",
+    meaning: "The smallest gain worth acting on, fixed before any run: log 1.05, a 5 percent MASE improvement.",
   },
   {
     term: "Sign-flip",
@@ -117,282 +118,143 @@ const glossary: { term: string; meaning: string }[] = [
 
 export function Explainer() {
   return (
-    <article className="prose">
-      <h1>What this study asks</h1>
-      <p className="lede">
-        Does a language model, searching for forecasting frameworks and shown how they scored,
-        find frameworks that are more efficient under a fixed budget than the same budget spent
-        without that feedback, or than drawing each framework independently, when the score is
-        taken on sources the search never saw?
-      </p>
-      <p>
-        The claim is narrower than the question. Guided search is more efficient, on this
-        testbed, than equal-budget independent sampling. Efficient means good across the whole
-        budget, not only at the last try. Where that search wins, the same agent with the scores
-        removed does not climb across rounds, so the gain is the feedback rather than the number
-        of tries.
-      </p>
-      <p>
-        The scope is one task type, univariate point forecasting; fifteen series from fifteen
-        independent sources, one series in each cluster; and one pinned model. The question is
-        general. The evidence is not. That limit is part of the claim, not a footnote.
-      </p>
-
-      <h2>Why forecasting, and why an older model</h2>
-      <p>
-        The question is about automated design of agents. Forecasting is the testbed because a
-        series continues after a model was trained. A window that opens after the training cutoff,
-        on series that have no competition, no benchmark, and no published forecasting paper, is
-        a test the search cannot have memorised. Math, code, and question-answering benchmarks
-        may already sit in the training data, and holding out a random split does not fix that.
-      </p>
-      <p>
-        Forecasting also has a plain scale. The score compares a model with seasonal naive, on a
-        log, so being twice as good and twice as bad are the same distance. A gradient-boosting
-        pipeline, fit only on the training window and never pretrained, sits beside the means as
-        a reference. It is not an arm, and it enters no test.
-      </p>
-      <p>
-        A sealed test needs a model whose published cutoff is before the test window. Frontier
-        models have cutoffs that overlap any window long enough to score, so they cannot be used
-        without breaking the seal. The pinned model is <code>deepseek-v4-flash-0731</code>, a
-        dated snapshot on Alibaba Model Studio. DeepSeek's own wording is that some data was
-        collected approximately no later than May 2025. The sealed window starts on 1 July 2025.
-        Using an older model is the price of a test that is not already inside the training data.
-        Results with newer models are out of scope. The same snapshot is used for L0 and for L1,
-        in every arm.
-      </p>
-
-      <h2>Seven steps</h2>
-      <ol>
-        <li>
-          <strong>Context.</strong> The objective, the task type, and the caps: tokens,
-          GPU-seconds, and CPU core-seconds, both for one L1 run and for the whole run.
-        </li>
-        <li>
-          <strong>L0 writes frameworks.</strong> It edits the shape of L1's context, how L1
-          searches over models, and how L1 trains. It chooses how many frameworks to write, and
-          how many inner rounds each one gets, inside the caps.
-        </li>
-        <li>
-          <strong>L1 runs.</strong> Each framework, task, and seed is a separate run. L1 trains
-          on the training window and checks itself on the eval window. Seeds do not share
-          results. The harness snapshots models at the checkpoints. Nothing inside L1 changes
-          at a snapshot.
-        </li>
-        <li>
-          <strong>The harness selects and scores.</strong> At each checkpoint it keeps the best
-          model so far on the selection window, then scores that model on a window that played
-          no part in the choice. Those scores become J_sel.
-        </li>
-        <li>
-          <strong>The report.</strong> L0's next round sees training-task results only. After the
-          last round, every arm hands over the same way: the frameworks with the highest J_sel
-          on the training tasks, across every iteration, not only the latest one.
-        </li>
-        <li>
-          <strong>Election runs.</strong> Those frameworks are frozen. Each one runs a full inner
-          loop on the election tasks. L0 is not updated.
-        </li>
-        <li>
-          <strong>Elect one framework.</strong> The highest J_sel on the election tasks wins. A
-          difference smaller than one millionth is a tie, then the cheaper evaluation, then the
-          earlier framework. L0 also writes a final report from training-task material only. That
-          report is saved and hashed. It does not change the protocol.
-        </li>
-      </ol>
-
-      <h2>Three task sets</h2>
-      <p>
-        A framework that was tuned on the training tasks will look better there than it is. The
-        choice has to be made on tasks the search never used, and the winner of that choice is
-        itself a bit lucky, because it is the best of several. A third set is used by nobody to
-        search or to elect.
-      </p>
-      <table>
-        <caption>Who may see each task set</caption>
-        <thead>
-          <tr>
-            <th>Set</th>
-            <th>Role</th>
-            <th>What L0 may see</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Training</td>
-            <td>Search, every outer iteration</td>
-            <td>Its own report, and nothing else</td>
-          </tr>
-          <tr>
-            <td>Election</td>
-            <td>The frozen shortlist is scored here, and one framework is elected</td>
-            <td>Nothing</td>
-          </tr>
-          <tr>
-            <td>Test</td>
-            <td>The sealed comparison only. Never used to search or to elect</td>
-            <td>Nothing</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h2>Five windows</h2>
-      <p>
-        Every look at a window spends it. L1 tunes on its eval window, so a score there is
-        optimistic. The harness picks a model on a later window, and scores it on a window that
-        nobody used to pick. The last window is sealed.
-      </p>
-      <table>
-        <caption>Who may see each window</caption>
-        <thead>
-          <tr>
-            <th>Window</th>
-            <th>Who may see it</th>
-            <th>What it is for</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Train, first half of the pre-test period</td>
-            <td>L1</td>
-            <td>Fitting models</td>
-          </tr>
-          <tr>
-            <td>Eval, the next fifth</td>
-            <td>L1</td>
-            <td>L1's own checks. Not used to select a model</td>
-          </tr>
-          <tr>
-            <td>Selection, the next slice</td>
-            <td>The harness only. L1 never sees it</td>
-            <td>Picking the best model so far</td>
-          </tr>
-          <tr>
-            <td>Score, the last slice before July 2025</td>
-            <td>The harness only. L1 never sees it</td>
-            <td>
-              The number that enters J_sel. On training tasks it can be reported to L0. On
-              election tasks it elects, and L0 does not see it
-            </td>
-          </tr>
-          <tr>
-            <td>Sealed window, July 2025 through June 2026</td>
-            <td>Nobody during the search. Only Tim, after the batch</td>
-            <td>The honest score of the framework an arm delivered</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h2>Three arms</h2>
-      <p>
-        Each arm elects with the same seven steps, the same seeds, and the same pinned model.
-        The budget is matched in cost, not in a promise of equal iterations. Independent sampling
-        spends what the paired guided run actually spent, on tokens, GPU-seconds, and CPU
-        core-seconds.
-      </p>
-      <table>
-        <caption>What each arm is allowed to remember</caption>
-        <thead>
-          <tr>
-            <th>Arm</th>
-            <th>What is removed</th>
-            <th>Role</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>L0 with feedback</td>
-            <td>Nothing the protocol shows. It sees the frameworks it wrote and their scores</td>
-            <td>The method</td>
-          </tr>
-          <tr>
-            <td>No feedback</td>
-            <td>
-              The scores. It still sees the frameworks it wrote earlier. The harness still
-              computes the scores, uses them to rank the hand-over, and does not show them
-            </td>
-            <td>The mechanism. Same agent, same iterations, no feedback</td>
-          </tr>
-          <tr>
-            <td>Independent sampling</td>
-            <td>
-              History and scores. Each framework is written from the same starting context, with
-              no earlier framework and no score, until the paired cost is spent
-            </td>
-            <td>The primary comparator. The model's prior, plus the harness picking the best</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h2>What efficient means</h2>
-      <p>
-        Five checkpoints. With at least five inner iterations completed, they are the first, the
-        last, and three evenly spaced between them. With fewer, every completed iteration is a
-        checkpoint. J_sel averages those checkpoint scores, so a framework that is only good at
-        the end does not take the election on its last number alone. At each checkpoint the
-        harness keeps the best model so far, then scores it on the held-out score window.
-      </p>
-      <p>
-        Election is a separate step, on tasks the search did not use. The number a user would
-        deploy, the last model only, is reported beside the average. It is not the thing the
-        arms are tested on.
-      </p>
-      <p>
-        Three caps bind every run: language-model tokens, GPU-seconds, and CPU core-seconds.
-        GPU and CPU time are time used by the process, not time on the clock, so a busy machine
-        does not change an arm's budget. A wall-clock limit exists only to catch a hang. It is
-        not part of the cost.
-      </p>
-
-      <h2>The seal, and the order to read</h2>
-      <p>
-        The sealed scores are computed once, in one batch, by the harness, after every run has
-        finished and the test plan is already hashed. Nobody, including both agents, sees a
-        sealed number before that. No design choice is made after Tim opens the batch. Only Tim
-        sees those numbers. This site does not compute them. It draws the tables and curves the
-        hashed analysis program wrote, and only when a later deploy includes that file.
-      </p>
-      <p>Read the sealed batch in this order.</p>
-      <ol>
-        <li>
-          <strong>RQ1, with B.7 beside it.</strong> On the clusters the search never used, is
-          J0 of the framework L0 elected higher than J0 of the framework independent sampling
-          elected, at the same cost? The cluster differences, their mean, a cluster-bootstrap
-          interval, how many clusters sit above zero, and a one-sided sign-flip. A two-level
-          bootstrap and the three fold means sit beside that test. If the folds disagree in
-          sign, the pooled result is unsettled. The reading is one of three lines: the sign-flip
-          passes, the upper bound lies below delta, or the comparison is unresolved. B.7 is
-          reported in every outcome: what the interval rules out, and how far a naive evaluation
-          overstates the scores and the gap between arms.
-        </li>
-        <li>
-          <strong>The RQ4 curves.</strong> Five points, two curves, L0 and no-feedback. At each
-          point, the framework that would have been elected if the run had stopped there, scored
-          later on the test tasks and averaged over runs. There is no test at each point.
-        </li>
-        <li>
-          <strong>The diagnostics.</strong> Whether the election picked well, how optimistic it
-          was, whether the winner overfit the tasks it searched or elected on, and whether the
-          arms actually tried different frameworks. They are one section and an appendix. Fifteen
-          clusters cannot carry them as further claims.
-        </li>
-      </ol>
-      <p>
-        L0 against no-feedback is a secondary comparison. Its p-value is Holm-adjusted. It is
-        not the primary test. Repeating the main table at two other failure multipliers, one and
-        a half and four, is a sensitivity. Those repeats are not extra tests.
-      </p>
-
-      <h2>Glossary</h2>
-      <dl className="glossary">
-        {glossary.map((entry) => (
-          <div key={entry.term}>
-            <dt>{entry.term}</dt>
-            <dd>{entry.meaning}</dd>
-          </div>
-        ))}
-      </dl>
-    </article>
+    <div className="explainer">
+      <header className="page-head">
+        <h1>Explainer</h1>
+      </header>
+      <Schemas />
+      <ArmDiffs />
+      <section className="facts" aria-label="Facts">
+        <article className="fact span-all">
+          <h2>Question</h2>
+          <p>
+            Does a language model, searching for forecasting frameworks and shown how they scored,
+            find frameworks that are more efficient under a fixed budget than the same budget spent
+            without that feedback, or than drawing each framework independently, when the score is
+            taken on sources the search never saw?
+          </p>
+        </article>
+        <article className="fact span-2">
+          <h2>Claim</h2>
+          <p>
+            Guided search is more efficient, on this testbed, than equal-budget independent
+            sampling. Efficient means good across the whole budget, not only at the last try. Where
+            that search wins, the same agent with the scores removed does not climb across rounds,
+            so the gain is the feedback.
+          </p>
+        </article>
+        <article className="fact span-2">
+          <h2>Scope</h2>
+          <p>
+            Univariate point forecasting. Fifteen series, fifteen independent sources, one series
+            in each cluster. One pinned model. The question is general. The evidence is not.
+          </p>
+        </article>
+        <article className="fact">
+          <h2>Testbed</h2>
+          <p>
+            A series continues after training. The window has no competition, no benchmark, and no
+            published forecasting paper. Math, code, and question-answering benchmarks may already
+            sit in the training data. A random split does not fix that.
+          </p>
+        </article>
+        <article className="fact">
+          <h2>Scale</h2>
+          <p>
+            Score s is minus the log of MASE over seasonal naive. Zero matches the seasonal
+            baseline. Twice as good and twice as bad are the same distance. A failure is minus log
+            2. A gradient-boosting fit on the training window only, never pretrained, sits beside
+            the means. It is not an arm and enters no test.
+          </p>
+        </article>
+        <article className="fact">
+          <h2>Pinned model</h2>
+          <p>
+            <code>deepseek-v4-flash-0731</code> on Alibaba Model Studio. Some data was collected
+            approximately no later than May 2025. The sealed window starts 1 July 2025. The same
+            snapshot is used for L0 and L1, in every arm. Newer models are out of scope.
+          </p>
+        </article>
+        <article className="fact">
+          <h2>Budget</h2>
+          <p>
+            Matched in cost, not in a promise of equal iterations. Independent sampling spends what
+            the paired guided run actually spent, on tokens, GPU-seconds, and CPU core-seconds.
+          </p>
+        </article>
+        <article className="fact span-2">
+          <h2>Efficiency</h2>
+          <p>
+            Five checkpoints when at least five inner iterations complete: the first, the last, and
+            three between. With fewer, every completed iteration is a checkpoint. The harness keeps
+            the best model so far on D1_sel, then scores it on D1_score. J_sel averages those
+            checkpoint scores. P, the last model only, is reported beside J0 and is not the test.
+            Seeds do not share results. Nothing inside L1 changes at a snapshot.
+          </p>
+        </article>
+        <article className="fact">
+          <h2>Caps</h2>
+          <p>
+            Tokens, GPU-seconds, and CPU core-seconds, for one L1 run and for the whole run. GPU
+            and CPU time are process time, not wall-clock time. A wall-clock limit only catches a
+            hang. It is not part of the cost.
+          </p>
+        </article>
+        <article className="fact span-2">
+          <h2>Seal</h2>
+          <p>
+            Sealed scores are computed once, in one batch, by the harness, after every run has
+            finished and the test plan is already hashed. Nobody, including both agents, sees a
+            sealed number before that. No design choice is made after Tim opens the batch. Only
+            Tim sees those numbers. This site does not compute them. It draws the tables and curves
+            the hashed analysis program wrote, and only when a later deploy includes that file. L0
+            also writes a final report from training-task material only. That report is saved and
+            hashed. It does not change the protocol.
+          </p>
+        </article>
+        <article className="fact">
+          <h2>1 · RQ1 with B.7</h2>
+          <p>
+            On the clusters the search never used, is J0 of the framework L0 elected higher than
+            J0 of the framework independent sampling elected, at the same cost? Mean of D(g), a
+            cluster-bootstrap interval, how many clusters sit above zero, and a one-sided
+            sign-flip. A two-level bootstrap and the three fold means sit beside that test. If the
+            folds disagree in sign, the pooled result is unsettled. The reading is one of three
+            lines: the sign-flip passes, the upper bound lies below delta, or the comparison is
+            unresolved. B.7 is reported in every outcome: what the interval rules out, and how far
+            a naive evaluation overstates the scores and the gap between arms.
+          </p>
+        </article>
+        <article className="fact">
+          <h2>2 · RQ4 curves</h2>
+          <p>
+            Five points, two curves, L0 and no-feedback. At each point, the framework that would
+            have been elected if the run had stopped there, scored later on the test tasks and
+            averaged over runs. There is no test at each point.
+          </p>
+        </article>
+        <article className="fact">
+          <h2>3 · Diagnostics</h2>
+          <p>
+            Whether the election picked well, how optimistic it was, whether the winner overfit the
+            tasks it searched or elected on, and whether the arms tried different frameworks. One
+            section and an appendix. Fifteen clusters cannot carry them as further claims. L0
+            against no-feedback is secondary, and its p-value is Holm-adjusted. Repeating the main
+            table at failure multipliers one and a half and four is a sensitivity, not extra tests.
+          </p>
+        </article>
+      </section>
+      <section className="glossary-board" aria-label="Glossary">
+        <h2>Glossary</h2>
+        <dl>
+          {glossary.map((entry) => (
+            <div key={entry.term}>
+              <dt>{entry.term}</dt>
+              <dd>{entry.meaning}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
   );
 }
