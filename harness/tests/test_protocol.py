@@ -247,6 +247,20 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(score_window(Short(), series, window, 7, 7, "daily", train_end), FAILURE_S)
         self.assertEqual(score_window(Infinite(), series, window, 7, 7, "daily", train_end), FAILURE_S)
 
+    def test_history_value_column_matches_values(self):
+        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        stamps = [start + timedelta(days=i) for i in range(20)]
+        series = Series([float(i) for i in range(20)], stamps)
+        history = series.history(12, 7, m=7, frequency="daily")
+        self.assertEqual(list(history.values()), [float(i) for i in range(12)])
+        column = history["value"]
+        self.assertEqual([float(item) for item in column.tolist()], list(history.values()))
+        frame = history.copy()
+        self.assertIn("value", frame.columns)
+        self.assertIn("dayofweek", frame.columns)
+        self.assertNotIn("hour", frame.columns)
+        self.assertEqual(len(frame), 12)
+
     def test_reproducibility_five_percent(self):
         self.assertTrue(relative_error_ok(1.0, 1.04))
         self.assertTrue(relative_error_ok(100.0, 105.0))

@@ -116,7 +116,7 @@ def score_window(
     if scale is None:
         raise TaskDropped("MASE scale is below 1e-8")
     try:
-        trace = roll_forward(model, series, window, horizon)
+        trace = roll_forward(model, series, window, horizon, m=m, frequency=frequency)
     except Exception:
         return FAILURE_S
     if not _horizon_ok(trace, window, horizon):
@@ -153,8 +153,8 @@ def score_after_checks(
     """
     used_m, _scale, _note = choose_m(series.values[: train_end + 1], m, frequency)
     try:
-        first = roll_forward(model, series, sel_window, horizon)
-        second = roll_forward(rerun, series, sel_window, horizon)
+        first = roll_forward(model, series, sel_window, horizon, m=m, frequency=frequency)
+        second = roll_forward(rerun, series, sel_window, horizon, m=m, frequency=frequency)
     except Exception:
         return FAILURE_S, False
     bit_identical = predictions_bit_identical(

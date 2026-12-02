@@ -158,13 +158,24 @@ def run_job(job: dict) -> dict:
     horizon = int(job["horizon"])
     if job["op"] == "check":
         window = _window(job["window"])
+        period = job.get("m")
+        frequency = job.get("frequency")
         try:
             model = load_submitted(code)
-            trace = roll_forward(model, series, window, horizon)
-            status = "pass" if output_valid(trace, window, horizon) else "fail"
-        except Exception:
-            status = "fail"
-        return {"status": status}
+            trace = roll_forward(
+                model,
+                series,
+                window,
+                horizon,
+                m=None if period is None else int(period),
+                frequency=None if frequency is None else str(frequency),
+            )
+            if output_valid(trace, window, horizon):
+                return {"status": "pass", "error": ""}
+            return {"status": "fail", "error": "invalid_output"}
+        except Exception as exc:
+            # The class name only. The message can echo a series value.
+            return {"status": "fail", "error": type(exc).__name__}
     if job["op"] != "score":
         raise ValueError("unknown model job")
     task = job["task"]

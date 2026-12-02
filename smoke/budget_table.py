@@ -1,8 +1,9 @@
-"""Recompute B.6 from the short-run measurements. S and I stay at 3 and 10."""
+"""Recompute B.6 from a measured L1 run. S and I stay at 3 and 10."""
 
 from __future__ import annotations
 
 import statistics
+from datetime import date, timedelta
 
 A = 3
 F = 3
@@ -90,6 +91,67 @@ def _setting(r: int, e_minutes: float, tok_l1: float, wall_s: float) -> dict:
         "fits": fits,
         "search_gpu_cap": search_gpu_cap,
         "test_gpu_cap": test_gpu_cap,
+    }
+
+
+END = date(2026, 12, 19)
+QUAD_START = date(2026, 12, 7)
+
+
+def gpu_hours_available(today: date, use: float = USE) -> dict:
+    """One GPU through 6 Dec, four from 7 Dec through 19 Dec. Today counts as a full day."""
+    if today > END:
+        return {"single_days": 0, "quad_days": 0, "gpu_h": 0.0, "wall_h": 0.0}
+    single = 0
+    quad = 0
+    day = today
+    while day <= END:
+        if day < QUAD_START:
+            single += 1
+        else:
+            quad += 1
+        day += timedelta(days=1)
+    gpus = single * 1 + quad * 4
+    return {
+        "single_days": single,
+        "quad_days": quad,
+        "gpu_h": gpus * 24 * use,
+        "wall_h": (single + quad) * 24,
+    }
+
+
+def recompute_until(measured: dict, today: date) -> dict:
+    """Whether the study at this R finishes by 19 Dec on the GPUs still available."""
+    e_minutes = float(measured["e_gpu_minutes"])
+    tok = float(measured["tok_l1"])
+    wall = float(measured["wall_s"])
+    room = gpu_hours_available(today)
+    rows = []
+    for r in (8, 5, 3):
+        row = _setting(r, e_minutes, tok, wall)
+        need_gpu = row["gpu_h"] + row["test_gpu_h"] + row["pilot_gpu_h"]
+        need_wall = row["wall_h"] + row["test_wall_h"]
+        row["gpu_need_h"] = need_gpu
+        row["wall_need_h"] = need_wall
+        row["fits"] = need_gpu <= room["gpu_h"] and need_wall <= room["wall_h"]
+        rows.append(row)
+    largest = None
+    for r in range(8, 2, -1):
+        row = _setting(r, e_minutes, tok, wall)
+        need_gpu = row["gpu_h"] + row["test_gpu_h"] + row["pilot_gpu_h"]
+        need_wall = row["wall_h"] + row["test_wall_h"]
+        if need_gpu <= room["gpu_h"] and need_wall <= room["wall_h"]:
+            largest = r
+            break
+    return {
+        "rows": rows,
+        "largest_r": largest,
+        "misses_19_dec_at_floor": largest is None,
+        "today": today.isoformat(),
+        "end": "19 Dec 2026",
+        "parallelism": PARALLEL,
+        "use": USE,
+        "room": room,
     }
 
 

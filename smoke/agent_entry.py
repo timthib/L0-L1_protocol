@@ -8,15 +8,14 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import time
 import urllib.request
 from datetime import datetime
 
-from agents.l1 import load_submitted
+from agents.l1 import FIT_TIMEOUT_S, TOOL_CALL_LIMIT, _series_payload, _window_payload
 from agents.llm import PINNED_MODEL, TEMPERATURE
-from harness.checks import output_valid
-from harness.contract import roll_forward
 from harness.series import Origin, Series, Window
 
 GATEWAY = "http://127.0.0.1:8787/v1/chat/completions"
@@ -83,20 +82,187 @@ def _complete(messages: list[dict], seed: int, max_tokens: int, run_id: str) -> 
     return content, total, model, latency
 
 
-def _check(code: str, series: Series, window: Window, horizon: int) -> tuple[str, str]:
+def _check(
+    code: str,
+    series: Series,
+    window: Window,
+    horizon: int,
+    m: int | None,
+    frequency: str | None,
+) -> tuple[str, str]:
+    """The fit limit is the harness limit. The child returns pass or fail, never a series."""
+    job = {
+        "op": "check",
+        "code": code,
+        "series": _series_payload(series),
+        "window": _window_payload(window),
+        "horizon": horizon,
+        "m": m,
+        "frequency": frequency,
+    }
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "agents.modelproc"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
     try:
-        sink = io.StringIO()
-        with contextlib.redirect_stdout(sink):
-            model = load_submitted(code)
-            trace = roll_forward(model, series, window, horizon)
-        if output_valid(trace, window, horizon):
-            return "pass", ""
-        return "fail", "invalid_output"
-    except Exception as exc:
-        return "fail", type(exc).__name__
+        stdout, _stderr = proc.communicate(json.dumps(job), timeout=FIT_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        return "fail", "timeout"
+    line = stdout.strip().splitlines()[-1] if stdout.strip() else ""
+    if proc.returncode != 0 or not line:
+        return "fail", "check_failed"
+    try:
+        payload = json.loads(line)
+    except json.JSONDecodeError:
+        return "fail", "check_failed"
+    status = payload.get("status") if isinstance(payload, dict) else None
+    if status == "pass":
+        return "pass", ""
+    reason = payload.get("error") if isinstance(payload, dict) else None
+    return "fail", str(reason or "invalid_output")
+
+
+def _use_tool(used: int) -> bool:
+    return used < TOOL_CALL_LIMIT
 
 
 def _l1(job: dict, series: Series, window: Window) -> dict:
+    if job.get("t_1") is not None:
+        return _l1_iterations(job, series, window)
+    return _l1_short(job, series, window)
+
+
+def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
+    """One framework, one task, one seed. T_1 iterations, each with its tool calls.
+
+    Data-tool payloads stay in this process. Nothing here prints a series.
+    """
+    t_1 = int(job["t_1"])
+    if t_1 < 6 or t_1 > 20:
+        raise RuntimeError("T_1 is between 6 and 20")
+    spec = job["task_spec"]
+    prompts = str(job.get("prompts") or "")[:1500]
+    run_id = str(job["run_id"])
+    seed = int(job["seed"])
+    cap = int(job["token_cap"])
+    spent = 0
+    calls = 0
+    tool_calls = 0
+    saved = None
+    iterations = []
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You write fit(history) and predict(history, origin) for one series. "
+                "This container imports numpy, pandas, scipy, scikit-learn, statsmodels, "
+                "lightgbm, and torch. predict returns H finite floats. "
+                "history.values() is the past. history.horizon is H. "
+                "Return only the two functions."
+            ),
+        },
+        {
+            "role": "user",
+            "content": (
+                f"task={spec['task']} frequency={spec['frequency']} H={spec['H']} "
+                f"m={spec['m']} seed={seed} train_n={job['train_n']} eval_n={job['eval_n']} "
+                f"T_1={t_1}\n"
+                f"Framework prompt:\n{prompts}"
+            ),
+        },
+    ]
+    for iteration in range(1, t_1 + 1):
+        if int(job["train_n"]) < 1 or int(job["eval_n"]) < 1:
+            raise RuntimeError("tool shape")
+        used = 0
+        for _name in ("task_spec", "get_train", "get_eval"):
+            if not _use_tool(used):
+                break
+            used += 1
+            tool_calls += 1
+        attempts = 0
+        status = "fail"
+        check_error = "no_submit"
+        iter_tokens = 0
+        while attempts < 2 and status != "pass" and spent < cap and _use_tool(used):
+            content, tokens, model, latency = _complete(messages, seed + calls, 4096, run_id)
+            calls += 1
+            attempts += 1
+            if model != PINNED_MODEL:
+                return {
+                    "stop": "model_id",
+                    "model": model,
+                    "tokens": spent + tokens,
+                    "llm_calls": calls,
+                    "tool_calls": tool_calls,
+                    "t_1": t_1,
+                    "iterations_completed": len(iterations),
+                    "returned": False,
+                }
+            before = spent
+            spent += tokens
+            iter_tokens += tokens
+            if before >= cap or spent > cap:
+                return _iteration_result(
+                    saved, spent, calls, tool_calls, t_1, iterations, returned=False
+                )
+            used += 1
+            tool_calls += 1
+            code = _extract_code(content)
+            spec = job["task_spec"]
+            status, check_error = (
+                _check(code, series, window, int(job["horizon"]), spec.get("m"), spec.get("frequency"))
+                if code
+                else ("fail", "no_code")
+            )
+            if status == "pass":
+                saved = code
+            messages.append({"role": "assistant", "content": content[:500]})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        f"Iteration {iteration} of {t_1} finished the check with {status}"
+                        + (f" ({check_error})." if status != "pass" and check_error else ".")
+                        + " Submit fit and predict. predict returns H finite floats."
+                    ),
+                }
+            )
+            del latency
+        iterations.append(
+            {
+                "iteration": iteration,
+                "tokens": iter_tokens,
+                "llm_calls": attempts,
+                "tool_calls": used,
+                "check": status,
+                "check_error": check_error,
+            }
+        )
+    return _iteration_result(saved, spent, calls, tool_calls, t_1, iterations, returned=True)
+
+
+def _iteration_result(saved, spent, calls, tool_calls, t_1, iterations, *, returned: bool) -> dict:
+    return {
+        "status": "pass" if saved else "fail",
+        "code": saved or "",
+        "tokens": spent,
+        "llm_calls": calls,
+        "tool_calls": tool_calls,
+        "t_1": t_1,
+        "iterations_completed": len(iterations),
+        "iterations": iterations,
+        "returned": returned and len(iterations) == t_1,
+        "run_l1_called": True,
+    }
+
+
+def _l1_short(job: dict, series: Series, window: Window) -> dict:
     spec = job["task_spec"]
     prompts = str(job.get("prompts") or "")[:1500]
     run_id = str(job["run_id"])
@@ -131,7 +297,7 @@ def _l1(job: dict, series: Series, window: Window) -> dict:
         },
     ]
     while calls < 2 and saved is None and spent < cap:
-        content, tokens, model, latency = _complete(messages, seed + calls, 700, run_id)
+        content, tokens, model, latency = _complete(messages, seed + calls, 4096, run_id)
         calls += 1
         if model != PINNED_MODEL:
             return {
@@ -148,7 +314,12 @@ def _l1(job: dict, series: Series, window: Window) -> dict:
         if before >= cap or spent > cap:
             break
         code = _extract_code(content)
-        status, check_error = _check(code, series, window, int(job["horizon"])) if code else ("fail", "no_code")
+        spec = job["task_spec"]
+        status, check_error = (
+            _check(code, series, window, int(job["horizon"]), spec.get("m"), spec.get("frequency"))
+            if code
+            else ("fail", "no_code")
+        )
         models[-1]["check"] = status
         models[-1]["check_error"] = check_error
         if status == "pass":
