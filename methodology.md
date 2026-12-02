@@ -720,7 +720,16 @@ $\mathrm{Tok_{L1}}$ is the measured inner loop. $e$ is 0 GPU-minutes, measured o
 
 > **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 0 GPU-hours at the measured $e$, and about \$175 of API at the measured $\mathrm{Tok_{L1}}$. R = 8 finishes by 19 Dec 2026.
 
-Caps for one L1 run, from the measurements: 19480 LLM tokens, 0 GPU-seconds, 3263.82 CPU core-seconds. The 7.121 CPU core-seconds were the inner loop alone. The wall-clock hang guard is not set.
+Caps for one L1 run. A cap is twice the measured cost of one L1 run (one framework, one task, one seed). The GPU cap is twice the planning value, because the measured GPU time is 0 and a cap of 0 forbids every torch model. The wall-clock hang guard is three times the median per-task wall-clock from the instrumented 5-task score; it catches hangs and is not a cost.
+
+| Per L1 run | Cap |
+| --- | --- |
+| LLM tokens | 40000 (2 × 19480, rounded up) |
+| GPU-seconds | 72 (2 × 36; planning e = 3 GPU-minutes across 5 tasks) |
+| CPU core-seconds | 1306 (2 × 3263.82 / 5) |
+| Wall-clock hang guard | 3 × the median per-task wall-clock from the instrumented 5-task score |
+
+B_run is those per-L1 caps times 660 L1 runs, at n = n_E = 4: 10 · 4 · 3 · 5 + 4 · 3 · 5. Add 100000 L0 tokens. B_run is 26500000 tokens, 47520 GPU-seconds, and 861960 CPU core-seconds. n_E stays 4.
 
 **Compute and schedule.** Everything runs in one LXC container with RTX 3090 GPUs on the NICS-EFC cluster (10.1.3.43): one GPU until 6 December 2026, four GPUs from 7 to 19 December 2026, requested dedicated. All runs and the test phase end on 19 December 2026. Writing continues afterwards, from results already frozen.
 
