@@ -247,6 +247,78 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(score_window(Short(), series, window, 7, 7, "daily", train_end), FAILURE_S)
         self.assertEqual(score_window(Infinite(), series, window, 7, 7, "daily", train_end), FAILURE_S)
 
+    def test_check_names_the_cause_on_a_synthetic_series(self):
+        """The check passes m and frequency, and it names the failure.
+
+        A calendar column exists only when the check supplies both. A raise
+        keeps its class name. A non-finite forecast is invalid output. An
+        import outside the pinned set is an import failure.
+        """
+        from agents.modelproc import run_job
+        from smoke.agent_entry import L1_COMPLETION_TOKENS
+
+        self.assertGreaterEqual(L1_COMPLETION_TOKENS, 4096)
+        series, window, _train_end = _layout(m=7, horizon=7)
+        window = Window("D1_eval", window.fit_end, window.origins)
+
+        def payload(code: str, *, m: int | None = 7, frequency: str | None = "daily") -> dict:
+            return {
+                "op": "check",
+                "code": code,
+                "series": {"values": list(series.values), "timestamps": list(series.timestamps)},
+                "window": {
+                    "name": window.name,
+                    "fit_end": window.fit_end,
+                    "origins": [
+                        {"index": origin.index, "scored": origin.scored} for origin in window.origins
+                    ],
+                },
+                "horizon": 7,
+                "m": m,
+                "frequency": frequency,
+            }
+
+        calendar = (
+            "def fit(history):\n"
+            "    return None\n"
+            "def predict(history, origin):\n"
+            "    period = int(history.m)\n"
+            "    _ = float(history.copy()['dayofweek'].iloc[0])\n"
+            "    return [1.0] * history.horizon\n"
+        )
+        passed = run_job(payload(calendar))
+        self.assertEqual(passed["status"], "pass")
+        self.assertEqual(passed["error"], "")
+        # The same model, without the period the contract puts on the slice.
+        bare = run_job(payload(calendar, m=None, frequency=None))
+        self.assertEqual(bare["status"], "fail")
+        self.assertEqual(bare["error"], "TypeError")
+
+        raised = (
+            "def fit(history):\n"
+            "    raise ValueError('synthetic')\n"
+            "def predict(history, origin):\n"
+            "    return [1.0] * history.horizon\n"
+        )
+        self.assertEqual(run_job(payload(raised))["error"], "ValueError")
+
+        nonfinite = (
+            "def fit(history):\n"
+            "    return None\n"
+            "def predict(history, origin):\n"
+            "    return [float('nan')] * history.horizon\n"
+        )
+        self.assertEqual(run_job(payload(nonfinite))["error"], "invalid_output")
+
+        imported = (
+            "def fit(history):\n"
+            "    import os\n"
+            "    return None\n"
+            "def predict(history, origin):\n"
+            "    return [1.0] * history.horizon\n"
+        )
+        self.assertEqual(run_job(payload(imported))["error"], "ImportError")
+
     def test_history_value_column_matches_values(self):
         start = datetime(2024, 1, 1, tzinfo=timezone.utc)
         stamps = [start + timedelta(days=i) for i in range(20)]

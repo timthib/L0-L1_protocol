@@ -92,6 +92,10 @@ def feature_row(
 def _calendar_values(
     origin: int, m: int, frequency: str, timestamp: datetime | None
 ) -> list[float]:
+    # An index that is not a clock has no hour, weekday, or month. The same
+    # rule as timestamp_at. A bare int must not raise.
+    if not isinstance(timestamp, datetime):
+        timestamp = None
     hour = timestamp.hour if timestamp is not None else 0
     dayofweek = timestamp.weekday() if timestamp is not None else 0
     month = timestamp.month if timestamp is not None else 1

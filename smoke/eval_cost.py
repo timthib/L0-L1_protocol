@@ -20,7 +20,10 @@ from agents.modelproc import ARF_PYTHON
 from harness.contract import roll_forward
 from smoke.account import agent_prefix
 from smoke.bank import load_task
-from smoke.tiny_run import FOLD_TRAIN, REPO
+from smoke.tiny_run import FOLD_TRAIN
+
+# The worker runs this tree, so the per-task log is the module that launched it.
+TREE = Path(__file__).resolve().parents[1]
 
 FRAMEWORK = Path(
     "/share/timotheethibault-local/l0l1/m6-runs/tiny/l0/frameworks/adaptive_ensemble/framework.py"
@@ -151,7 +154,7 @@ def parent() -> int:
         cpu_list,
         *agent_prefix(),
         "env",
-        f"PYTHONPATH={REPO}",
+        f"PYTHONPATH={TREE}",
         "PYTHONUNBUFFERED=1",
         f"CUDA_VISIBLE_DEVICES={gpu['index']}",
         "OMP_NUM_THREADS=2",
@@ -165,8 +168,12 @@ def parent() -> int:
     samples: list[tuple[float, float, float]] = []
     stop = threading.Event()
     status_path = Path("/tmp/m6-eval5-status.txt")
-    if status_path.exists():
-        status_path.unlink()
+    # /tmp is sticky. The worker owns this file, so the parent cannot unlink it.
+    try:
+        if status_path.exists():
+            status_path.unlink()
+    except OSError:
+        pass
 
     def loop() -> None:
         previous = time.monotonic()
@@ -188,7 +195,7 @@ def parent() -> int:
     thread.start()
     proc = subprocess.run(
         argv,
-        cwd=str(REPO),
+        cwd=str(TREE),
         input=json.dumps(job),
         text=True,
         capture_output=True,
