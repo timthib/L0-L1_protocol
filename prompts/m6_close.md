@@ -1,4 +1,4 @@
-You are closing milestone M6. Do not start M7. Read `milestones.md` (the status line and the M6 records of 1, 2, and 3 Dec) and, in `methodology.md`, "Smoke test" and B.6. Then read `smoke/smoke_report.md`. Work on branch `m6-close` (already started from `origin/main` at `b3543bc`; continue it, do not reopen the decided caps). The decisions below are already made. Do not reopen them, and do not stop to ask which option to take.
+You are closing milestone M6. Do not start M7. Read `milestones.md` (the status line and the M6 records of 1, 2, and 3 Dec) and, in `methodology.md`, "Smoke test" and B.6. Then read `smoke/smoke_report.md`. Work on branch `cursor/m6-close-b47b` (already started from `origin/main` at `b3543bc`; continue it, do not reopen the decided caps). The decisions below are already made. Do not reopen them, and do not stop to ask which option to take.
 
 ## Where you are
 
@@ -14,7 +14,7 @@ M6 measured these. Do not rerun the passing rows, and do not rerun the paid inne
 - Five-task score, `smoke/eval_cost.py`, result in `$ROOT/m6-runs/eval5/result.json`. adaptive_ensemble, seed 101, uid 999, tasks ARXIV, ENERGINET, GIOS, TREASURY, ZENODO. GPU-seconds 0 over 2792 samples, max utilization 0. CPU core-seconds 3263.82. Harness CPU 2.72 s. Wall-clock 2026.55 s. ARXIV, ENERGINET, TREASURY, and ZENODO scored. GIOS raised ValueError. The old run does not log per-task wall-clock.
 - SD_seed = 0.001888 on ARXIV and ZENODO at S = 3. There is no MDE. Leave this row open. The pilot sets it. Do not raise S.
 
-The 2 Dec record said M6 was done. It was not. Branch `m6-close` already replaced the B.6 caps line with the table below and B_run, corrected the 2 Dec record, and instrumented `smoke/eval_cost.py` for per-task wall / CPU / GPU. Finish the remaining steps on that branch.
+The 2 Dec record said M6 was done. It was not. Branch `cursor/m6-close-b47b` already replaced the B.6 caps line with the table below and B_run, corrected the 2 Dec record, and instrumented `smoke/eval_cost.py` for per-task wall / CPU / GPU. Finish the remaining steps on that branch.
 
 ## Hard rules
 
@@ -23,7 +23,7 @@ The 2 Dec record said M6 was done. It was not. Branch `m6-close` already replace
 - Never write the API key, passwords, or private keys into the repo, logs, or reports. `DASHSCOPE_API_KEY` is in `$ROOT/.env`. Source it. Do not print it. Do not print `NICS_SSH_PRIVATE_KEY`.
 - Do not print, plot, or summarise series values. Scores, counts, missingness, error class names, and hashes are allowed. Never open D0.
 - Do not edit `analysis/`. Do not write or hash `test_plan.md`. Do not mark M0 done. Do not start the pilot.
-- Commit on `m6-close`. Push when the closeout is complete.
+- Commit on `cursor/m6-close-b47b`. Push when the closeout is complete.
 
 ## Machine facts (record on the container)
 
@@ -54,7 +54,7 @@ If you fix a harness bug, rerun one full inner loop, same framework and settings
 
 GIOS raised ValueError during the 5-task score. GIOS is a fold-1 training task. Find the cause. If it is the harness or the data path (missing values, the omitted-lag rule, hourly stride, dtype), fix it with a synthetic test. If it is the framework's own code, it stays a failure and the report says so.
 
-Rerun the 5-task score once, after any fix from step 2 or step 3, using the instrumented `smoke/eval_cost.py` on `m6-close`. Log, per task, wall-clock, CPU core-seconds, GPU-seconds, and whether it scored. Do not print series values. e stays 0 unless this rerun uses the GPU. If it does, report the new e beside 0. Do not rescale the old 0. Set the wall-clock guard from this log's median per-task wall. Do not use 67.81 s. Do not multiply 2026.55 by 3.
+Rerun the 5-task score once, after any fix from step 2 or step 3, using the instrumented `smoke/eval_cost.py` on this branch. Log, per task, wall-clock, CPU core-seconds, GPU-seconds, and whether it scored. Do not print series values. e stays 0 unless this rerun uses the GPU. If it does, report the new e beside 0. Do not rescale the old 0. Set the wall-clock guard from this log's median per-task wall. Do not use 67.81 s. Do not multiply 2026.55 by 3.
 
 ## 4. Does R = 8 fit?
 
