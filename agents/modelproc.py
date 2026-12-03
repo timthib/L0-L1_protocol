@@ -214,18 +214,20 @@ def run_job(job: dict) -> dict:
             str(task["frequency"]),
             int(job["train_end"]),
         )
-    except Exception:
+    except Exception as exc:
         return {
             "s_score": FAILURE_S,
             "s_eval": FAILURE_S,
             "s_sel": FAILURE_S,
             "bit_identical": False,
+            "error": type(exc).__name__,
         }
     return {
         "s_score": s_score,
         "s_eval": s_eval,
         "s_sel": s_sel,
         "bit_identical": bit_identical,
+        "error": "",
     }
 
 

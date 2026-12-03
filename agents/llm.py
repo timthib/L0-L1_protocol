@@ -7,6 +7,8 @@ prompt, the completion, or the API key. The gate width is 35.
 from __future__ import annotations
 
 import json
+import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -44,10 +46,12 @@ class GatewayClient:
         self.gate = gate if gate is not None else LlmGate(LLM_PARALLELISM)
         self.calls = 0
         self.tokens = 0
+        self._lock = threading.Lock()
 
     def complete(self, messages: list[dict], seed: int, max_tokens: int) -> tuple[str, int]:
-        if self.calls >= self.call_cap:
-            raise CallCapReached(self.run_id)
+        with self._lock:
+            if self.calls >= self.call_cap:
+                raise CallCapReached(self.run_id)
         body = {
             "model": PINNED_MODEL,
             "messages": messages,
@@ -60,24 +64,34 @@ class GatewayClient:
 
         def send() -> dict:
             raw = json.dumps(body).encode("utf-8")
-            request = urllib.request.Request(
-                self.url,
-                data=raw,
-                method="POST",
-                headers={
-                    "Content-Type": "application/json",
-                    "X-Run-Id": self.run_id,
-                },
-            )
-            try:
-                with urllib.request.urlopen(request, timeout=180) as response:
-                    status = response.status
-                    payload = json.loads(response.read().decode("utf-8"))
-            except urllib.error.HTTPError as exc:
-                raise GatewayError(exc.code) from None
-            if status != 200:
-                raise GatewayError(status)
-            return payload
+            last_status = 500
+            for attempt in range(5):
+                request = urllib.request.Request(
+                    self.url,
+                    data=raw,
+                    method="POST",
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-Run-Id": self.run_id,
+                    },
+                )
+                try:
+                    with urllib.request.urlopen(request, timeout=180) as response:
+                        status = response.status
+                        payload = json.loads(response.read().decode("utf-8"))
+                    if status == 200:
+                        return payload
+                    last_status = status
+                except urllib.error.HTTPError as exc:
+                    last_status = exc.code
+                    if exc.code not in (408, 429, 500, 502, 503, 504) or attempt == 4:
+                        raise GatewayError(exc.code) from None
+                except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+                    last_status = 503
+                    if attempt == 4:
+                        raise GatewayError(last_status) from None
+                time.sleep(min(2**attempt, 16))
+            raise GatewayError(last_status)
 
         payload = self.gate.run(send)
         usage = payload.get("usage") if isinstance(payload, dict) else None
@@ -92,6 +106,7 @@ class GatewayClient:
             if not content.strip():
                 # Some replies leave the answer in reasoning_content and content empty.
                 content = str(message.get("reasoning_content") or "")
-        self.calls += 1
-        self.tokens += total
+        with self._lock:
+            self.calls += 1
+            self.tokens += total
         return content, total

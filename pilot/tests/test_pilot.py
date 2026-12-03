@@ -1,0 +1,162 @@
+"""Unit tests for M7 pilot bank, stats, and runner helpers."""
+
+from __future__ import annotations
+
+import math
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from agents.costs import ResourceSpend
+from data.lib.windows import D0_START, TASKS, daily_index
+from pilot.bank import FOLD_1_TRAIN, build_d1_windows, load_train_task
+from pilot.runner import paired_budget_reached, parse_t1
+from pilot.stats import (
+    cluster_score_over_seeds,
+    cluster_seed_sd,
+    compute_pilot_statistics,
+)
+
+UTC = timezone.utc
+
+
+def test_fold1_train_rejects_eval_and_test_tasks(tmp_path: Path) -> None:
+    assert FOLD_1_TRAIN == ("ARXIV", "ENERGINET", "GIOS", "TREASURY", "ZENODO")
+    for forbidden in ("EIA", "ENTSOE", "FRED", "NCMEC", "SO", "USGS", "WIKIPEDIA"):
+        with pytest.raises(ValueError, match="not in Fold 1 T_train"):
+            load_train_task(forbidden, tmp_path)
+
+
+def test_build_d1_windows_never_builds_d0() -> None:
+    spec = TASKS["ARXIV"]
+    idx = daily_index(spec.d1_start, datetime(2025, 6, 30, tzinfo=UTC))
+    built = build_d1_windows(idx, spec)
+    assert set(built["windows"].keys()) == {"D1_train", "D1_eval", "D1_sel", "D1_score"}
+    assert "D0" not in built["windows"]
+
+    with pytest.raises(ValueError, match="D0 timestamp"):
+        build_d1_windows(idx + [D0_START], spec)
+
+
+def test_paired_budget_reached_handles_zero_gpu_spend() -> None:
+    paired = ResourceSpend(tokens=300_000, gpu_seconds=0.0, cpu_core_seconds=1200.0)
+    current = ResourceSpend(tokens=25_000, gpu_seconds=0.0, cpu_core_seconds=100.0)
+    assert not paired_budget_reached(current, paired)
+
+    reached_tok = ResourceSpend(tokens=300_000, gpu_seconds=0.0, cpu_core_seconds=500.0)
+    assert paired_budget_reached(reached_tok, paired)
+
+    reached_cpu = ResourceSpend(tokens=200_000, gpu_seconds=0.0, cpu_core_seconds=1200.0)
+    assert paired_budget_reached(reached_cpu, paired)
+
+
+def test_parse_t1_clamps_range(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("n: 4\nt_1: 8\n", encoding="utf-8")
+    assert parse_t1(tmp_path) == 8
+
+    (tmp_path / "config.yaml").write_text("n: 4\nt_1: 2\n", encoding="utf-8")
+    assert parse_t1(tmp_path) == 6
+
+    (tmp_path / "config.yaml").write_text("n: 4\nt_1: 99\n", encoding="utf-8")
+    assert parse_t1(tmp_path) == 20
+
+
+def test_cluster_score_and_seed_sd() -> None:
+    tsc = {
+        "101": [-0.20, -0.18, -0.16],  # mean = -0.18
+        "202": [-0.22, -0.20, -0.18],  # mean = -0.20
+        "303": [-0.19, -0.17, -0.15],  # mean = -0.17
+    }
+    assert math.isclose(cluster_score_over_seeds(tsc), -0.18, abs_tol=1e-12)
+    expected_sd = math.sqrt(
+        (
+            (-0.18 - (-0.18333333333333335)) ** 2
+            + (-0.20 - (-0.18333333333333335)) ** 2
+            + (-0.17 - (-0.18333333333333335)) ** 2
+        )
+        / 2.0
+    )
+    assert math.isclose(cluster_seed_sd(tsc), expected_sd, abs_tol=1e-12)
+
+
+def test_compute_pilot_statistics_gates_and_signal() -> None:
+    clusters = FOLD_1_TRAIN
+
+    def _make_fw(
+        name: str,
+        iteration: int,
+        pos: int,
+        base_by_cluster: dict[str, float],
+        seed_jitter: float,
+    ) -> dict:
+        tsc = {}
+        medians = {}
+        for c in clusters:
+            b = base_by_cluster[c]
+            tsc[c] = {
+                "101": [b - seed_jitter, b - seed_jitter],
+                "202": [b, b],
+                "303": [b + seed_jitter, b + seed_jitter],
+            }
+            medians[c] = b
+        return {
+            "name": name,
+            "framework_hash": f"hash_{name}",
+            "iteration": iteration,
+            "position": pos,
+            "j_sel": sum(medians.values()) / len(clusters),
+            "task_seed_checkpoints": tsc,
+        }
+
+    l0_runs = []
+    ind_runs = []
+    l0_bases = {
+        "ARXIV": -0.10,
+        "ENERGINET": -0.25,
+        "GIOS": -0.69,
+        "TREASURY": -0.05,
+        "ZENODO": -0.30,
+    }
+    ind_bases = {
+        "ARXIV": -0.18,
+        "ENERGINET": -0.24,
+        "GIOS": -0.69,
+        "TREASURY": -0.12,
+        "ZENODO": -0.45,
+    }
+
+    for r in range(1, 6):
+        run_shift = 0.001 * (r - 3)
+        l0_fws = [
+            _make_fw(
+                f"l0_r{r}_i1_k{k}",
+                1,
+                k,
+                {c: l0_bases[c] + run_shift - 0.02 * (k - 1) for c in clusters},
+                seed_jitter=0.001,
+            )
+            for k in range(1, 5)
+        ]
+        ind_fws = [
+            _make_fw(
+                f"ind_r{r}_i1_k{k}",
+                1,
+                k,
+                {c: ind_bases[c] - run_shift - 0.02 * (k - 1) for c in clusters},
+                seed_jitter=0.001,
+            )
+            for k in range(1, 5)
+        ]
+        l0_runs.append({"run_index": r, "frameworks": l0_fws})
+        ind_runs.append({"run_index": r, "frameworks": ind_fws})
+
+    res = compute_pilot_statistics(l0_runs, ind_runs)
+    assert res["r_pilot"] == 5
+    assert res["planned_r"] == 8
+    assert res["s"] == 3
+    assert math.isclose(res["mde"], 0.65 * res["sigma_delta"], rel_tol=1e-12)
+    assert res["gates"]["seed_gate_pass"] is True
+    assert res["gates"]["run_gate_pass"] is True
+    assert res["signal"]["clearly_larger"] is True
+    assert res["signal"]["reading"] == "signal_above_seed_noise"

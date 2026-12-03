@@ -8,9 +8,11 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+from pathlib import Path
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime
 
@@ -62,17 +64,28 @@ def _complete(messages: list[dict], seed: int, max_tokens: int, run_id: str) -> 
             "enable_thinking": False,
         }
     ).encode()
-    request = urllib.request.Request(
-        GATEWAY,
-        data=body,
-        method="POST",
-        headers={"Content-Type": "application/json", "X-Run-Id": run_id},
-    )
     started = time.perf_counter()
-    with urllib.request.urlopen(request, timeout=180) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    payload = None
+    for attempt in range(5):
+        request = urllib.request.Request(
+            GATEWAY,
+            data=body,
+            method="POST",
+            headers={"Content-Type": "application/json", "X-Run-Id": run_id},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (408, 429, 500, 502, 503, 504) or attempt == 4:
+                raise
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+            if attempt == 4:
+                raise
+        time.sleep(min(2**attempt, 16))
     latency = time.perf_counter() - started
-    usage = payload.get("usage") or {}
+    usage = (payload or {}).get("usage") or {}
     total = int(usage.get("total_tokens") or 0)
     model = str(payload.get("model") or "")
     choices = payload.get("choices") or []
@@ -92,13 +105,16 @@ def _check(
     horizon: int,
     m: int | None,
     frequency: str | None,
+    *,
+    series_payload: dict | None = None,
+    window_payload: dict | None = None,
 ) -> tuple[str, str]:
     """The fit limit is the harness limit. The child returns pass or fail, never a series."""
     job = {
         "op": "check",
         "code": code,
-        "series": _series_payload(series),
-        "window": _window_payload(window),
+        "series": series_payload if series_payload is not None else _series_payload(series),
+        "window": window_payload if window_payload is not None else _window_payload(window),
         "horizon": horizon,
         "m": m,
         "frequency": frequency,
@@ -158,6 +174,23 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
     tool_calls = 0
     saved = None
     iterations = []
+    progress_path = job.get("progress_path")
+    series_body = _series_payload(series)
+    window_body = _window_payload(window)
+
+    def _write_progress() -> None:
+        if not progress_path:
+            return
+        try:
+            Path(str(progress_path)).write_text(
+                json.dumps(
+                    _iteration_result(saved, spent, calls, tool_calls, t_1, iterations, returned=False)
+                ),
+                encoding="utf-8",
+            )
+        except OSError:
+            pass
+
     messages = [
         {
             "role": "system",
@@ -192,10 +225,15 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
         status = "fail"
         check_error = "no_submit"
         iter_tokens = 0
+        passed_code = ""
         while attempts < 2 and status != "pass" and spent < cap and _use_tool(used):
-            content, tokens, model, latency = _complete(
-                messages, seed + calls, L1_COMPLETION_TOKENS, run_id
-            )
+            try:
+                content, tokens, model, latency = _complete(
+                    messages, seed + calls, L1_COMPLETION_TOKENS, run_id
+                )
+            except Exception as exc:
+                check_error = type(exc).__name__
+                break
             calls += 1
             attempts += 1
             if model != PINNED_MODEL:
@@ -213,6 +251,7 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
             spent += tokens
             iter_tokens += tokens
             if before >= cap or spent > cap:
+                _write_progress()
                 return _iteration_result(
                     saved, spent, calls, tool_calls, t_1, iterations, returned=False
                 )
@@ -221,12 +260,22 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
             code = _extract_code(content)
             spec = job["task_spec"]
             status, check_error = (
-                _check(code, series, window, int(job["horizon"]), spec.get("m"), spec.get("frequency"))
+                _check(
+                    code,
+                    series,
+                    window,
+                    int(job["horizon"]),
+                    spec.get("m"),
+                    spec.get("frequency"),
+                    series_payload=series_body,
+                    window_payload=window_body,
+                )
                 if code
                 else ("fail", "no_code")
             )
             if status == "pass":
                 saved = code
+                passed_code = code
             messages.append({"role": "assistant", "content": content[:500]})
             messages.append(
                 {
@@ -247,8 +296,10 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
                 "tool_calls": used,
                 "check": status,
                 "check_error": check_error,
+                "code": passed_code,
             }
         )
+        _write_progress()
     return _iteration_result(saved, spent, calls, tool_calls, t_1, iterations, returned=True)
 
 
