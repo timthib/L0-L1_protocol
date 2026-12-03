@@ -20,6 +20,9 @@ from harness.series import Origin, Series, Window
 
 GATEWAY = "http://127.0.0.1:8787/v1/chat/completions"
 MISSING = ("scipy", "sklearn", "statsmodels", "lightgbm")
+# The 1 Dec inner loop asked for 700 completion tokens. The submission was cut
+# off, and the check then failed. A fit/predict pair has to be allowed to finish.
+L1_COMPLETION_TOKENS = 4096
 
 
 def _stamp(value: str) -> datetime:
@@ -190,7 +193,9 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
         check_error = "no_submit"
         iter_tokens = 0
         while attempts < 2 and status != "pass" and spent < cap and _use_tool(used):
-            content, tokens, model, latency = _complete(messages, seed + calls, 4096, run_id)
+            content, tokens, model, latency = _complete(
+                messages, seed + calls, L1_COMPLETION_TOKENS, run_id
+            )
             calls += 1
             attempts += 1
             if model != PINNED_MODEL:
@@ -297,7 +302,9 @@ def _l1_short(job: dict, series: Series, window: Window) -> dict:
         },
     ]
     while calls < 2 and saved is None and spent < cap:
-        content, tokens, model, latency = _complete(messages, seed + calls, 4096, run_id)
+        content, tokens, model, latency = _complete(
+            messages, seed + calls, L1_COMPLETION_TOKENS, run_id
+        )
         calls += 1
         if model != PINNED_MODEL:
             return {

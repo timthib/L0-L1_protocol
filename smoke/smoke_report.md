@@ -1,6 +1,26 @@
 # M6 smoke test
 
-M6 is not done. The inner-loop measurement is commit `7574ef8` on `m6-smoke`. The import block is cleared, and the six rows that stopped on it now pass. The over-budget row passes. cpu.max holds a widened 8-process burn at 1.989 cores. Seed noise stays open. The cost row stays open: Tok_L1 is 19480, from one full inner loop that returned, and e stays the planning value, 3 GPU-minutes, because that loop saved no model and the 5-task evaluation was not run. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. R = 8 finishes by 19 Dec 2026. The plan was not re-hashed.
+M6 is closed on branch `cursor/m6-close-b47b` at `2971f07`. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. The plan was not re-hashed.
+
+Caps for one L1 run: 62000 tokens, 72 GPU-seconds, 1306 CPU core-seconds, wall-clock hang guard 380.218 s. B_run at n = n_E = 4 is 41020000 tokens, 47520 GPU-seconds, and 861960 CPU core-seconds. Tok_L1 is 30904. e is 0 GPU-minutes. GIOS does not score. The largest R that fits is 6, on 128 cores and 8 GPUs.
+
+The 3 Dec inner loop, `adaptive_ensemble`, ARXIV, seed 101, T_1 = 6, uid 999, returned 12 LLM calls and 30 tool calls. Tokens 30904. GPU-seconds 0. CPU core-seconds 28.539. Wall-clock 193.80 s. No model was saved. The 1 Dec loop (19480 tokens, wall 67.81 s) was cut off at 700 completion tokens. This rerun is Tok_L1.
+
+The instrumented 5-task score the same day used 0 GPU-seconds over 2706 samples, max utilization 0. CPU core-seconds 3222.03. Parent CPU 3.06 s. Wall-clock 2009.10 s. ARXIV, ENERGINET, TREASURY, and ZENODO scored. GIOS raised ValueError. The stored framework's Ridge fit rejects NaN. The harness passes missing values through, so the failure stays in the framework.
+
+| Task | Scored | Wall s | CPU core-seconds | GPU-seconds | Error |
+| --- | --- | --- | --- | --- | --- |
+| ARXIV | yes | 131.669 | 230.710 | 0 | |
+| ENERGINET | yes | 1730.496 | 2744.087 | 0 | |
+| GIOS | no | 3.176 | 3.174 | 0 | ValueError |
+| TREASURY | yes | 14.688 | 22.398 | 0 | |
+| ZENODO | yes | 126.739 | 221.660 | 0 | |
+
+The median per-task wall is 126.739 s. The hang guard is 3 × 126.739 = 380.218 s. The mean per-task wall is 401.354 s.
+
+Failure counts. The tiny run's 12 checks: 1 pass (`dynamic_blend`, ARXIV, seed 303, 162 completion tokens) and 11 failures. Both completions of each failure were exactly 700 tokens, the harness cap on that run, and the check stored only fail. Those 11 are not a reproducibility re-run and not a leakage check. The 3 Dec inner loop names the class. Six iterations, all fail, no model saved: import 1 (ImportError), a raise in fit or predict 5 (TypeError 4, ValueError 1), invalid output 0, reproducibility re-run 0, leakage 0.
+
+The container, read on the closeout: `nvidia-smi -L` lists 8 RTX 3090. GPU 5 was occupied; the other seven were free. `nproc` is 128. `cpu.max` is `max 100000`. `cpuset.cpus.effective` grants 128 cores. Search L1 runs are 5940 × R over 9–16 Dec (192 hours). Test-phase L1 runs are 7000 × R / 8 over 17–18 Dec (48 hours). CPU over 9–18 Dec is 110592000 core-seconds. One L1 run's LLM wall is 193.803 s plus the mean per-task scoring wall 401.354 s. At 35 in parallel, R = 6 uses 168.3 search hours and 24.8 test hours. R = 7 uses 196.4 search hours and misses the search window. CPU at R = 8 is 36.7 million core-seconds. GPU-hours at e = 0 are 0 on 8 GPUs. The tightest limit is the LLM wall. The largest R that fits is 6.
 
 The 2-task GPU time beside e is 0 GPU-minutes: one stored framework, one seed, ARXIV and ZENODO, both finished with GPU-seconds 0. That 0 is a measurement. It is not e, and it was not multiplied by 5/2.
 
@@ -21,7 +41,7 @@ The 2-task GPU time beside e is 0 GPU-minutes: one stored framework, one seed, A
 | Reports | pass | final report saved and hashed 063cfe9b313491410e4ca373f53d4018660ac3e9cc539901467a745e102ce96d; no T_eval and no D0 in L0's reports | The hash matches the saved file. |
 | Registry retrieval | pass | lookups=12, each matched by run, step, framework, task, seed, and checkpoint | A run with nothing saved would still be a fail. These twelve were saved. |
 | Outer iterations | pass | completed=1; fewer than 5=yes; L1 checkpoints saved=12; token cap=45000; tokens used in the outer=24471 | Short run reported. I stays 10. The cap was not raised. |
-| Costs | open | full inner loop: Tok_L1=19480, GPU-seconds 0, CPU core-seconds 7.121, harness CPU 0.00002 s, wall 67.81 s; e stays 3 GPU-minutes | Tok_L1 is the measurement. e is not. The 1-task GPU time was not scaled. The API rate limit stays 35. The ramp was not rerun. The wall-clock hang guard stays unset. |
+| Costs | pass | Tok_L1=30904; e=0 GPU-minutes; hang guard 380.218 s; largest R that fits is 6 | The 1 Dec inner loop is not Tok_L1. The 3 Dec rerun is. e was not rescaled. The API rate limit stays 35. |
 
 Seasonal naive scores 0 on D1_eval, D1_sel, and D1_score for every kept task. Omitted steps are horizon steps whose seasonal lag is missing. Counts only.
 
@@ -60,17 +80,15 @@ Completed L1 runs. Each row is one framework, one task, one seed. framework.run 
 | dynamic_blend | ZENODO | 202 | 1971 | 0 | 1.746 | 0.000 | 17.39 | fail |
 | dynamic_blend | ZENODO | 303 | 1972 | 0 | 1.759 | 0.000 | 16.87 | fail |
 
-The twelve completed runs used 1448 to 2002 tokens, including 1984. GPU-seconds are 0. CPU core-seconds, harness CPU, and wall-clock are in the table. These twelve are not Tok_L1. The wall-clock hang guard stays unset.
+The twelve completed runs used 1448 to 2002 tokens, including 1984. GPU-seconds are 0. CPU core-seconds, harness CPU, and wall-clock are in the table. These twelve are not Tok_L1. The hang guard is 380.218 s, from the 3 Dec per-task walls.
 
 ## Inner loop
 
-One framework, one task, one seed, run on 1 Dec 2026 until `framework.run` returned. Framework `adaptive_ensemble`, task ARXIV, seed 101, T_1 = 6. uid 999. GPU index 6. Twelve LLM calls, 30 tool calls, six iterations, every check fail, no model saved. Tokens 19480. GPU-seconds 0. CPU core-seconds 7.121. Harness CPU 0.00002 s, because there was no saved model to refit. Wall-clock 67.81 s. This is Tok_L1. It is not e. The 5 training tasks were not scored.
-
-Caps for one L1 run, from this measurement: 19480 tokens, 0 GPU-seconds, 7.121 CPU core-seconds. The wall-clock hang guard stays unset.
+One framework, one task, one seed, run on 1 Dec 2026 until `framework.run` returned. Framework `adaptive_ensemble`, task ARXIV, seed 101, T_1 = 6. uid 999. GPU index 6. Twelve LLM calls, 30 tool calls, six iterations, every check fail, no model saved. Tokens 19480. GPU-seconds 0. CPU core-seconds 7.121. Harness CPU 0.00002 s, because there was no saved model to refit. Wall-clock 67.81 s. This run is not Tok_L1. The harness cut completions at 700 tokens. The 3 Dec rerun replaced it.
 
 ## Planning values
 
-S = 3 and I = 10 stay fixed. e stays 3 GPU-minutes. Tok_L1 is 19480. Counted from 1 Dec 2026, one GPU through 6 Dec and four GPUs from 7 Dec through 19 Dec, at 70% use, give 974 GPU-hours and 456 hours of wall-clock. At R = 8 the search, the pilot, and the test phase need about 610 GPU-hours and about 29 hours of wall-clock. R = 8 finishes by 19 Dec 2026. R = 5 and R = 3 fit as well. The largest R that fits is 8. The end date stays 19 Dec 2026. The plan was not re-hashed. The wall-clock hang guard stays unset.
+S = 3 and I = 10 stay fixed. e is 0 GPU-minutes. Tok_L1 is 30904. The hang guard is 380.218 s. The container has 8 GPUs and 128 cores. The largest R that fits is 6. R = 7 misses the 9–16 Dec search window on LLM wall-clock. The end date stays 19 Dec 2026. The plan was not re-hashed.
 
 ## Counts
 
