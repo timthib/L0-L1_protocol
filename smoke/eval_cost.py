@@ -80,25 +80,47 @@ def worker() -> int:
         started = resource.getrusage(resource.RUSAGE_SELF)
         cpu = time.process_time()
         seed = int(job["seed"])
-        task_errors = []
+        task_rows = []
         status = Path("/tmp/m6-eval5-status.txt")
         for task in job["tasks"]:
             name = str(task["task"])
             status.write_text(name + "\n", encoding="utf-8")
+            before = resource.getrusage(resource.RUSAGE_SELF)
+            wall0 = time.perf_counter()
+            error = ""
+            scored = True
             try:
                 _score_task(namespace, task, seed)
-                task_errors.append({"task": name, "error": ""})
             except Exception as exc:
                 # A model that throws is a failed score. It does not end the run.
-                task_errors.append({"task": name, "error": type(exc).__name__})
+                # Class name only. The message can echo a series value.
+                error = type(exc).__name__
+                scored = False
+            after = resource.getrusage(resource.RUSAGE_SELF)
+            task_rows.append(
+                {
+                    "task": name,
+                    "scored": scored,
+                    "error": error,
+                    "wall_s": time.perf_counter() - wall0,
+                    "cpu_core_seconds": (after.ru_utime - before.ru_utime)
+                    + (after.ru_stime - before.ru_stime),
+                    # Parent samples GPU for the whole run; per-task GPU is filled there.
+                    "gpu_seconds": None,
+                }
+            )
         ended = resource.getrusage(resource.RUSAGE_SELF)
         body = {
             "returned": True,
             "tasks": len(job["tasks"]),
             "framework": "adaptive_ensemble",
             "seed": seed,
-            "task_errors": task_errors,
-            "cpu_core_seconds": (ended.ru_utime - started.ru_utime) + (ended.ru_stime - started.ru_stime),
+            "task_errors": [
+                {"task": row["task"], "error": row["error"]} for row in task_rows
+            ],
+            "per_task": task_rows,
+            "cpu_core_seconds": (ended.ru_utime - started.ru_utime)
+            + (ended.ru_stime - started.ru_stime),
             "harness_cpu_s": time.process_time() - cpu,
         }
     except Exception as exc:
@@ -140,15 +162,23 @@ def parent() -> int:
         "smoke.eval_cost",
         "--worker",
     ]
-    samples: list[tuple[float, float]] = []
+    samples: list[tuple[float, float, float]] = []
     stop = threading.Event()
+    status_path = Path("/tmp/m6-eval5-status.txt")
+    if status_path.exists():
+        status_path.unlink()
 
     def loop() -> None:
         previous = time.monotonic()
         while not stop.is_set():
             util = sample_utilization(gpu["index"])
             now = time.monotonic()
-            samples.append((util, now - previous))
+            task_name = ""
+            try:
+                task_name = status_path.read_text(encoding="utf-8").strip().splitlines()[0]
+            except (OSError, IndexError):
+                task_name = ""
+            samples.append((util, now - previous, task_name))
             previous = now
             stop.wait(0.5)
 
@@ -172,7 +202,15 @@ def parent() -> int:
         body = json.loads(line) if line else {"returned": False, "error": "no-json"}
     except json.JSONDecodeError:
         body = {"returned": False, "error": "no-json"}
-    gpu_seconds = sum(util / 100.0 * dt for util, dt in samples)
+    gpu_seconds = sum(util / 100.0 * dt for util, dt, _name in samples)
+    # Attribute GPU samples to the task named in the status file at sample time.
+    per_task_gpu: dict[str, float] = {}
+    for util, dt, name in samples:
+        if not name:
+            continue
+        per_task_gpu[name] = per_task_gpu.get(name, 0.0) + util / 100.0 * dt
+    for row in body.get("per_task") or []:
+        row["gpu_seconds"] = float(per_task_gpu.get(str(row.get("task") or ""), 0.0))
     # The parent's own CPU is the launch and the sampler. The worker reports the scoring CPU.
     body["gpu_seconds"] = gpu_seconds
     body["gpu_minutes"] = gpu_seconds / 60.0
@@ -181,7 +219,7 @@ def parent() -> int:
     body["returncode"] = proc.returncode
     body["gpu_index"] = gpu["index"]
     body["samples"] = len(samples)
-    body["max_util"] = max((util for util, _dt in samples), default=0.0)
+    body["max_util"] = max((util for util, _dt, _name in samples), default=0.0)
     if not body.get("returned"):
         body["worker_error"] = str(body.get("error") or "failed")
     text = json.dumps(body, indent=2) + "\n"
@@ -192,6 +230,7 @@ def parent() -> int:
                 key = raw.split("=", 1)[1].strip().strip('"').strip("'")
                 if key and key in text:
                     raise SystemExit("refusing to write a result that contains the API key")
+    OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "result.json").write_text(text, encoding="utf-8")
     print(
         "eval5 "
@@ -202,6 +241,16 @@ def parent() -> int:
         f"wall_s={wall:.2f} rc={proc.returncode}",
         flush=True,
     )
+    for row in body.get("per_task") or []:
+        print(
+            "eval5_task "
+            f"task={row.get('task')} scored={row.get('scored')} "
+            f"wall_s={float(row.get('wall_s') or 0):.4f} "
+            f"cpu_s={float(row.get('cpu_core_seconds') or 0):.4f} "
+            f"gpu_s={float(row.get('gpu_seconds') or 0):.4f} "
+            f"error={row.get('error') or ''}",
+            flush=True,
+        )
     return 0 if body.get("returned") else 1
 
 
