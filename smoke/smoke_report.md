@@ -1,6 +1,6 @@
 # M6 smoke test
 
-M6 is closed on branch `cursor/m6-close-b47b`. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. The plan was not re-hashed.
+M6 is closed on branch `cursor/m6-close-b47b` at `2971f07`. Seed noise stays open. S stays 3, I stays 10, the target R stays 8, the floor stays 3, and the end date stays 19 Dec 2026. The plan was not re-hashed.
 
 Caps for one L1 run: 62000 tokens, 72 GPU-seconds, 1306 CPU core-seconds, wall-clock hang guard 380.218 s. B_run at n = n_E = 4 is 41020000 tokens, 47520 GPU-seconds, and 861960 CPU core-seconds. Tok_L1 is 30904. e is 0 GPU-minutes. GIOS does not score. The largest R that fits is 6, on 128 cores and 8 GPUs.
 
