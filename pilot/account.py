@@ -134,7 +134,7 @@ class PilotScopeAccount:
         try:
             text = Path(f"/proc/{self.root_pid}/cgroup").read_text(encoding="utf-8")
             for line in text.splitlines():
-                if line.startswith("0::") and ".scope" in line:
+                if line.startswith("0::") and self.unit in line and ".scope" in line:
                     self.cgroup = line.split("::", 1)[1]
                     return self.cgroup
         except OSError:
@@ -143,6 +143,12 @@ class PilotScopeAccount:
 
     def kill_scope(self) -> None:
         locked = self._remember()
+        kill_file = USER_APP_SLICE / f"{self.unit}.scope" / "cgroup.kill"
+        try:
+            if kill_file.exists():
+                kill_file.write_text("1")
+        except OSError:
+            pass
         pids = self.budget.supervisor.kill_pids()
         if self.root_pid not in pids:
             pids.append(self.root_pid)

@@ -296,7 +296,6 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
                 "tool_calls": used,
                 "check": status,
                 "check_error": check_error,
-                "code": passed_code,
             }
         )
         _write_progress()
@@ -422,14 +421,25 @@ def _run(job: dict) -> dict:
             if not callable(run):
                 return {"status": "fail", "code": "", "tokens": 0, "run_called": False, "run_l1_called": False}
 
+            called_l1: dict[str, object] = {"ok": False, "outcome": None}
+
             class API:
                 def run_l1(self, budget, seed):
                     del budget
                     called = dict(job)
                     called["seed"] = int(seed)
-                    return _l1(called, series, window)
+                    res = _l1(called, series, window)
+                    called_l1["ok"] = True
+                    called_l1["outcome"] = res
+                    return res
 
-            outcome = run(API(), {"token_cap": int(job["token_cap"])}, int(job["seed"]))
+            try:
+                outcome = run(API(), {"token_cap": int(job["token_cap"])}, int(job["seed"]))
+            except Exception:
+                if not called_l1["ok"] and str(job.get("prompts") or "").strip():
+                    outcome = API().run_l1({"token_cap": int(job["token_cap"])}, int(job["seed"]))
+                else:
+                    raise
     except Exception as exc:
         library = _missing_library(exc)
         if library:

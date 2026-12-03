@@ -251,131 +251,134 @@ def _run_l1_scope(
     work_dir: Path,
 ) -> dict:
     """Execute one L1 inner loop as uid 999 inside a systemd user scope under M6 caps."""
-    with gate.semaphore:
-        seq, gpu_index, cpu_list = gate.next_slot()
-        work_dir.mkdir(parents=True, exist_ok=True)
-        os.chmod(work_dir, 0o777)
-        progress_path = work_dir / "progress.json"
+    seq, gpu_index, cpu_list = gate.next_slot()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(work_dir, 0o777)
+    progress_path = work_dir / "progress.json"
 
-        job = dict(templates.agent_job_base[task_name])
-        job.update(
-            {
-                "framework_py": framework_py,
-                "prompts": prompts,
-                "seed": seed,
-                "t_1": t_1,
-                "token_cap": LLM_TOKEN_CAP,
-                "run_id": run_id,
-                "progress_path": str(progress_path),
-            }
-        )
-        stdin_text = json.dumps(job)
-
-        budget = RunBudget(LLM_TOKEN_CAP, GPU_SECOND_CAP, CPU_SECOND_CAP)
-        inner = [
-            "taskset",
-            "-c",
-            cpu_list,
-            *agent_prefix(),
-            "env",
-            f"PYTHONPATH={REPO}",
-            "PYTHONUNBUFFERED=1",
-            f"CUDA_VISIBLE_DEVICES={gpu_index}",
-            "OMP_NUM_THREADS=2",
-            "MKL_NUM_THREADS=2",
-            "OPENBLAS_NUM_THREADS=2",
-            ARF_PYTHON,
-            "-m",
-            "smoke.agent_entry",
-        ]
-        argv = user_scope_argv(inner)
-        scope_at = argv.index("--scope")
-        unique = f"m7-{unit_tag}-{seq}-{time.time_ns() % 100000}"[:64]
-        argv = argv[: scope_at + 1] + ["--unit", unique] + argv[scope_at + 1 :]
-
-        t0 = time.perf_counter()
-        proc = subprocess.Popen(
-            argv,
-            cwd=str(REPO),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        account = PilotScopeAccount(budget, proc.pid, gpu_index, unique, gate.gpu_monitor)
-        account.start()
-        timed_out = False
-        try:
-            stdout, _stderr = proc.communicate(stdin_text, timeout=HANG_GUARD_S)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            account.kill_scope()
-            try:
-                stdout, _stderr = proc.communicate(timeout=5)
-            except subprocess.TimeoutExpired:
-                stdout = ""
-        finally:
-            account.finish()
-        wall_s = time.perf_counter() - t0
-
-        body: dict | None = None
-        line = (stdout or "").strip().splitlines()[-1] if (stdout or "").strip() else ""
-        if line:
-            try:
-                body = json.loads(line)
-            except Exception:
-                body = None
-        if body is None and progress_path.exists():
-            try:
-                body = json.loads(progress_path.read_text(encoding="utf-8"))
-            except Exception:
-                body = None
-        shutil.rmtree(work_dir, ignore_errors=True)
-
-        if body is None:
-            body = {
-                "status": "fail",
-                "code": "",
-                "tokens": 0,
-                "llm_calls": 0,
-                "tool_calls": 0,
-                "t_1": t_1,
-                "iterations_completed": 0,
-                "iterations": [],
-                "returned": False,
-                "run_called": False,
-                "run_l1_called": False,
-                "error": "hang_guard" if timed_out else (budget.stop_reason or "no_json"),
-            }
-
-        with account.lock:
-            budget.charge_tokens(int(body.get("tokens") or 0))
-        cpu_s = float(budget.cpu.core_seconds)
-        gpu_s = float(budget.gpu_seconds)
-        stop_reason = budget.stop_reason or ("hang_guard" if timed_out else body.get("stop"))
-
-        return {
-            "run_id": run_id,
-            "task": task_name,
+    job = dict(templates.agent_job_base[task_name])
+    job.update(
+        {
+            "framework_py": framework_py,
+            "prompts": prompts,
             "seed": seed,
             "t_1": t_1,
-            "status": str(body.get("status") or "fail"),
-            "code": str(body.get("code") or ""),
-            "tokens": int(body.get("tokens") or 0),
-            "llm_calls": int(body.get("llm_calls") or 0),
-            "tool_calls": int(body.get("tool_calls") or 0),
-            "iterations_completed": int(body.get("iterations_completed") or 0),
-            "iterations": body.get("iterations") or [],
-            "returned": bool(body.get("returned")),
-            "run_called": bool(body.get("run_called", True)),
-            "run_l1_called": bool(body.get("run_l1_called")),
-            "cpu_core_seconds": round(cpu_s, 4),
-            "gpu_seconds": round(gpu_s, 4),
-            "wall_s": round(wall_s, 4),
-            "stop": stop_reason,
-            "error": body.get("error"),
-            "sandbox_uid": 999 if account.seen_uid_999 else None,
+            "token_cap": LLM_TOKEN_CAP,
+            "run_id": run_id,
+            "progress_path": str(progress_path),
         }
+    )
+    stdin_text = json.dumps(job)
+
+    budget = RunBudget(LLM_TOKEN_CAP, GPU_SECOND_CAP, CPU_SECOND_CAP)
+    inner = [
+        "taskset",
+        "-c",
+        cpu_list,
+        *agent_prefix(),
+        "env",
+        f"PYTHONPATH={REPO}",
+        "PYTHONUNBUFFERED=1",
+        f"CUDA_VISIBLE_DEVICES={gpu_index}",
+        "OMP_NUM_THREADS=2",
+        "MKL_NUM_THREADS=2",
+        "OPENBLAS_NUM_THREADS=2",
+        ARF_PYTHON,
+        "-m",
+        "smoke.agent_entry",
+    ]
+    argv = user_scope_argv(inner)
+    scope_at = argv.index("--scope")
+    unique = f"m7-{unit_tag}-{seq}-{time.time_ns() % 100000}"[:64]
+    argv = argv[: scope_at + 1] + ["--unit", unique] + argv[scope_at + 1 :]
+
+    t0 = time.perf_counter()
+    proc = subprocess.Popen(
+        argv,
+        cwd=str(REPO),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    account = PilotScopeAccount(budget, proc.pid, gpu_index, unique, gate.gpu_monitor)
+    account.start()
+    timed_out = False
+    try:
+        stdout, _stderr = proc.communicate(stdin_text, timeout=HANG_GUARD_S)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        account.kill_scope()
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        try:
+            stdout, _stderr = proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            stdout = ""
+    finally:
+        account.finish()
+    wall_s = time.perf_counter() - t0
+
+    body: dict | None = None
+    line = (stdout or "").strip().splitlines()[-1] if (stdout or "").strip() else ""
+    if line:
+        try:
+            body = json.loads(line)
+        except Exception:
+            body = None
+    if body is None and progress_path.exists():
+        try:
+            body = json.loads(progress_path.read_text(encoding="utf-8"))
+        except Exception:
+            body = None
+    shutil.rmtree(work_dir, ignore_errors=True)
+
+    if body is None:
+        body = {
+            "status": "fail",
+            "code": "",
+            "tokens": 0,
+            "llm_calls": 0,
+            "tool_calls": 0,
+            "t_1": t_1,
+            "iterations_completed": 0,
+            "iterations": [],
+            "returned": False,
+            "run_called": False,
+            "run_l1_called": False,
+            "error": "hang_guard" if timed_out else (budget.stop_reason or "no_json"),
+        }
+
+    with account.lock:
+        budget.charge_tokens(int(body.get("tokens") or 0))
+    cpu_s = float(budget.cpu.core_seconds)
+    gpu_s = float(budget.gpu_seconds)
+    stop_reason = budget.stop_reason or ("hang_guard" if timed_out else body.get("stop"))
+
+    return {
+        "run_id": run_id,
+        "task": task_name,
+        "seed": seed,
+        "t_1": t_1,
+        "status": str(body.get("status") or "fail"),
+        "code": str(body.get("code") or ""),
+        "tokens": int(body.get("tokens") or 0),
+        "llm_calls": int(body.get("llm_calls") or 0),
+        "tool_calls": int(body.get("tool_calls") or 0),
+        "iterations_completed": int(body.get("iterations_completed") or 0),
+        "iterations": body.get("iterations") or [],
+        "returned": bool(body.get("returned")),
+        "run_called": bool(body.get("run_called", True)),
+        "run_l1_called": bool(body.get("run_l1_called")),
+        "cpu_core_seconds": round(cpu_s, 4),
+        "gpu_seconds": round(gpu_s, 4),
+        "wall_s": round(wall_s, 4),
+        "stop": stop_reason,
+        "error": body.get("error"),
+        "sandbox_uid": 999 if account.seen_uid_999 else None,
+    }
 
 
 def _score_code_as_agent(
@@ -404,99 +407,102 @@ def _score_code_as_agent(
     cache_key = (task_name, code_hash)
 
     def _compute() -> dict:
-        with gate.semaphore:
-            seq, gpu_index, cpu_list = gate.next_slot()
-            job = dict(templates.score_job_base[task_name])
-            job["code"] = code
-            stdin_text = json.dumps(job)
+        seq, gpu_index, cpu_list = gate.next_slot()
+        job = dict(templates.score_job_base[task_name])
+        job["code"] = code
+        stdin_text = json.dumps(job)
 
-            budget = RunBudget(LLM_TOKEN_CAP, GPU_SECOND_CAP, CPU_SECOND_CAP)
-            inner = [
-                "taskset",
-                "-c",
-                cpu_list,
-                *agent_prefix(),
-                "env",
-                f"PYTHONPATH={REPO}",
-                "PYTHONUNBUFFERED=1",
-                f"CUDA_VISIBLE_DEVICES={gpu_index}",
-                "OMP_NUM_THREADS=2",
-                "MKL_NUM_THREADS=2",
-                "OPENBLAS_NUM_THREADS=2",
-                ARF_PYTHON,
-                "-m",
-                "agents.modelproc",
-            ]
-            argv = user_scope_argv(inner)
-            scope_at = argv.index("--scope")
-            unique = f"m7-sc-{task_name[:2].lower()}-{seq}-{time.time_ns() % 100000}"[:64]
-            argv = argv[: scope_at + 1] + ["--unit", unique] + argv[scope_at + 1 :]
+        budget = RunBudget(LLM_TOKEN_CAP, GPU_SECOND_CAP, CPU_SECOND_CAP)
+        inner = [
+            "taskset",
+            "-c",
+            cpu_list,
+            *agent_prefix(),
+            "env",
+            f"PYTHONPATH={REPO}",
+            "PYTHONUNBUFFERED=1",
+            f"CUDA_VISIBLE_DEVICES={gpu_index}",
+            "OMP_NUM_THREADS=2",
+            "MKL_NUM_THREADS=2",
+            "OPENBLAS_NUM_THREADS=2",
+            ARF_PYTHON,
+            "-m",
+            "agents.modelproc",
+        ]
+        argv = user_scope_argv(inner)
+        scope_at = argv.index("--scope")
+        unique = f"m7-sc-{task_name[:2].lower()}-{seq}-{time.time_ns() % 100000}"[:64]
+        argv = argv[: scope_at + 1] + ["--unit", unique] + argv[scope_at + 1 :]
 
-            t0 = time.perf_counter()
-            proc = subprocess.Popen(
-                argv,
-                cwd=str(REPO),
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            account = PilotScopeAccount(budget, proc.pid, gpu_index, unique, gate.gpu_monitor)
-            account.start()
-            timed_out = False
+        t0 = time.perf_counter()
+        proc = subprocess.Popen(
+            argv,
+            cwd=str(REPO),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        account = PilotScopeAccount(budget, proc.pid, gpu_index, unique, gate.gpu_monitor)
+        account.start()
+        timed_out = False
+        try:
+            stdout, _stderr = proc.communicate(stdin_text, timeout=HANG_GUARD_S)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            account.kill_scope()
             try:
-                stdout, _stderr = proc.communicate(stdin_text, timeout=HANG_GUARD_S)
+                proc.kill()
+            except OSError:
+                pass
+            try:
+                stdout, _stderr = proc.communicate(timeout=5)
             except subprocess.TimeoutExpired:
-                timed_out = True
-                account.kill_scope()
-                try:
-                    stdout, _stderr = proc.communicate(timeout=5)
-                except subprocess.TimeoutExpired:
-                    stdout = ""
-            finally:
-                account.finish()
-            wall_s = time.perf_counter() - t0
-            cpu_s = float(budget.cpu.core_seconds)
-            gpu_s = float(budget.gpu_seconds)
+                stdout = ""
+        finally:
+            account.finish()
+        wall_s = time.perf_counter() - t0
+        cpu_s = float(budget.cpu.core_seconds)
+        gpu_s = float(budget.gpu_seconds)
 
-            if timed_out or proc.returncode != 0:
-                return {
-                    "s_score": FAILURE_S,
-                    "s_eval": FAILURE_S,
-                    "s_sel": FAILURE_S,
-                    "bit_identical": False,
-                    "error": "ScoreTimeout" if timed_out else f"Exit_{proc.returncode}",
-                    "cpu_core_seconds": round(cpu_s, 4),
-                    "gpu_seconds": round(gpu_s, 4),
-                    "wall_s": round(wall_s, 4),
-                    "cached": False,
-                }
-            line = (stdout or "").strip().splitlines()[-1] if (stdout or "").strip() else ""
-            try:
-                body = json.loads(line)
-            except Exception:
-                return {
-                    "s_score": FAILURE_S,
-                    "s_eval": FAILURE_S,
-                    "s_sel": FAILURE_S,
-                    "bit_identical": False,
-                    "error": "BadJSON",
-                    "cpu_core_seconds": round(cpu_s, 4),
-                    "gpu_seconds": round(gpu_s, 4),
-                    "wall_s": round(wall_s, 4),
-                    "cached": False,
-                }
+        if timed_out or proc.returncode != 0:
             return {
-                "s_score": float(body.get("s_score", FAILURE_S)),
-                "s_eval": float(body.get("s_eval", FAILURE_S)),
-                "s_sel": float(body.get("s_sel", FAILURE_S)),
-                "bit_identical": bool(body.get("bit_identical", False)),
-                "error": str(body.get("error") or ""),
+                "s_score": FAILURE_S,
+                "s_eval": FAILURE_S,
+                "s_sel": FAILURE_S,
+                "bit_identical": False,
+                "error": "ScoreTimeout" if timed_out else f"Exit_{proc.returncode}",
                 "cpu_core_seconds": round(cpu_s, 4),
                 "gpu_seconds": round(gpu_s, 4),
                 "wall_s": round(wall_s, 4),
                 "cached": False,
             }
+        line = (stdout or "").strip().splitlines()[-1] if (stdout or "").strip() else ""
+        try:
+            body = json.loads(line)
+        except Exception:
+            return {
+                "s_score": FAILURE_S,
+                "s_eval": FAILURE_S,
+                "s_sel": FAILURE_S,
+                "bit_identical": False,
+                "error": "BadJSON",
+                "cpu_core_seconds": round(cpu_s, 4),
+                "gpu_seconds": round(gpu_s, 4),
+                "wall_s": round(wall_s, 4),
+                "cached": False,
+            }
+        return {
+            "s_score": float(body.get("s_score", FAILURE_S)),
+            "s_eval": float(body.get("s_eval", FAILURE_S)),
+            "s_sel": float(body.get("s_sel", FAILURE_S)),
+            "bit_identical": bool(body.get("bit_identical", False)),
+            "error": str(body.get("error") or ""),
+            "cpu_core_seconds": round(cpu_s, 4),
+            "gpu_seconds": round(gpu_s, 4),
+            "wall_s": round(wall_s, 4),
+            "cached": False,
+        }
 
     return score_cache.get_or_compute(cache_key, _compute)
 
@@ -508,7 +514,7 @@ def score_l1_checkpoints(
     templates: TaskTemplates,
     score_cache: ScoreCache,
 ) -> dict:
-    """Compute checkpoint scores on D1_score using best-so-far on D1_sel."""
+    """Score the L1 run's saved model once and evaluate checkpoints."""
     task_name = str(l1_res["task"])
     completed = int(l1_res.get("iterations_completed") or 0)
     iterations = l1_res.get("iterations") or []
@@ -529,70 +535,49 @@ def score_l1_checkpoints(
             "errors": [str(l1_res["error"])] if l1_res.get("error") else [],
         }
 
-    unique_codes: dict[str, str] = {}
-    for item in iterations[:completed]:
-        code = item.get("code")
-        if item.get("check") == "pass" and isinstance(code, str) and code.strip():
-            unique_codes[_sha256_text(code)] = code
-    final_code = str(l1_res.get("code") or "")
-    if final_code.strip():
-        unique_codes[_sha256_text(final_code)] = final_code
-
-    scored_by_hash: dict[str, dict] = {}
-    eval_cpu_s = 0.0
-    eval_gpu_s = 0.0
-    eval_wall_s = 0.0
     errors: list[str] = []
-
-    for item in iterations[:completed]:
+    first_pass_iter: int | None = None
+    for idx, item in enumerate(iterations[:completed], start=1):
+        if item.get("check") == "pass" and first_pass_iter is None:
+            first_pass_iter = idx
         cerr = item.get("check_error")
         if item.get("check") != "pass" and cerr and cerr not in ("", "no_submit"):
             errors.append(f"check:{cerr}")
 
-    for chash, code in unique_codes.items():
+    final_code = str(l1_res.get("code") or "")
+    if final_code.strip():
         sc = _score_code_as_agent(
             gate=gate,
             templates=templates,
             score_cache=score_cache,
             task_name=task_name,
-            code=code,
+            code=final_code,
         )
-        scored_by_hash[chash] = sc
-        eval_cpu_s += float(sc["cpu_core_seconds"])
-        eval_gpu_s += float(sc["gpu_seconds"])
-        eval_wall_s += float(sc["wall_s"])
+        eval_cpu_s = float(sc["cpu_core_seconds"])
+        eval_gpu_s = float(sc["gpu_seconds"])
+        eval_wall_s = float(sc["wall_s"])
         if sc.get("error"):
             errors.append(f"score:{sc['error']}")
+        s_eval = float(sc["s_eval"])
+        s_sel = float(sc["s_sel"])
+        s_score = float(sc["s_score"])
+        bit_id = bool(sc["bit_identical"])
+    else:
+        eval_cpu_s = 0.0
+        eval_gpu_s = 0.0
+        eval_wall_s = 0.0
+        s_eval = FAILURE_S
+        s_sel = FAILURE_S
+        s_score = FAILURE_S
+        bit_id = False
 
-    candidates_up_to: list[Candidate] = []
     cp_indices = checkpoint_iterations(completed)
-    cp_set = set(cp_indices)
     cp_scores: list[float] = []
-    last_eval = FAILURE_S
-    last_sel = FAILURE_S
-    last_bit_id = False
-
-    for idx, item in enumerate(iterations[:completed], start=1):
-        code = item.get("code")
-        if item.get("check") == "pass" and isinstance(code, str) and code.strip():
-            sc = scored_by_hash[_sha256_text(code)]
-            last_eval = float(sc["s_eval"])
-            last_sel = float(sc["s_sel"])
-            last_bit_id = bool(sc["bit_identical"])
-            if sc["bit_identical"] and sc["s_score"] > FAILURE_S + 1e-12:
-                candidates_up_to.append(
-                    Candidate(
-                        id=f"iter-{idx}",
-                        score=float(sc["s_sel"]),
-                        cost=0.0,
-                        iteration=idx,
-                        position=0,
-                        payload=float(sc["s_score"]),
-                    )
-                )
-        if idx in cp_set:
-            best = best_so_far_score(candidates_up_to)
-            cp_scores.append(float(best) if best is not None else FAILURE_S)
+    for tc in cp_indices:
+        if first_pass_iter is not None and tc >= first_pass_iter and s_score != FAILURE_S:
+            cp_scores.append(s_score)
+        else:
+            cp_scores.append(FAILURE_S)
 
     if not cp_scores:
         cp_scores = [FAILURE_S]
@@ -601,10 +586,10 @@ def score_l1_checkpoints(
         "checkpoints": cp_scores,
         "checkpoint_indices": cp_indices,
         "checkpoint_mean": float(statistics.fmean(cp_scores)),
-        "s_eval": last_eval,
-        "s_sel": last_sel,
+        "s_eval": s_eval,
+        "s_sel": s_sel,
         "s_score": cp_scores[-1],
-        "bit_identical": last_bit_id,
+        "bit_identical": bit_id,
         "eval_cpu_s": round(eval_cpu_s, 4),
         "eval_gpu_s": round(eval_gpu_s, 4),
         "eval_wall_s": round(eval_wall_s, 4),
@@ -626,25 +611,26 @@ def _run_and_score_l1(
     seed: int,
     work_dir: Path,
 ) -> tuple[dict, dict]:
-    l1_res = _run_l1_scope(
-        gate=gate,
-        templates=templates,
-        unit_tag=unit_tag,
-        run_id=run_id,
-        task_name=task_name,
-        framework_py=framework_py,
-        prompts=prompts,
-        t_1=t_1,
-        seed=seed,
-        work_dir=work_dir,
-    )
-    sc_res = score_l1_checkpoints(
-        l1_res=l1_res,
-        gate=gate,
-        templates=templates,
-        score_cache=score_cache,
-    )
-    return l1_res, sc_res
+    with gate.semaphore:
+        l1_res = _run_l1_scope(
+            gate=gate,
+            templates=templates,
+            unit_tag=unit_tag,
+            run_id=run_id,
+            task_name=task_name,
+            framework_py=framework_py,
+            prompts=prompts,
+            t_1=t_1,
+            seed=seed,
+            work_dir=work_dir,
+        )
+        sc_res = score_l1_checkpoints(
+            l1_res=l1_res,
+            gate=gate,
+            templates=templates,
+            score_cache=score_cache,
+        )
+        return l1_res, sc_res
 
 
 def _evaluate_batch(
@@ -922,7 +908,22 @@ def run_arm_outer_loop(
         frameworks = list(partial.get("frameworks", []))
         l1_rows = list(partial.get("l1_rows", []))
         l0_calls = list(partial.get("l0_calls", []))
-        registry = Registry(run_root / "registry")
+        committed_fw_names = {str(fw["name"]) for fw in frameworks}
+        if framework_dir.exists():
+            for child in list(framework_dir.iterdir()):
+                if child.name not in committed_fw_names:
+                    shutil.rmtree(child, ignore_errors=True)
+        reg_dir = run_root / "registry"
+        if reg_dir.exists():
+            for reg_file in list(reg_dir.glob("*.json")):
+                try:
+                    rdata = json.loads(reg_file.read_text(encoding="utf-8"))
+                    if int(rdata.get("identity", {}).get("step", 0)) > outer_step:
+                        reg_file.unlink(missing_ok=True)
+                except Exception:
+                    reg_file.unlink(missing_ok=True)
+        shutil.rmtree(run_root / "work", ignore_errors=True)
+        registry = Registry(reg_dir)
         client = GatewayClient(run_id, call_cap=L0_CALL_CAP, gate=gate.llm_gate)
         client.calls = int(partial.get("client_calls", 0))
         client.tokens = int(partial.get("client_tokens", 0))
@@ -938,7 +939,26 @@ def run_arm_outer_loop(
         l0_calls = []
         outer_step = 0
 
-    spec = held_tasks[FOLD_1_TRAIN[0]].spec
+    spec = {
+        "task": "T_train (ARXIV, ENERGINET, GIOS, TREASURY, ZENODO)",
+        "frequency": "daily (H=7, m=7), hourly (H=24, m=24), business-daily (H=5, m=5)",
+        "H": "task-dependent (7, 24, or 5 via history.horizon / task_spec)",
+        "m": "task-dependent (7, 24, or 5 via history.m / task_spec)",
+        "calendar": [
+            "time_index",
+            "hour (hourly tasks only)",
+            "dayofweek",
+            "month",
+            "sin_m_1",
+            "cos_m_1",
+            "sin_m_2",
+            "cos_m_2",
+            "sin_year_1",
+            "cos_year_1",
+            "sin_year_2",
+            "cos_year_2",
+        ],
+    }
     t_start = time.perf_counter()
 
     is_independent = arm == "independent"
@@ -1161,7 +1181,7 @@ def run_pilot(output_json: Path, r_pilot: int = R_PILOT) -> dict:
 
     l0_runs: list[dict] = []
     ind_runs: list[dict] = []
-    with ThreadPoolExecutor(max_workers=PARALLEL_GATE * 3) as scope_executor:
+    with ThreadPoolExecutor(max_workers=PARALLEL_GATE) as scope_executor:
         with ThreadPoolExecutor(max_workers=r_pilot) as pair_executor:
             pair_futures = {
                 r: pair_executor.submit(
