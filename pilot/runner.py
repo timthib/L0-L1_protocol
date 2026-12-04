@@ -38,7 +38,7 @@ from harness.scoring import FAILURE_S
 from harness.selection import Candidate, best_so_far_score, elect, handover, j_sel, overfit_gap, selection_gap
 from pilot.account import GpuMonitor, PilotScopeAccount
 from pilot.bank import FOLD_1_TRAIN, TrainTask, load_fold1_train, manifest_file_sha256
-from pilot.archive import ARCHIVE_DIR_NAME, archive_m7_runs
+from pilot.archive import ARCHIVE_DIR_NAME, archive_completed_runs, archive_m7_runs
 from pilot.stats import compute_pilot_statistics
 from smoke.account import agent_prefix
 
@@ -1209,7 +1209,14 @@ def run_pilot(
 
     gpu_monitor.stop()
 
-    archive_m7_runs(M7_RUNS_ROOT)
+    archive_completed_runs(M7_RUNS_ROOT, l0_runs, ind_runs)
+    manifest_path = M7_RUNS_ROOT / ARCHIVE_DIR_NAME / "manifest.json"
+    if manifest_path.exists():
+        import json as _json
+
+        manifest = _json.loads(manifest_path.read_text(encoding="utf-8"))
+        if int(manifest.get("n_jobs") or 0) == 0:
+            archive_m7_runs(M7_RUNS_ROOT)
 
     # Discard temporary state and registries under M7_RUNS_ROOT before writing final summary.
     keep_dirs = {ARCHIVE_DIR_NAME, "seed-scratch", "seed-work"}

@@ -38,7 +38,15 @@ done
 
 cd "$WT"
 
-if [[ ! -f "$ARCHIVE" ]]; then
+if [[ -f "$ARCHIVE" ]]; then
+  NJOBS="$("$PY" -c "import json; print(json.load(open('$ARCHIVE')).get('n_jobs',0))")"
+  if [[ "${NJOBS:-0}" -lt 1 ]]; then
+    echo "[seed_chain] empty archive manifest — rebuilding archive from run dirs"
+    (cd "$WT" && "$PY" -c "import json; from pathlib import Path; from pilot.archive import archive_m7_runs; p=archive_m7_runs(Path('$M7')); print('n_jobs', json.load(open(p/'manifest.json')).get('n_jobs'))" 2>&1 | tee -a "$LOG") || true
+  fi
+fi
+
+if [[ ! -f "$ARCHIVE" ]] || [[ "$("$PY" -c "import json; print(json.load(open('$ARCHIVE')).get('n_jobs',0))" 2>/dev/null)" -lt 1 ]]; then
   echo "[seed_chain] no archive — rebuilding pilot (S=3) with --preserve-runs"
   if [[ -f "$SUMMARY" ]]; then
     cp -a "$SUMMARY" "$M7/pilot_summary_s3_backup_$(date +%Y%m%dT%H%M%S).json"

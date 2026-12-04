@@ -41,6 +41,55 @@ def _archive_folder(folder: Path, frameworks_root: Path, m7_root: Path) -> tuple
     return fw_hash, str(dest.relative_to(m7_root))
 
 
+def archive_completed_runs(
+    m7_root: Path,
+    l0_runs: list[dict],
+    independent_runs: list[dict],
+) -> Path:
+    """Archive framework trees from finished pilot JSON while run dirs still exist."""
+    archive_root = m7_root / ARCHIVE_DIR_NAME
+    frameworks_root = archive_root / "frameworks"
+    frameworks_root.mkdir(parents=True, exist_ok=True)
+    jobs: list[dict] = []
+
+    for arm, runs in (("l0", l0_runs), ("independent", independent_runs)):
+        for run in runs:
+            run_index = int(run["run_index"])
+            run_root = m7_root / f"{arm}-r{run_index}"
+            fw_parent = run_root / "frameworks"
+            for fw in run.get("frameworks") or []:
+                name = str(fw.get("name") or "")
+                folder = fw_parent / name if name else None
+                if folder is None or not folder.is_dir():
+                    want = str(fw.get("framework_hash") or "")
+                    if fw_parent.is_dir() and want:
+                        for cand in fw_parent.iterdir():
+                            if cand.is_dir() and directory_hash(cand) == want:
+                                folder = cand
+                                break
+                if folder is None or not folder.is_dir():
+                    continue
+                fw_hash, archive_path = _archive_folder(folder, frameworks_root, m7_root)
+                jobs.append(
+                    {
+                        "arm": arm,
+                        "run_index": run_index,
+                        "run_id": f"m7-{arm}-r{run_index}",
+                        "iteration": int(fw.get("iteration") or 0),
+                        "position": int(fw.get("position") or 0),
+                        "name": name or folder.name,
+                        "framework_hash": fw_hash,
+                        "archive_path": archive_path,
+                        "t_1": int(fw.get("t_1") or _t_1_from_config(folder)),
+                    }
+                )
+
+    manifest = {"version": 1, "n_jobs": len(jobs), "jobs": jobs}
+    archive_root.mkdir(parents=True, exist_ok=True)
+    (archive_root / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return archive_root
+
+
 def archive_m7_runs(m7_root: Path) -> Path:
     """Copy every framework directory under l0-r* / independent-r* into archive/ and write manifest.json."""
     archive_root = m7_root / ARCHIVE_DIR_NAME
@@ -110,7 +159,8 @@ def archive_m7_runs(m7_root: Path) -> Path:
                         "t_1": int(fw.get("t_1") or _t_1_from_config(folder)),
                     }
                 )
-    else:
+
+    if not jobs:
         for child in sorted(m7_root.iterdir()):
             if not child.is_dir() or child.name == ARCHIVE_DIR_NAME:
                 continue
