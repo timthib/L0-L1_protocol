@@ -1214,7 +1214,8 @@ def run_pilot(
     # Discard temporary state and registries under M7_RUNS_ROOT before writing final summary.
     keep_dirs = {ARCHIVE_DIR_NAME, "seed-scratch", "seed-work"}
     if preserve_runs:
-        keep_dirs.update({f"l0-r{r}", f"independent-r{r}" for r in range(1, r_pilot + 1)})
+        for r in range(1, r_pilot + 1):
+            keep_dirs.update({f"l0-r{r}", f"independent-r{r}"})
         keep_dirs.add("state")
     if not preserve_runs:
         shutil.rmtree(state_dir, ignore_errors=True)
