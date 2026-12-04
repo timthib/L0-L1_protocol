@@ -38,6 +38,7 @@ from harness.scoring import FAILURE_S
 from harness.selection import Candidate, best_so_far_score, elect, handover, j_sel, overfit_gap, selection_gap
 from pilot.account import GpuMonitor, PilotScopeAccount
 from pilot.bank import FOLD_1_TRAIN, TrainTask, load_fold1_train, manifest_file_sha256
+from pilot.archive import ARCHIVE_DIR_NAME, archive_m7_runs
 from pilot.stats import compute_pilot_statistics
 from smoke.account import agent_prefix
 
@@ -1156,7 +1157,12 @@ def _run_pair(
     return l0_res, ind_res
 
 
-def run_pilot(output_json: Path, r_pilot: int = R_PILOT) -> dict:
+def run_pilot(
+    output_json: Path,
+    r_pilot: int = R_PILOT,
+    *,
+    preserve_runs: bool = False,
+) -> dict:
     started_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     t0 = time.perf_counter()
 
@@ -1203,13 +1209,22 @@ def run_pilot(output_json: Path, r_pilot: int = R_PILOT) -> dict:
 
     gpu_monitor.stop()
 
-    # Discard temporary state and registries under M7_RUNS_ROOT before writing final summary
-    shutil.rmtree(state_dir, ignore_errors=True)
+    archive_m7_runs(M7_RUNS_ROOT)
+
+    # Discard temporary state and registries under M7_RUNS_ROOT before writing final summary.
+    keep_dirs = {ARCHIVE_DIR_NAME, "seed-scratch", "seed-work"}
+    if preserve_runs:
+        keep_dirs.update({f"l0-r{r}", f"independent-r{r}" for r in range(1, r_pilot + 1)})
+        keep_dirs.add("state")
+    if not preserve_runs:
+        shutil.rmtree(state_dir, ignore_errors=True)
     for child in list(M7_RUNS_ROOT.iterdir()):
-        if child.is_dir():
+        if child.is_dir() and child.name not in keep_dirs:
             shutil.rmtree(child, ignore_errors=True)
 
-    stats_summary = compute_pilot_statistics(l0_runs, ind_runs)
+    stats_summary = compute_pilot_statistics(
+        l0_runs, ind_runs, planned_s=SEEDS_S
+    )
 
     all_l1 = [item for r in (l0_runs + ind_runs) for item in r["l1_runs"]]
     errors_by_task: dict[str, dict[str, int]] = {t: {} for t in FOLD_1_TRAIN}
@@ -1314,8 +1329,13 @@ def main() -> int:
         default=R_PILOT,
         help="Number of paired L0 and independent runs (default: 5).",
     )
+    parser.add_argument(
+        "--preserve-runs",
+        action="store_true",
+        help="Keep run directories and state after archiving (for seed extension).",
+    )
     args = parser.parse_args()
-    run_pilot(args.output, r_pilot=args.r_pilot)
+    run_pilot(args.output, r_pilot=args.r_pilot, preserve_runs=args.preserve_runs)
     return 0
 
 
