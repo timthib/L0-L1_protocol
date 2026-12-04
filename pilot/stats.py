@@ -87,6 +87,7 @@ def compute_pilot_statistics(
     independent_runs: Sequence[dict],
     clusters: Sequence[str] = FOLD_1_CLUSTERS,
     planned_r: int = PLANNED_R,
+    planned_s: int | None = None,
 ) -> dict:
     """Compute sigma_Delta, MDE, SD_seed, SD_run, signal check, and gate results."""
     if len(l0_runs) != len(independent_runs) or not l0_runs:
@@ -268,7 +269,7 @@ def compute_pilot_statistics(
         "clusters": list(clusters),
         "r_pilot": len(run_indices),
         "planned_r": planned_r,
-        "s": PLANNED_S,
+        "s": planned_s if planned_s is not None else PLANNED_S,
         "d_by_cluster": d_by_cluster,
         "mean_d": _mean([d_by_cluster[c] for c in clusters]),
         "per_run_diffs": {str(r): per_run_diffs[r] for r in run_indices},
