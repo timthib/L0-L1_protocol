@@ -892,16 +892,23 @@ def run_arm_outer_loop(
     """Execute one complete L0 run or paired independent-sampling run on Fold 1 T_train."""
     state_file = state_dir / f"{arm}-r{run_index}.json"
     partial_file = state_dir / f"{arm}-r{run_index}-partial.json"
-    if state_file.exists():
-        saved = json.loads(state_file.read_text(encoding="utf-8"))
-        if saved.get("completed"):
-            print(f"[m7] Reusing completed state for {arm}-r{run_index}", flush=True)
-            return saved
-
     run_id = f"m7-{arm}-r{run_index}"
     run_root = M7_RUNS_ROOT / f"{arm}-r{run_index}"
     framework_dir = run_root / "frameworks"
 
+    if state_file.exists():
+        saved = json.loads(state_file.read_text(encoding="utf-8"))
+        if saved.get("completed"):
+            has_fw = framework_dir.is_dir() and any(
+                (p / "framework.py").exists() for p in framework_dir.iterdir() if p.is_dir()
+            )
+            if has_fw:
+                print(f"[m7] Reusing completed state for {arm}-r{run_index}", flush=True)
+                return saved
+            print(
+                f"[m7] Completed state for {arm}-r{run_index} has no framework trees; re-running",
+                flush=True,
+            )
     if partial_file.exists() and run_root.exists():
         partial = json.loads(partial_file.read_text(encoding="utf-8"))
         outer_step = int(partial.get("outer_step", 0))

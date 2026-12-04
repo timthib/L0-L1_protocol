@@ -51,6 +51,8 @@ if [[ ! -f "$ARCHIVE" ]] || [[ "$("$PY" -c "import json; print(json.load(open('$
   if [[ -f "$SUMMARY" ]]; then
     cp -a "$SUMMARY" "$M7/pilot_summary_s3_backup_$(date +%Y%m%dT%H%M%S).json"
   fi
+  rm -f "$M7/state"/*.json 2>/dev/null || true
+  rm -rf "$M7"/l0-r* "$M7"/independent-r* "$M7/archive" 2>/dev/null || true
   "$PY" -u -m pilot.runner --output "$SUMMARY" --preserve-runs
 fi
 
