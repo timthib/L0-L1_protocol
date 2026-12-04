@@ -1,6 +1,6 @@
 # Milestones: from the validated methodology to frozen results
 
-Status on 3 Dec 2026. M1, M2, M3, M4, M5, and M6 are done. M6 closed on branch `cursor/m6-close-b47b` at `2971f07`. The largest R that fits is 6. Seed noise stays open. M0's text is committed. The `methodology-v1` tag does not exist, so M0 is not done. Cloud Agents reach the lab with `ssh nics`. All runs and the test phase end on **19 Dec 2026**. That date does not move. If time runs short, R shrinks, down to the floor R = 3. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
+Status on 4 Dec 2026. M1–M6 are done. M6 closed at `2971f07`. M7 pilot finished on branch `cursor/m7-pilot-732d`: five L0 and five independent-sampling runs on fold 1 T_train; summary at `/share/timotheethibault-local/l0l1/m7-runs/pilot_summary.json`. **Seed gate fails** (SD_seed > MDE/2); run gate passes. **Stopped for Tim** — do not raise S or R or start M8 until resolved. M0's text is committed; the `methodology-v1` tag does not exist, so M0 is not done. Cloud Agents reach the lab with `ssh nics`. All runs and the test phase end on **19 Dec 2026**. That date does not move. Planned **R = 8**, **S = 3**, floor R = 3. The largest R that fits from M6 wall arithmetic is still 6. The target venue is ICML 2027 (deadline expected late January 2027; check the official call).
 
 ## Done by 30 Nov
 
@@ -325,6 +325,8 @@ Neither gate may be waived to fit the budget. The signal-check result is recorde
 **Output.** `pilot/pilot_report.md` with S, R and the signal reading.
 
 **Depends on.** M6.
+
+**Record, 4 Dec.** Pilot done on `cursor/m7-pilot-732d` after Singapore billing recovery (`dashscope-intl.aliyuncs.com` only). Resumed from saved L0 state and independent partials; wall ~3 h at parallel gate 35. σ_Δ = 0.221, MDE = 0.144, SD_seed = 0.320, SD_run = 0.200, SD_run/√8 = 0.071. Seed gate **fail**; run gate **pass**. Signal reading: null RQ1 expected, B.7 (2) leads. S stays 3, planned R stays 8 until Tim changes them. Search must not start; M8 not started.
 
 ---
 

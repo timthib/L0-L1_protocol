@@ -746,6 +746,8 @@ B_run is those per-L1 caps times 660 L1 runs, at n = n_E = 4: 10 · 4 · 3 · 5 
 
 Measured $e$ is 0 GPU-minutes, so the search, the pilot, and the test phase are about 0 GPU-hours. This container has 8 GPUs and 128 cores. An L1 run spends most of its time waiting for the LLM, so the real limit is parallelism: 35 L1 runs at once, and an API limit that allows about 35 requests at once. The fallback is fixed now, not after seeing results: the measurements fit at R = 6 and miss at R = 7, so the largest R that fits is 6, down from the target 8 and above the floor R = 3. The end date does not move.
 
+> **Settled, 3 Dec 2026 (Tim).** The search may start **before 9 Dec 2026** once M7 noise gates and M8 are satisfied. The **planned R stays 8** and **S stays 3** until the pilot gates say otherwise. The table above still lists 9–16 Dec for the search wall-hours arithmetic ($5940 \times R$ L1 runs over 192 hours at 35-wide parallelism); that table is a measurement of fit on this container, not a hard start date after 3 Dec.
+
 **CPU budget.** Why: the machine has GPUs, but many forecasting models (ETS, ARIMA, Theta, ridge, LightGBM) run on CPU. With caps on tokens and GPU-seconds only, a framework could run a large statistical grid on every core at no cost to its budget. That would break the equal-cost comparison, and it would favour exactly the frameworks the search is likely to find. How, four rules:
 
 - **1. A third capped resource.** CPU core-seconds (user plus system time of the L1 run's whole process tree) are capped per L1 run and per B_run, like tokens and GPU-seconds. Independent sampling matches the paired L0 run on all three.
