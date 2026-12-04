@@ -42,6 +42,15 @@ Or loopback with `X-Run-Id: m7-health` — must return **HTTP 200**. Errors: `Ar
 
 ## Run pilot (resume)
 
+Tmux on nics (Singapore-only poll, then runner):
+
+```bash
+tmux new-session -d -s m7-singapore-retry \
+  -c $ROOT/wt-m7 -- $ROOT/m7-runs/singapore_retry_pilot.sh
+```
+
+Or manually after `SINGAPORE_OK`:
+
 ```bash
 cd $ROOT/wt-m7
 /share/timotheethibault-nfs/miniconda3/envs/arf/bin/python -u -m pilot.runner \
