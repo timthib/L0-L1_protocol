@@ -58,6 +58,10 @@ In development only, when `results.json` is absent, the result frames may fill f
 
 Set the project root directory to `monitor/`. `vercel.json` in this folder is the Vite build. It sets no environment variables.
 
+The rewrite sends every path except `/data/` and `/assets/` to `index.html`, so `/live` and `/results` open directly. A missing `/data/*.json` still answers 404, which the pages read as "not published".
+
+Git-linked setup (dashboard): Add New → Project → import `timthib/L0-L1_protocol` → Root Directory `monitor` → Deploy. Production follows `main`; other branches get preview URLs.
+
 `vercel link`, and the first deploy, need Tim's Vercel login. This session stops at the project files and that command. It does not deploy, and it does not log in.
 
 ```bash
