@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +13,7 @@ from agents.costs import ResourceSpend
 from data.lib.windows import D0_START, TASKS, daily_index
 from pilot.bank import FOLD_1_TRAIN, build_d1_windows, load_train_task
 from pilot.runner import paired_budget_reached, parse_t1
+from pilot.archive import archive_completed_runs
 from pilot.stats import (
     cluster_score_over_seeds,
     cluster_seed_sd,
@@ -78,6 +80,38 @@ def test_cluster_score_and_seed_sd() -> None:
         / 2.0
     )
     assert math.isclose(cluster_seed_sd(tsc), expected_sd, abs_tol=1e-12)
+
+
+def test_archive_completed_runs_writes_manifest(tmp_path: Path) -> None:
+  m7 = tmp_path / "m7-runs"
+  arm_dir = m7 / "l0-r1" / "frameworks" / "fw_a"
+  arm_dir.mkdir(parents=True)
+  (arm_dir / "framework.py").write_text(
+      "def run(api, budget, seed):\n    return api.run_l1(budget, seed)\n",
+      encoding="utf-8",
+  )
+  (arm_dir / "config.yaml").write_text("n: 2\nt_1: 8\n", encoding="utf-8")
+  (arm_dir / "prompts.md").write_text("p", encoding="utf-8")
+  from agents.frameworks import directory_hash
+
+  fh = directory_hash(arm_dir)
+  l0 = [
+      {
+          "run_index": 1,
+          "frameworks": [
+              {
+                  "name": "fw_a",
+                  "framework_hash": fh,
+                  "iteration": 1,
+                  "position": 1,
+                  "t_1": 8,
+              }
+          ],
+      }
+  ]
+  archive_completed_runs(m7, l0, [])
+  manifest = json.loads((m7 / "archive" / "manifest.json").read_text(encoding="utf-8"))
+  assert manifest["n_jobs"] == 1
 
 
 def test_compute_pilot_statistics_gates_and_signal() -> None:

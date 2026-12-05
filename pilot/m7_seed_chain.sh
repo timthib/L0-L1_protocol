@@ -38,11 +38,26 @@ done
 
 cd "$WT"
 
-if [[ ! -f "$ARCHIVE" ]]; then
-  echo "[seed_chain] no archive — rebuilding pilot (S=3) with --preserve-runs"
+if [[ -f "$ARCHIVE" ]]; then
+  NJOBS="$("$PY" -c "import json; print(json.load(open('$ARCHIVE')).get('n_jobs',0))")"
+  if [[ "${NJOBS:-0}" -lt 1 ]]; then
+    echo "[seed_chain] empty archive manifest — rebuilding archive from run dirs"
+    (cd "$WT" && "$PY" -c "import json; from pathlib import Path; from pilot.archive import archive_m7_runs; p=archive_m7_runs(Path('$M7')); print('n_jobs', json.load(open(p/'manifest.json')).get('n_jobs'))" 2>&1 | tee -a "$LOG") || true
+  fi
+fi
+
+if [[ ! -f "$ARCHIVE" ]] || [[ "$("$PY" -c "import json; print(json.load(open('$ARCHIVE')).get('n_jobs',0))" 2>/dev/null)" -lt 1 ]]; then
+  if [[ "${M7_ALLOW_FULL_REBUILD:-0}" != "1" ]]; then
+    echo "[seed_chain] FATAL: archive missing or empty — refusing full pilot (set M7_ALLOW_FULL_REBUILD=1 to override)"
+    echo "[seed_chain] Use pilot/m7_finish_then_incremental.sh or pilot.rebuild_archive after preserve-runs"
+    exit 1
+  fi
+  echo "[seed_chain] M7_ALLOW_FULL_REBUILD=1 — rebuilding pilot (S=3) with --preserve-runs"
   if [[ -f "$SUMMARY" ]]; then
     cp -a "$SUMMARY" "$M7/pilot_summary_s3_backup_$(date +%Y%m%dT%H%M%S).json"
   fi
+  rm -f "$M7/state"/*.json 2>/dev/null || true
+  rm -rf "$M7"/l0-r* "$M7"/independent-r* "$M7/archive" 2>/dev/null || true
   "$PY" -u -m pilot.runner --output "$SUMMARY" --preserve-runs
 fi
 

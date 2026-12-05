@@ -38,7 +38,7 @@ from harness.scoring import FAILURE_S
 from harness.selection import Candidate, best_so_far_score, elect, handover, j_sel, overfit_gap, selection_gap
 from pilot.account import GpuMonitor, PilotScopeAccount
 from pilot.bank import FOLD_1_TRAIN, TrainTask, load_fold1_train, manifest_file_sha256
-from pilot.archive import ARCHIVE_DIR_NAME, archive_m7_runs
+from pilot.archive import ARCHIVE_DIR_NAME, archive_completed_runs, archive_m7_runs
 from pilot.stats import compute_pilot_statistics
 from smoke.account import agent_prefix
 
@@ -892,16 +892,23 @@ def run_arm_outer_loop(
     """Execute one complete L0 run or paired independent-sampling run on Fold 1 T_train."""
     state_file = state_dir / f"{arm}-r{run_index}.json"
     partial_file = state_dir / f"{arm}-r{run_index}-partial.json"
-    if state_file.exists():
-        saved = json.loads(state_file.read_text(encoding="utf-8"))
-        if saved.get("completed"):
-            print(f"[m7] Reusing completed state for {arm}-r{run_index}", flush=True)
-            return saved
-
     run_id = f"m7-{arm}-r{run_index}"
     run_root = M7_RUNS_ROOT / f"{arm}-r{run_index}"
     framework_dir = run_root / "frameworks"
 
+    if state_file.exists():
+        saved = json.loads(state_file.read_text(encoding="utf-8"))
+        if saved.get("completed"):
+            has_fw = framework_dir.is_dir() and any(
+                (p / "framework.py").exists() for p in framework_dir.iterdir() if p.is_dir()
+            )
+            if has_fw:
+                print(f"[m7] Reusing completed state for {arm}-r{run_index}", flush=True)
+                return saved
+            print(
+                f"[m7] Completed state for {arm}-r{run_index} has no framework trees; re-running",
+                flush=True,
+            )
     if partial_file.exists() and run_root.exists():
         partial = json.loads(partial_file.read_text(encoding="utf-8"))
         outer_step = int(partial.get("outer_step", 0))
@@ -1209,12 +1216,20 @@ def run_pilot(
 
     gpu_monitor.stop()
 
-    archive_m7_runs(M7_RUNS_ROOT)
+    archive_completed_runs(M7_RUNS_ROOT, l0_runs, ind_runs)
+    manifest_path = M7_RUNS_ROOT / ARCHIVE_DIR_NAME / "manifest.json"
+    if manifest_path.exists():
+        import json as _json
+
+        manifest = _json.loads(manifest_path.read_text(encoding="utf-8"))
+        if int(manifest.get("n_jobs") or 0) == 0:
+            archive_m7_runs(M7_RUNS_ROOT)
 
     # Discard temporary state and registries under M7_RUNS_ROOT before writing final summary.
     keep_dirs = {ARCHIVE_DIR_NAME, "seed-scratch", "seed-work"}
     if preserve_runs:
-        keep_dirs.update({f"l0-r{r}", f"independent-r{r}" for r in range(1, r_pilot + 1)})
+        for r in range(1, r_pilot + 1):
+            keep_dirs.update({f"l0-r{r}", f"independent-r{r}"})
         keep_dirs.add("state")
     if not preserve_runs:
         shutil.rmtree(state_dir, ignore_errors=True)
