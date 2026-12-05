@@ -14,6 +14,8 @@ LOG="${LOG:-$M7/seed_chain.log}"
 exec >>"$LOG" 2>&1
 echo "[finish_incr] start $(TZ=Asia/Shanghai date)"
 
+"$PY" -c "from pilot.credits_schedule import maybe_wait_off_peak; maybe_wait_off_peak(lambda m: print(m, flush=True))" 2>/dev/null || true
+
 set -a
 # shellcheck source=/dev/null
 source "$ROOT/.env"

@@ -14,6 +14,7 @@ from data.lib.windows import D0_START, TASKS, daily_index
 from pilot.bank import FOLD_1_TRAIN, build_d1_windows, load_train_task
 from pilot.runner import paired_budget_reached, parse_t1
 from pilot.archive import archive_completed_runs
+from pilot.credits_schedule import is_off_peak_cst
 from pilot.stats import (
     cluster_score_over_seeds,
     cluster_seed_sd,
