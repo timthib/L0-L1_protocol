@@ -20,8 +20,12 @@ source "$ROOT/.env"
 set +a
 cd "$WT"
 
-need_runner=0
-if ! "$PY" -m pilot.m7_preflight --summary "$SUMMARY" --archive "$ARCHIVE" --require-api 2>/dev/null; then
+until "$PY" -c "from pilot.m7_preflight import _check_api; _check_api(); print('SINGAPORE_OK')"; do
+  echo "[finish_incr] waiting for Singapore API $(TZ=Asia/Shanghai date)"
+  sleep 120
+done
+
+if ! "$PY" -m pilot.m7_preflight --summary "$SUMMARY" --archive "$ARCHIVE" 2>/dev/null; then
   echo "[finish_incr] archive not ready; trying rebuild_archive from preserved dirs"
   if "$PY" -m pilot.rebuild_archive "$M7"; then
     echo "[finish_incr] rebuild_archive ok"
