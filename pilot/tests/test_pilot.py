@@ -83,6 +83,14 @@ def test_cluster_score_and_seed_sd() -> None:
     assert math.isclose(cluster_seed_sd(tsc), expected_sd, abs_tol=1e-12)
 
 
+def test_off_peak_window_cst() -> None:
+    from datetime import datetime, timezone, timedelta
+
+    cst = timezone(timedelta(hours=8))
+    assert is_off_peak_cst(datetime(2026, 12, 5, 23, 0, tzinfo=cst))
+    assert not is_off_peak_cst(datetime(2026, 12, 5, 12, 0, tzinfo=cst))
+
+
 def test_archive_completed_runs_writes_manifest(tmp_path: Path) -> None:
   m7 = tmp_path / "m7-runs"
   arm_dir = m7 / "l0-r1" / "frameworks" / "fw_a"
