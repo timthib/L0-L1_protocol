@@ -1,0 +1,154 @@
+{
+  "fixture_marker": "SAMPLE-FIXTURE-8f3c1a9e",
+  "main": {
+    "gbm_s": 0.41,
+    "rows": [
+      {
+        "arm": "L0",
+        "j0": 0.18,
+        "failure_rate": 0.04,
+        "p": 0.22,
+        "log_gap_ratio": 0.44
+      },
+      {
+        "arm": "No feedback",
+        "j0": 0.11,
+        "failure_rate": 0.06,
+        "p": 0.09,
+        "log_gap_ratio": null,
+        "log_gap_note": "Left out: the tree does not beat seasonal naive by 5% MASE."
+      },
+      {
+        "arm": "Independent sampling",
+        "j0": 0.07,
+        "failure_rate": 0.08,
+        "p": 0.12,
+        "log_gap_ratio": 0.17
+      }
+    ]
+  },
+  "rq1": {
+    "clusters": [
+      {"cluster": "ARXIV", "d": 0.12},
+      {"cluster": "ENERGINET", "d": 0.04},
+      {"cluster": "GIOS", "d": -0.02},
+      {"cluster": "TREASURY", "d": 0.09},
+      {"cluster": "ZENODO", "d": 0.06},
+      {"cluster": "BFE", "d": 0.03},
+      {"cluster": "MUENCHEN_RAD", "d": 0.11},
+      {"cluster": "STACKEX", "d": -0.05},
+      {"cluster": "WATERINFO_VL", "d": 0.08},
+      {"cluster": "XVPCA", "d": 0.01},
+      {"cluster": "FLUNET", "d": 0.07},
+      {"cluster": "IRCEL", "d": 0.05},
+      {"cluster": "LYFT", "d": -0.03},
+      {"cluster": "RIVM", "d": 0.1},
+      {"cluster": "TOR", "d": 0.02}
+    ],
+    "mean": 0.045,
+    "cluster_bootstrap_95": {"low": -0.01, "high": 0.11},
+    "clusters_above_zero": 12,
+    "sign_flip_p": 0.08,
+    "two_level_bootstrap_95": {"low": -0.04, "high": 0.13},
+    "fold_means": [
+      {"fold": "1", "mean": 0.06},
+      {"fold": "2", "mean": -0.01},
+      {"fold": "3", "mean": 0.08}
+    ],
+    "unsettled": true,
+    "reading": "unresolved",
+    "secondary": {
+      "comparison": "L0 against no-feedback",
+      "p_holm": 0.27
+    }
+  },
+  "b7_upper": {
+    "rows": [
+      {
+        "comparison": "L0 against independent sampling",
+        "mean": 0.045,
+        "upper_95": 0.1
+      },
+      {
+        "comparison": "L0 against no-feedback",
+        "mean": 0.03,
+        "upper_95": 0.08
+      }
+    ]
+  },
+  "b7_overstatement": {
+    "from_tasks": [
+      {"arm": "L0", "election_minus_sealed": 0.09, "search_minus_sealed": 0.14},
+      {"arm": "No feedback", "election_minus_sealed": 0.05, "search_minus_sealed": 0.07},
+      {"arm": "Independent sampling", "election_minus_sealed": 0.06, "search_minus_sealed": 0.08}
+    ],
+    "arm_gap": {"naive": 0.12, "sealed": 0.045},
+    "period_gap": [
+      {"arm": "L0", "net_of_gbm": 0.03},
+      {"arm": "No feedback", "net_of_gbm": 0.02},
+      {"arm": "Independent sampling", "net_of_gbm": 0.025}
+    ]
+  },
+  "rq4": {
+    "points": [
+      {"c": "1", "l0": 0.04, "no_feedback": 0.05},
+      {"c": "2", "l0": 0.08, "no_feedback": 0.06},
+      {"c": "3", "l0": 0.12, "no_feedback": 0.07},
+      {"c": "4", "l0": 0.15, "no_feedback": 0.07},
+      {"c": "5", "l0": 0.18, "no_feedback": 0.08}
+    ],
+    "runs_fewer_than_5": 3
+  },
+  "rq2": {
+    "pi": 0.63,
+    "optimism_mean": 0.08,
+    "optimism_spread": 0.11,
+    "optimism_interval": {"low": 0.01, "high": 0.16},
+    "election_gap_diff": [0.02, -0.01, 0.04, 0.0, 0.03]
+  },
+  "rq3": {
+    "overfit_train": 0.1,
+    "overfit_election": 0.04,
+    "feedback_gap": [
+      {"c": "1", "l0": 0.02, "no_feedback": 0.02},
+      {"c": "2", "l0": 0.04, "no_feedback": 0.02},
+      {"c": "3", "l0": 0.07, "no_feedback": 0.03},
+      {"c": "4", "l0": 0.09, "no_feedback": 0.03},
+      {"c": "5", "l0": 0.12, "no_feedback": 0.03}
+    ]
+  },
+  "diversity": {
+    "distance": [
+      {"arm": "L0", "mean_pairwise": 0.42},
+      {"arm": "No feedback", "mean_pairwise": 0.37},
+      {"arm": "Independent sampling", "mean_pairwise": 0.21}
+    ],
+    "distance_by_iteration": [
+      {"arm": "L0", "iteration": "1", "mean_pairwise": 0.48},
+      {"arm": "L0", "iteration": "2", "mean_pairwise": 0.4},
+      {"arm": "No feedback", "iteration": "1", "mean_pairwise": 0.39},
+      {"arm": "No feedback", "iteration": "2", "mean_pairwise": 0.35}
+    ],
+    "families": [
+      {"arm": "L0", "count": 6},
+      {"arm": "No feedback", "count": 5},
+      {"arm": "Independent sampling", "count": 3}
+    ]
+  },
+  "sensitivity_1_5": {
+    "gbm_s": 0.41,
+    "rows": [
+      {"arm": "L0", "j0": 0.16, "failure_rate": 0.04, "p": 0.2, "log_gap_ratio": 0.39},
+      {"arm": "No feedback", "j0": 0.09, "failure_rate": 0.06, "p": 0.08, "log_gap_ratio": 0.22},
+      {"arm": "Independent sampling", "j0": 0.05, "failure_rate": 0.08, "p": 0.1, "log_gap_ratio": 0.12}
+    ]
+  },
+  "sensitivity_4": {
+    "gbm_s": 0.41,
+    "rows": [
+      {"arm": "L0", "j0": 0.21, "failure_rate": 0.04, "p": 0.25, "log_gap_ratio": 0.51},
+      {"arm": "No feedback", "j0": 0.13, "failure_rate": 0.06, "p": 0.11, "log_gap_ratio": 0.32},
+      {"arm": "Independent sampling", "j0": 0.09, "failure_rate": 0.08, "p": 0.14, "log_gap_ratio": 0.22}
+    ]
+  }
+}

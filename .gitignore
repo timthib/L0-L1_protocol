@@ -102,6 +102,15 @@ Desktop.ini
 *.sublime-project
 *.sublime-workspace
 
+# Monitor. The two feeds are copied in by a later laptop deploy.
+# They are absent from the first git tree.
+.vercel/
+monitor/.vercel/
+monitor/data/live.json
+monitor/data/results.json
+monitor/node_modules/
+monitor/dist/
+
 # Logs & temp
 *.log
 logs/
