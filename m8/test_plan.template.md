@@ -1,187 +1,238 @@
 # Test plan (M8), version {{PLAN_VERSION}}
 
-This file is rendered from `m8/test_plan.template.md` by `python -m m8.render`, then hashed by
-`python -m m8.hash_plan`. After the hash, nothing in it changes. A change is a new version and a
-line in `experiment_design/deviations_log_910b.md`. `methodology.md` is the reference. Where this
-file is shorter, the methodology wins. Where they disagree, this file is wrong and must be
+**What this file is.** The list of every choice that can touch the final test, written down before the
+search starts and then hashed. After the hash nobody can change a metric, a test, an arm, R or S
+because of what the results look like. A reviewer checks the hash against this text. `methodology.md`
+explains every rule. This file only fixes the values. If they disagree, this file is wrong and is
 re-rendered before the hash.
 
-Every double-brace slot must be filled before hashing. `m8.hash_plan` refuses a file that still holds
-one. Lines that start with `> OPEN` are open questions that block the hash. They are listed in
-`m8/OPEN_QUESTIONS.md`, and the renderer refuses to write the plan while one is still here.
+**How it is produced.** `python -m m8.render` fills the double-brace slots from the final M7 pilot summary and
+from Tim's confirmation of S. `python -m m8.hash_plan lock` hashes it. A line that starts with
+`> OPEN` is a decision still to make. The renderer refuses to produce the final plan while one is left.
 
 ## 0. Sign-off
 
 | Item | Value |
 | --- | --- |
-| S confirmed by Tim | {{S_CONFIRMED_BY}} at {{S_CONFIRMED_AT}} |
-| Methodology commit | `{{METHODOLOGY_COMMIT}}` (tag `methodology-v1`: {{METHODOLOGY_TAG_STATUS}}) |
-| Search start (planned) | {{SEARCH_START}} |
-| Study end | 19 Dec 2026 (unchanged) |
+| Final S confirmed by Tim | {{S_CONFIRMED_BY}}, {{S_CONFIRMED_AT}} |
+| Methodology | `methodology.md` at commit `{{METHODOLOGY_COMMIT}}`, SHA-256 `{{METHODOLOGY_SHA256}}` |
+| Planned search start | {{SEARCH_START}} |
+| Study end | 19 Dec 2026, unchanged |
 
-## 1. Arms, runs, seeds, iterations
+## 1. Arms, runs and seeds
 
-| Quantity | Value | Source |
-| --- | --- | --- |
-| Arms | L0 with feedback; no-feedback; independent sampling. ADAS is out. | B.1 |
-| Folds | 3 (table in section 2) | B.2 |
-| R, runs per arm per fold | **{{R}}** | M7 gates + wall fit, section 6 |
-| S, seeds per evaluation | **{{S}}**, seeds {{SEEDS}} | M7 seed gate, section 6 |
-| I, provisioned outer iterations | 10 | B.6 |
-| n, frameworks per iteration | chosen by L0, 2 to 6 (planning value 4) | agents' interface |
-| T_1, L1 inner iterations | chosen by L0, 6 to 20 | agents' interface |
-| n_E, hand-over size | 4 | B.6 |
-| Search runs N = 3 · 3 · R | {{N_RUNS}} | B.6 |
-| Search L1 runs L = 1980 · S · R | {{L_SEARCH}} | B.6 |
+The experiment compares ways of producing forecasting frameworks under the same budget. Each way is
+an arm. Each arm is repeated R times in each of 3 folds, because one search run is noisy (B.6).
 
-Runs are paired by shared seeds: in run r of a fold, the three arms use the same seed list.
-Independent sampling spends what the paired L0 run spent, on each of the three resources.
+| Quantity | Value |
+| --- | --- |
+| Arms | **L0 with feedback** (the method); **no-feedback** (same agent, scores removed: the mechanism control); **independent sampling** (fresh frameworks from the same prompt until L0's spend is reached: the primary comparator). ADAS is not run. |
+| Folds | 3 (section 2) |
+| R, runs per arm per fold | **{{R}}** |
+| S, seeds per evaluation | **{{S}}** |
+| I, outer iterations provisioned | 10 (L0 may stop early, never later) |
+| n, frameworks per iteration | chosen by L0, between 2 and 6 |
+| T_1, L1 inner iterations | chosen by L0, between 6 and 20 |
+| n_E, frameworks handed over to election | 4 |
+| Search runs, 3 arms × 3 folds × R | {{N_RUNS}} |
+| Search L1 runs, 1980 × S × R | {{L_SEARCH}} |
 
-> OPEN Q-M8-SEEDS: do all R runs reuse the same seed list ({{SEEDS}}), as the pilot did, or does run r get its own seeds? The pilot and `pilot/stats.py` assume one shared list.
+**Seeds.** Each run has its own seeds. The three arms of the same run share them, so the
+comparison inside a run is paired. Seed number k of run r in fold f is
 
-## 2. Folds, groups, tasks
+    seed = 1000 · fold + 100 · run + k,  k = 1 … S
 
-Clusters and groups: `clusters_assigment/cluster_assignment.json`, SHA-256 `{{CLUSTER_ASSIGNMENT_SHA256}}`
-(methodology B.2a records `ab2ac6b46270027ca00dceb9b0f21f595114ac8294b950e1f8627629722b6654`).
+For example, fold 2, run 3, seed 4 is 2304. The test phase re-runs a run's elected frameworks with
+that run's seeds. HW-1, which has no runs, uses seeds 9001 … 9000 + S. GBM uses seed 0. The pilot's
+seeds (101 … 606) are not reused. The LLM accepts a seed only on a best-effort basis, so a seed fixes
+the order of calls, not identical text.
+
+**Budget matching.** Every arm has the same caps. Independent sampling stops when it has spent what
+its paired L0 run spent, on each of the three resources separately. L0 and no-feedback share the
+iteration cap I.
+
+## 2. Folds and clusters
+
+Why: the claim is about data sources the search never saw, so a whole source (a cluster) sits in
+one role per fold, and every cluster is a test cluster exactly once.
+
+Assignment: `clusters_assigment/cluster_assignment.json`, SHA-256 `{{CLUSTER_ASSIGNMENT_SHA256}}`.
 
 - A = ARXIV, ENERGINET, GIOS, TREASURY, ZENODO
 - B = BFE, MUENCHEN_RAD, STACKEX, WATERINFO_VL, XVPCA
 - C = FLUNET, IRCEL, LYFT, RIVM, TOR
 
-| Fold | T_train | T_eval | T_test |
+| Fold | Search (T_train) | Election (T_eval) | Test (T_test) |
 | --- | --- | --- | --- |
 | 1 | A | B | C |
 | 2 | B | C | A |
 | 3 | C | A | B |
 
-Each fold is a separate copy of the experiment. No framework, log or memory passes between folds.
-One series per cluster, so |g| = 1.
+Each fold is a separate experiment. No framework, log or memory passes between folds. Each cluster
+holds one series. The drop list is empty: all 15 tasks are kept (M2). There is one declared
+disruption period: FLUNET 2020-W10 to 2021-W26. It is history only and never scored.
 
-Drop list: empty. All 15 tasks kept (M2, `54b297d`). Declared disruption periods: FLUNET
-2020-W10 to 2021-W26, not scored, kept as history.
+## 3. Data windows and season lengths
 
-## 3. Windows, origins, season lengths
+Each series' D1 is cut in time order into D1_train / D1_eval / D1_sel / D1_score (50 / 20 / 15 / 15 %),
+with a gap of one horizon H between windows. D1_train and D1_eval are for L1. D1_sel and D1_score
+are for the harness only. D0 (1 Jul 2025 – 30 Jun 2026, 12 monthly origins) is for the test phase
+only. Nobody sees a D0 number before then, and only Tim sees D0.
 
-D1 = D1_train / D1_eval / D1_sel / D1_score at 50 / 20 / 15 / 15 %, gap H between windows. D0 is
-2025-07-01 to 2026-06-30, 12 origins, every task. Windows and origin counts:
-`data/spec/windows.json`, SHA-256 `{{WINDOWS_SPEC_SHA256}}`.
-
-| Frequency | H | Stride | m (MASE) |
+| Frequency | H | Origin stride | m, MASE season |
 | --- | --- | --- | --- |
-| Hourly (ENERGINET, IRCEL, RIVM, GIOS, XVPCA) | 24 | 120 h, origins at 00:00 | 24 |
-| Daily (STACKEX, ARXIV, TOR, ZENODO, LYFT, MUENCHEN_RAD, WATERINFO_VL) | 7 | 7 days | 7 |
-| Business-daily (TREASURY) | 5 | 5 business days | 5 |
-| Weekly (BFE, FLUNET) | 4 | 4 weeks | 52, or 1 if history < 3 · 52 |
+| Hourly: ENERGINET, IRCEL, RIVM, GIOS, XVPCA | 24 | 120 h, at 00:00 | 24 |
+| Daily: STACKEX, ARXIV, TOR, ZENODO, LYFT, MUENCHEN_RAD, WATERINFO_VL | 7 | 7 days | 7 |
+| Business-daily: TREASURY | 5 | 5 business days | 5 |
+| Weekly: BFE, FLUNET | 4 | 4 weeks | 52, or 1 if history < 3 × 52 |
 
-MASE scale: in-sample MAE of seasonal naive on D1_train. Below 1e-8: m = 1. Still below: drop.
+- Window code: `data/lib/`, SHA-256 `{{WINDOWS_CODE_SHA256}}`.
+- Window spec and origin counts: `data/spec/windows.json`, SHA-256 `{{WINDOWS_SPEC_SHA256}}`.
+- Data snapshot manifest: SHA-256 `{{DATA_MANIFEST_SHA256}}`.
 
-Data snapshot manifest SHA-256: `{{DATA_MANIFEST_SHA256}}` (M2 records
-`315573808b08713be8f8bf92593f9a76f4ddf8d617ec05b949a5e854bd736594`).
+## 4. Budget per L1 run and per search run
 
-## 4. Budget and limits
+Why: every score is conditional on the budget, and the arms are compared at equal cost.
 
-| Per L1 run | Cap |
+| Per L1 run (one framework, one task, one seed) | Cap |
 | --- | --- |
 | LLM tokens | 62000 |
 | GPU-seconds | 72 |
 | CPU core-seconds | 1306 |
-| Wall-clock hang guard (not a cost) | 380.218 s |
-| CPU allotment, memory | 2 cores, 4 GB |
-| Tool calls per L1 iteration | 30 |
-| Model fit | 10 min |
+| Hang guard, wall-clock (catches hangs; not a cost) | 380.218 s |
+| CPU cores and memory | 2 cores, 4 GB |
+| Tool calls per L1 iteration; time per model fit | 30; 10 min |
 
-B_run, all arms: 41020000 tokens, 47520 GPU-seconds, 861960 CPU core-seconds (660 L1 runs at
-n = n_E = 4 plus 100000 L0 tokens). L0's cost cap guarantees at least 5 outer iterations.
+**B_run, the cap for one whole search run**, is the per-L1 caps times the L1 runs one search run
+needs, plus 100000 L0 tokens. One run needs 220 × S L1 runs: 10 iterations × 4 frameworks × S × 5
+tasks for the search, plus 4 handed-over frameworks × S × 5 tasks for the election. At S = {{S}}
+that is {{L1_PER_RUN}} L1 runs, so B_run = {{B_RUN_TOKENS}} tokens, {{B_RUN_GPU}} GPU-seconds and
+{{B_RUN_CPU}} CPU core-seconds. The M6 value (41020000 tokens) is the same formula at S = 3.
+B_run scales with S because every framework is evaluated on S seeds.
 
-> OPEN Q-M8-BRUN-S: B_run was sized at S = 3 (660 L1 runs = 10·4·3·5 + 4·3·5). At S = {{S}} one run needs 220 · S L1 runs = {{L1_PER_RUN}}. Does B_run scale with S ({{B_RUN_TOKENS_AT_S}} tokens), or stay fixed? Methodology 4 Dec says L1 load "multiplies by S/3", which suggests it scales.
+## 5. The LLM, the environment, and what is pinned
 
-## 5. LLM, environment, references
+- Model: `deepseek-v4-flash-0731`, on Alibaba Model Studio, through the Singapore endpoint
+  `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` only. L0 and L1, every arm. Temperature 0.7.
+- Training cutoff, in DeepSeek's words: "some data collected approximately no later than May 2025"
+  (https://cdn.deepseek.com/policies/DeepSeek_Template_for_the_Public_Summary_of_Training_Content_for_GeneralPurpose_AI_model.pdf).
+  That is before D0 starts on 2025-07-01, as the seal requires.
+- Shared starting context, the same text for all three arms: `agents/context.py`, SHA-256 `{{STARTING_CONTEXT_SHA256}}`.
+- Python environment: lock file `{{ENV_LOCK_PATH}}`, SHA-256 `{{ENV_LOCK_SHA256}}`.
 
-- Pinned model: `deepseek-v4-flash-0731`, Alibaba Model Studio, **Singapore** endpoint
-  `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` only, via the loopback gateway.
-- Training cutoff, official wording: "some data collected approximately no later than May 2025".
-  Source: https://cdn.deepseek.com/policies/DeepSeek_Template_for_the_Public_Summary_of_Training_Content_for_GeneralPurpose_AI_model.pdf
-  Cutoff strictly before D0 start (2025-07-01): yes.
-- Temperature 0.7 for L0 and L1, every arm. Each call carries a seed, best effort.
-- Shared starting context: `agents/context.py`, SHA-256 `{{STARTING_CONTEXT_SHA256}}`.
-- Environment lock file: `{{ENV_LOCK_PATH}}`, SHA-256 `{{ENV_LOCK_SHA256}}`.
+**Two hashes, two moments.**
+1. *This plan's hash (M8)* pins what defines the test: this file, `methodology.md`, the analysis
+   code, the harness (scoring, selection, checks, budget, HW-1, GBM), the starting context, the
+   cluster assignment, the window code and spec, the data manifest and the environment lock.
+2. *The launch lock (M9, written when the search starts)* pins the code that runs the search: the
+   agents, the arm drivers, the experiment runner, the L1 entry point, the LLM gateway and the data
+   loaders. The search stops if any of it changes. A fix during the search is a deviation, logged
+   with its hash.
 
-> OPEN Q-M8-ENVLOCK: methodology requires a hashed conda lock file for the pinned environment (`arf` on nics). None is in the repository. Who exports it (`conda list --explicit --md5` as the harness user) and where is it stored?
+Not pinned: the status monitor (read-only) and the M8 tooling.
 
-## 6. Sizing from M7 (pilot, Fold 1 T_train, discarded afterwards)
+## 6. Sizing, from the M7 pilot
+
+Why: the pilot measured how noisy the study is. The plan may start only when both noise gates pass
+at the S and R written here. Neither gate is waived. R is not lowered to pay for S.
+
+The pilot ran on Fold 1 T_train only, was scored on T_train only, and is discarded.
 
 | Quantity | Value |
 | --- | --- |
-| S measured | {{S}} (seeds {{SEEDS}}) |
-| σ_Δ | {{SIGMA_DELTA}} |
-| MDE = 0.65 · σ_Δ | {{MDE}} |
-| MDE / 2 | {{MDE_HALF}} |
-| SD_seed | {{SD_SEED}} → seed gate **{{SEED_GATE}}** |
+| Seeds measured | {{PILOT_SEEDS}} (S = {{S}}) |
+| σ_Δ, spread of the paired cluster differences | {{SIGMA_DELTA}} |
+| MDE = 0.65 × σ_Δ, smallest effect 15 clusters can detect | {{MDE}} |
+| Gate threshold, MDE / 2 | {{MDE_HALF}} |
+| SD_seed | {{SD_SEED}}, so the seed gate **{{SEED_GATE}}** |
 | SD_run | {{SD_RUN}} |
-| SD_run / √R at R = {{R}} | {{SD_RUN_OVER_SQRT_R}} → run gate **{{RUN_GATE}}** |
+| SD_run / √R at R = {{R}} | {{SD_RUN_OVER_SQRT_R}}, so the run gate **{{RUN_GATE}}** |
 | Smallest R that passes the run gate | {{R_MIN_RUN_GATE}} |
-| Largest R that fits the wall at S = {{S}} | {{R_WALL_FIT}} (start {{SEARCH_START}}, per-L1 wall {{PER_L1_WALL_S}} s, 35 parallel) |
-| Signal reading | {{SIGNAL_READING}} (between-framework / across-seed J_sel spread ratio {{SIGNAL_RATIO}}) |
+| Largest R that finishes by 19 Dec at S = {{S}} | {{R_WALL_FIT}} |
+| Signal reading | {{SIGNAL_READING}} (spread between frameworks / spread across seeds = {{SIGNAL_RATIO}}) |
 
-R rule: target R = 8. If 8 does not fit the wall, the largest R that fits, floor 3, and never below
-the smallest R that passes the run gate. Neither gate is waived. R is not lowered to pay for S.
+**How R is chosen.** The target is R = 8. If 8 cannot finish by 19 Dec, R is the largest that can,
+floor 3. R is never below the smallest R that passes the run gate. The run gate is checked at the R
+written here, not at the pilot's planning value. If no R satisfies both, the plan is not hashed and
+Tim decides.
 
-The run gate is evaluated **at the hashed R**, not at the pilot's planned R = 8.
+**How "finishes by 19 Dec" is computed.** 35 L1 inner loops at once (the API limit measured in M1).
+Scoring runs in its own CPU slots, outside those 35 ({{SCORING_PARALLEL}} at once). Per-run times
+come from the pilot: {{TIMING_SOURCE}}.
 
-If the signal reading is `null_rq1_expected_b7_2_leads`, the plan is hashed as written, a null
-RQ1 is expected, and B.7 (2) leads the paper. This line is fixed before D0.
+**Signal.** If the reading is `null_rq1_expected_b7_2_leads`, the plan proceeds as written. A null
+RQ1 is expected, and the measured overstatement of a naive evaluation (B.7 (2)) leads the paper.
+This is recorded here, before D0.
 
-## 7. Scoring and checks
+> OPEN Q-M8-SCORING (Tim): the pilot scored each L1 run's checkpoints with its final model, not with the best model so far on D1_sel at each checkpoint. The numbers above were measured that way. Recommendation: accept them for sizing and log this as a deviation. Rescoring would need new L1 runs, because the pilot did not keep each iteration's model. The search itself uses the protocol rule (section 7).
 
-- s(m; w) = −log(MASE(m; w) / MASE(seasonal naive; w)).
-- Failure value −log 2. Sensitivities in the appendix: −log 1.5 and −log 4.
-- Selection best so far on D1_sel at each checkpoint; scoring on D1_score (protocol), D0 (test
-  phase). Checkpoints: first, last and 3 evenly spaced L1 iterations, t_j = 1 + round(j(K−1)/4),
-  halves up; every iteration when K < 5.
-- J_sel: mean over tasks of the median over seeds of the mean over checkpoints.
-- Ties within 1e-6: lower evaluation cost, then earlier framework (iteration, position).
-- Harness checks before D1_score: validity, 5% reproducibility on D1_sel, leakage.
-- Harness code: `harness/` tree SHA-256 `{{HARNESS_TREE_SHA256}}`.
+## 7. How a framework is scored
 
-> OPEN Q-M8-SCORING: the pilot scored every checkpoint with the L1 run's final passing model (`pilot/runner.py::score_l1_checkpoints`), not best so far per checkpoint. M7's σ_Δ, SD_seed and SD_run were measured under that shortcut. The search must use the protocol rule. Does Tim accept pilot sizing under the shortcut, or want a rescore of the archive?
+- Score of model m on window w: s = −log(MASE(m) / MASE(seasonal naive)). 0 = seasonal naive,
+  positive = better.
+- A failed model scores −log 2. The appendix repeats the analysis with −log 1.5 and −log 4.
+- Checkpoints: the first, the last and 3 evenly spaced L1 iterations (every iteration if fewer than 5).
+- At each checkpoint, the harness takes every model built so far, picks the best on D1_sel, and
+  scores that model on D1_score (best so far). With no valid model yet, the checkpoint scores −log 2.
+- J_sel of a framework: mean over tasks of (median over seeds of (mean over checkpoints)).
+- Ties within 1e-6 go to the lower evaluation cost, then the earlier framework.
+- Before a model's D1_score counts, the harness checks: valid output; re-run error within 5% on D1_sel;
+  no leakage.
+- Hand-over: each run sends its 4 best frameworks by J_sel on T_train, over all iterations. The same
+  rule applies to every arm. Election: the best of those 4 by J_sel on T_eval, after full L1 runs on
+  T_eval with S seeds.
+- Harness code: `harness/`, SHA-256 `{{HARNESS_TREE_SHA256}}`.
 
-## 8. References
+## 8. Reference points (descriptive, not tests)
 
-- Gradient boosting: LightGBM, direct per step, L1 loss, seed 0. Lags 1, 2, 3, m, 2m (+168
-  hourly). Calendar and Fourier terms as in B.1. Grid: num_leaves {15, 31}, learning_rate
-  {0.05, 0.1}, n_estimators {200, 500}; min_child_samples 20, subsample 0.8, colsample 0.8.
-  Pick on D1_eval; ties to fewer trees, lower rate, fewer leaves. Log-gap ratio only where
-  e(GBM) ≤ 0.95 e(base). `harness/gbm.py` SHA-256 `{{GBM_SHA256}}`.
-- HW-1: `harness/hw1.py` SHA-256 `{{HW1_SHA256}}` (M3 records
-  `35839c6a52a3632060670dbaf9c409c7e9cc1d46e3b2684012e679d054c7c8cf`). Test phase only, S seeds.
+- **Gradient boosting (GBM).** LightGBM, one model per horizon step, L1 loss, seed 0.
+  - Lags 1, 2, 3, m, 2m, plus 168 for hourly series. The B.1 calendar and Fourier features.
+  - An 8-point grid (num_leaves 15 / 31, learning_rate 0.05 / 0.1, n_estimators 200 / 500), chosen on
+    D1_eval.
+  - Reported beside J_0. The share of the gap closed, s(framework) / s(GBM), only where the tree beats
+    seasonal naive by at least 5%.
+  - `harness/gbm.py`, SHA-256 `{{GBM_SHA256}}`.
+- **HW-1, no-search reference.** A hand-written framework a careful practitioner would write. Test
+  phase only. `harness/hw1.py`, SHA-256 `{{HW1_SHA256}}`.
 
-## 9. Metrics and statistics (RQ1 primary)
+## 9. The test and the statistics
 
-- Primary metric J_0: J_sel with D0 as the scoring window. Task value, cluster mean, unweighted
+- **Primary metric J_0:** J_sel with D0 as the scoring window. One value per cluster; the unweighted
   mean over the 15 clusters.
-- Secondary metric P: last checkpoint only, same aggregation. Beside J_0 in the main table. Not a
-  test.
-- **One primary comparison: L0 against independent sampling on J_0, one-sided, L0 higher.**
-  d(r, g) per run and cluster, D(g) = mean over runs.
-- Sign-flip over 2^15 = 32768 flips, one-sided; a zero D(g) stays in and contributes 0.
-- Cluster bootstrap, {{BOOTSTRAP_DRAWS}} draws, seed {{BOOTSTRAP_SEED}}, 95% interval.
-- Pre-registered check: two-level bootstrap (runs within fold, then clusters). If the sign-flip
-  passes and this interval includes 0, both are reported and RQ1 is not called settled.
-- Fold check: a pooled result whose folds disagree in sign is not a result.
-- Holm family: {{HOLM_FAMILY}} (secondary, same one-sided direction). The primary test is not in it.
-- B.7 (1): δ = log 1.05 ≈ 0.0488; read the one-sided 95% upper bound against δ.
-- B.7 (2): overstatement from tasks, of the arm gap, and from the period (Δ_time), with cluster
-  bootstrap intervals.
-- RQ4: J_0 of L1*(r, T(c)) at the 5 outer-iteration points, L0 and no-feedback. A plot, not tests.
-- RQ2, RQ3: diagnostics as in B.5. Not claims.
-- Diversity: framework token-Jaccard distance; model families from the fixed 9-family list.
+- **Secondary metric P:** the last checkpoint only, same aggregation. Shown beside J_0, not a test.
+- **The one primary comparison: L0 against independent sampling on J_0, one-sided, L0 higher.**
+  - For each run r and test cluster g: d(r, g) = J_0(L0's elected framework) − J_0(independent's
+    elected framework). Then D(g) = the mean over runs.
+  - Test: sign-flip over all 2^15 = 32768 sign patterns, one-sided. A cluster with D(g) = 0 counts as 0.
+  - Interval: cluster bootstrap, {{BOOTSTRAP_DRAWS}} draws (seed {{BOOTSTRAP_SEED}}), 95%.
+- **Checks beside the primary test** (fixed now, read later):
+  - A two-level bootstrap (runs within folds, then clusters). If the sign-flip passes but this interval
+    contains 0, both are reported and RQ1 is not called settled.
+  - If the three folds disagree in sign, the pooled result is not a result.
+- **Secondary comparison:** L0 against no-feedback, same direction, Holm-adjusted as the family
+  {{HOLM_FAMILY}}. The primary test is not in that family.
+- **Reported whatever RQ1 shows (B.7):**
+  1. The one-sided 95% upper bound of D against δ = log 1.05 (a 5% MASE gain): either "L0 wins",
+     "no gain of δ or more", or "unresolved".
+  2. How much a naive evaluation (on tasks or periods the search could reach) overstates each arm and
+     the gap between arms.
+- **Mechanism (RQ4):** J_0 of the framework that would have been elected after iterations 1..t, at 5
+  points, for L0 and no-feedback. A plot, not tests.
+- **Diagnostics (RQ2, RQ3):** election quality, optimism, overfit to training or election tasks. Not
+  claims.
+- **Diversity of what each arm tried** (descriptions, not tests; they never affect any choice):
+  1. Framework distance: 1 − Jaccard similarity of the code tokens of `framework.py` plus prompts.
+  2. Model families: each selected model is labelled after the run, from the estimator classes its
+     code uses, into one of 9 fixed families: naive / seasonal naive, exponential smoothing, ARIMA,
+     Theta, linear / ridge, tree boosting, neural network, ensemble, other.
+     *The list does not restrict L1.* L1 builds whatever it wants. The list only names the bins
+     used to count afterwards, so it is fixed now and cannot be tuned to make an arm look more
+     diverse. Hand-written models fall into "other".
+- Analysis code: `analysis/`, SHA-256 `{{ANALYSIS_TREE_SHA256}}`. Running this code is the analysis.
 
-> OPEN Q-M8-FAMILIES: the 9-family list for the diversity measure is "to confirm before M8" (milestones). `analysis/diagnostics.py` FAMILIES is what gets hashed. Confirm it.
+## 10. Test phase (once, after the search is frozen)
 
-Analysis code: `analysis/` tree SHA-256 `{{ANALYSIS_TREE_SHA256}}`. The hashed code is the analysis.
-
-## 10. Test phase (after the freeze, once)
-
-Elected L1*(r) and L1*(r, T(c)) of every arm, fold and run, fresh on their T_test tasks with S
-seeds and full budget; GBM and HW-1 on the same tasks; RQ3 re-runs on T_train and T_eval. D0 in
-one batch. Only Tim sees D0. No design change follows.
+Every run's elected framework, and the frameworks needed for the RQ4 points, are run fresh on that
+fold's test clusters with the run's S seeds and the full budget. GBM and HW-1 are run on the same
+tasks. The RQ3 re-runs on T_train and T_eval follow. All D0 scores are computed in one batch. Only
+Tim sees them, and no design change follows.

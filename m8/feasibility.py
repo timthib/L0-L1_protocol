@@ -121,15 +121,36 @@ def wall_fit(
     end: datetime = DEFAULT_END,
     per_l1_wall_s: float = PER_L1_WALL_S,
     parallel: int = PARALLEL,
+    scoring_parallel: int | None = None,
+    models_scored_per_l1: float = 1.0,
+    inner_wall_s: float = INNER_LOOP_WALL_S,
+    score_wall_s: float = MEAN_TASK_SCORE_WALL_S,
 ) -> WallResult:
-    """Search + test phase must finish between `start` and `end` at `parallel` L1 runs at once."""
+    """Search + test phase must finish between `start` and `end`.
+
+    Coupled (B.6, `scoring_parallel=None`): each L1 run holds one of the `parallel` LLM slots for
+    its inner loop and its scoring, `per_l1_wall_s` in total. This is what `pilot/runner.py` does.
+
+    Decoupled (`scoring_parallel=P`): the inner loop holds an LLM slot (INNER_LOOP_WALL_S); scoring
+    runs in P separate CPU slots (MEAN_TASK_SCORE_WALL_S per scored model, `models_scored_per_l1`
+    models per L1 run). The two pipelines overlap, so the wall is the slower of the two.
+    """
     if end <= start:
         raise ValueError("end must be after start")
-    search_h = search_l1_runs(s, r) * per_l1_wall_s / parallel / 3600.0
-    test_h = test_l1_runs(s, r) * per_l1_wall_s / parallel / 3600.0
+    runs_search, runs_test = search_l1_runs(s, r), test_l1_runs(s, r)
+    if scoring_parallel is None:
+        unit = per_l1_wall_s + (models_scored_per_l1 - 1.0) * score_wall_s
+        search_h = runs_search * unit / parallel / 3600.0
+        test_h = runs_test * unit / parallel / 3600.0
+    else:
+        def _h(n: float) -> float:
+            llm = n * inner_wall_s / parallel
+            score = n * models_scored_per_l1 * score_wall_s / scoring_parallel
+            return max(llm, score) / 3600.0
+        search_h, test_h = _h(runs_search), _h(runs_test)
     total = search_h + test_h
     available = (end - start).total_seconds() / 3600.0
-    cpu = (search_l1_runs(s, r) + test_l1_runs(s, r)) * CPU_PER_L1_CORE_S
+    cpu = (runs_search + runs_test) * (28.539 + 644.406 * models_scored_per_l1)
     cpu_avail = CORES * (end - start).total_seconds()
     return WallResult(
         s=s,
@@ -190,7 +211,9 @@ class Decision:
 
 
 def decide(summary: dict, *, start: datetime, end: datetime = DEFAULT_END,
-           per_l1_wall_s: float = PER_L1_WALL_S) -> Decision:
+           per_l1_wall_s: float = PER_L1_WALL_S, scoring_parallel: int | None = None,
+           models_scored_per_l1: float = 1.0, inner_wall_s: float = INNER_LOOP_WALL_S,
+           score_wall_s: float = MEAN_TASK_SCORE_WALL_S) -> Decision:
     """Smallest R >= the run-gate minimum that also fits; never below the floor; never waived.
 
     Returns ok=False (stop for Tim) when the seed gate fails, or when no R satisfies both the
@@ -203,7 +226,9 @@ def decide(summary: dict, *, start: datetime, end: datetime = DEFAULT_END,
     if not g_target.seed_gate_pass:
         return Decision(s, None, False, "seed gate fails at the measured S", g_target, None)
     r_need = max(R_FLOOR, g_target.r_min_for_run_gate)
-    kw = dict(start=start, end=end, per_l1_wall_s=per_l1_wall_s)
+    kw = dict(start=start, end=end, per_l1_wall_s=per_l1_wall_s,
+              scoring_parallel=scoring_parallel, models_scored_per_l1=models_scored_per_l1,
+              inner_wall_s=inner_wall_s, score_wall_s=score_wall_s)
     r_fit = largest_r_that_fits(s, **kw)
     if r_need > R_TARGET:
         return Decision(s, None, False,
@@ -232,23 +257,30 @@ def main() -> int:
     p.add_argument("--start", required=True, help="search start, ISO time; CST if no offset")
     p.add_argument("--end", default=DEFAULT_END.isoformat())
     p.add_argument("--per-l1-wall-s", type=float, default=PER_L1_WALL_S)
+    p.add_argument("--scoring-parallel", type=int, help="score in N CPU slots outside the LLM gate")
+    p.add_argument("--models-scored-per-l1", type=float, default=1.0)
+    p.add_argument("--inner-wall-s", type=float, default=INNER_LOOP_WALL_S)
+    p.add_argument("--score-wall-s", type=float, default=MEAN_TASK_SCORE_WALL_S)
     args = p.parse_args()
+    wkw = dict(per_l1_wall_s=args.per_l1_wall_s, scoring_parallel=args.scoring_parallel,
+               models_scored_per_l1=args.models_scored_per_l1,
+               inner_wall_s=args.inner_wall_s, score_wall_s=args.score_wall_s)
     summary = json.loads(args.summary.read_text(encoding="utf-8"))
     start, end = _parse_time(args.start), _parse_time(args.end)
     s = summary_s(summary)
     table = []
     for r in range(R_FLOOR, R_TARGET + 1):
         g = gates_at(summary["statistics"], s, r)
-        w = wall_fit(s, r, start=start, end=end, per_l1_wall_s=args.per_l1_wall_s)
+        w = wall_fit(s, r, start=start, end=end, **wkw)
         table.append({"r": r, "run_gate_pass": g.run_gate_pass,
                       "sd_run_over_sqrt_r": round(g.sd_run_over_sqrt_r, 4),
                       "total_hours": round(w.total_hours, 1), "fits": w.fits})
-    d = decide(summary, start=start, end=end, per_l1_wall_s=args.per_l1_wall_s)
+    d = decide(summary, start=start, end=end, **wkw)
     out = {
         "s": s,
         "seeds": summary_seeds(summary),
         "available_hours": round((end - start).total_seconds() / 3600.0, 1),
-        "per_l1_wall_s": args.per_l1_wall_s,
+        "wall_model": wkw,
         "by_r": table,
         "decision": {"ok": d.ok, "s": d.s, "r": d.r, "reason": d.reason,
                      "gates": asdict(d.gates) if d.gates else None,

@@ -33,9 +33,10 @@ class Ref:
     slot: str  # template slot that carries the hash
 
 
-# What the test plan pins by hash. Open question Q-M8-CODE-SCOPE: whether agents/, arms/ and the
-# experiment runner are also pinned.
+# M8 lock: what defines the test (what is measured, on which data, judged how). Changing any of
+# these after the hash changes the experiment, so it needs a new plan version and a deviation.
 REFERENCES: tuple[Ref, ...] = (
+    Ref("methodology", "methodology.md", "file", "METHODOLOGY_SHA256"),
     Ref("analysis", "analysis", "tree", "ANALYSIS_TREE_SHA256"),
     Ref("harness", "harness", "tree", "HARNESS_TREE_SHA256"),
     Ref("hw1", "harness/hw1.py", "file", "HW1_SHA256"),
@@ -43,7 +44,21 @@ REFERENCES: tuple[Ref, ...] = (
     Ref("starting_context", "agents/context.py", "file", "STARTING_CONTEXT_SHA256"),
     Ref("cluster_assignment", "clusters_assigment/cluster_assignment.json", "file",
         "CLUSTER_ASSIGNMENT_SHA256"),
+    Ref("windows_code", "data/lib", "tree", "WINDOWS_CODE_SHA256"),
     Ref("windows_spec", "data/spec/windows.json", "file", "WINDOWS_SPEC_SHA256"),
+)
+
+# Launch lock (written by experiment/runner.py when the search starts): the code that runs the
+# search. It may still be finished after the M8 hash, but not changed once the search has started.
+# Not pinned anywhere: monitor/ (read-only), m8/ tooling, docs, prompts.
+EXECUTION_REFERENCES: tuple[Ref, ...] = (
+    Ref("agents", "agents", "tree", ""),
+    Ref("arms", "arms", "tree", ""),
+    Ref("experiment", "experiment", "tree", ""),
+    Ref("pilot", "pilot", "tree", ""),
+    Ref("l1_entry", "smoke/agent_entry.py", "file", ""),
+    Ref("gateway", "setup/gateway/llm_gateway.py", "file", ""),
+    Ref("data_loaders", "data/sources", "tree", ""),
 )
 
 

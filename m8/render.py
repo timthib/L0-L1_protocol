@@ -68,6 +68,8 @@ def build_values(
     search_start: datetime,
     r: int | None = None,
     per_l1_wall_s: float = PER_L1_WALL_S,
+    wall_kw: dict | None = None,
+    timing_source: str | None = None,
     manifest_sha256: str | None = None,
     env_lock: Path | None = None,
     repo: Path = REPO,
@@ -81,7 +83,9 @@ def build_values(
         if not confirmed_by:
             raise RenderError("--confirmed-by is required: Tim confirms the final S")
     stats = summary["statistics"]
-    decision = decide(summary, start=search_start, per_l1_wall_s=per_l1_wall_s)
+    wall_kw = dict(wall_kw or {})
+    wall_kw.setdefault("per_l1_wall_s", per_l1_wall_s)
+    decision = decide(summary, start=search_start, **wall_kw)
     if r is None:
         r = decision.r
     if r is None:
@@ -93,7 +97,7 @@ def build_values(
     vals: dict[str, str] = {
         "PLAN_VERSION": PLAN_VERSION,
         "S": str(s),
-        "SEEDS": ", ".join(str(x) for x in summary_seeds(summary)),
+        "PILOT_SEEDS": ", ".join(str(x) for x in summary_seeds(summary)),
         "SIGMA_DELTA": _fmt(stats["sigma_delta"]),
         "MDE": _fmt(stats["mde"]),
         "MDE_HALF": _fmt(0.5 * float(stats["mde"])),
@@ -101,16 +105,21 @@ def build_values(
         "SD_RUN": _fmt(stats["sd_run"]),
         "SEARCH_START": search_start.isoformat(),
         "PER_L1_WALL_S": f"{per_l1_wall_s:.3f}",
-        "R_WALL_FIT": str(largest_r_that_fits(s, start=search_start, end=DEFAULT_END,
-                                              per_l1_wall_s=per_l1_wall_s)),
+        "R_WALL_FIT": str(largest_r_that_fits(s, start=search_start, end=DEFAULT_END, **wall_kw)),
         "L1_PER_RUN": str(220 * s),
-        "B_RUN_TOKENS_AT_S": str(220 * s * B_RUN_TOKENS_PER_L1 + L0_TOKENS),
+        "B_RUN_TOKENS": str(220 * s * B_RUN_TOKENS_PER_L1 + L0_TOKENS),
+        "B_RUN_GPU": str(220 * s * 72),
+        "B_RUN_CPU": str(220 * s * 1306),
+        "SCORING_PARALLEL": (str(wall_kw["scoring_parallel"]) if wall_kw.get("scoring_parallel")
+                             else "not separated: scoring holds an LLM slot, as in B.6"),
         "BOOTSTRAP_DRAWS": str(BOOTSTRAP_DRAWS),
         "BOOTSTRAP_SEED": str(BOOTSTRAP_SEED),
         "HOLM_FAMILY": ", ".join(HOLM_FAMILY),
         "METHODOLOGY_COMMIT": git_head(repo) or "unknown",
         "METHODOLOGY_TAG_STATUS": "exists" if git_tag_exists("methodology-v1", repo) else "missing",
     }
+    if timing_source:
+        vals["TIMING_SOURCE"] = timing_source
     signal = stats.get("signal") or {}
     vals["SIGNAL_READING"] = str(signal.get("reading", "unknown"))
     ratio = signal.get("ratio_jsel_rms")
@@ -162,6 +171,29 @@ def build_values(
     return vals
 
 
+def preview_values(repo: Path = REPO) -> dict[str, str]:
+    """Everything known before the pilot finishes. S and R stay letters; pilot numbers stay blank."""
+    vals = {
+        "PLAN_VERSION": PLAN_VERSION + " (preview)",
+        "S": "S", "R": "R",
+        "N_RUNS": "9 × R", "L_SEARCH": "1980 × S × R", "L1_PER_RUN": "220 × S",
+        "B_RUN_TOKENS": "62000 × 220 × S + 100000", "B_RUN_GPU": "72 × 220 × S",
+        "B_RUN_CPU": "1306 × 220 × S",
+        "BOOTSTRAP_DRAWS": str(BOOTSTRAP_DRAWS), "BOOTSTRAP_SEED": str(BOOTSTRAP_SEED),
+        "HOLM_FAMILY": ", ".join(HOLM_FAMILY),
+        "METHODOLOGY_COMMIT": git_head(repo) or "unknown",
+        "DATA_MANIFEST_SHA256": RECORDED["data_manifest"],
+    }
+    for ref in REFERENCES:
+        vals[ref.slot] = ref_sha256(ref, repo)
+    blank = ("S_CONFIRMED_BY S_CONFIRMED_AT SEARCH_START ENV_LOCK_PATH ENV_LOCK_SHA256 PILOT_SEEDS "
+             "SIGMA_DELTA MDE MDE_HALF SD_SEED SEED_GATE SD_RUN SD_RUN_OVER_SQRT_R RUN_GATE "
+             "R_MIN_RUN_GATE R_WALL_FIT SIGNAL_READING SIGNAL_RATIO SCORING_PARALLEL TIMING_SOURCE")
+    for name in blank.split():
+        vals[name] = "⟨" + name.lower().replace("_", " ") + "⟩"
+    return vals
+
+
 def fill(template: str, values: dict[str, str]) -> str:
     return SLOT_RE.sub(lambda m: values.get(m.group(1), m.group(0)), template)
 
@@ -187,19 +219,35 @@ def render(template: str, values: dict[str, str], *, draft: bool) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Render the M8 test plan from pilot_summary.json.")
-    p.add_argument("--summary", type=Path, required=True)
-    p.add_argument("--search-start", required=True, help="ISO time, CST if no offset")
+    p.add_argument("--summary", type=Path)
+    p.add_argument("--search-start", help="ISO time, CST if no offset")
+    p.add_argument("--preview", action="store_true",
+                   help="write m8/test_plan.PREVIEW.md with S and R as letters; no summary needed")
     p.add_argument("--s", type=int, help="final S as confirmed by Tim")
     p.add_argument("--confirmed-by")
     p.add_argument("--confirmed-at")
     p.add_argument("--r", type=int, help="override R (must pass both gates and fit)")
     p.add_argument("--per-l1-wall-s", type=float, default=PER_L1_WALL_S)
+    p.add_argument("--scoring-parallel", type=int)
+    p.add_argument("--inner-wall-s", type=float)
+    p.add_argument("--score-wall-s", type=float)
+    p.add_argument("--models-scored-per-l1", type=float, default=1.0)
+    p.add_argument("--timing-source", help="where the per-run times come from, one line")
     p.add_argument("--manifest-sha256")
     p.add_argument("--env-lock", type=Path)
     p.add_argument("--draft", action="store_true")
     p.add_argument("--out", type=Path)
     args = p.parse_args(argv)
 
+    if args.preview:
+        out = args.out or REPO / "m8" / "test_plan.PREVIEW.md"
+        text = fill(TEMPLATE.read_text(encoding="utf-8"), preview_values())
+        out.write_text("<!-- PREVIEW: not for hashing. ⟨...⟩ = filled after the pilot and Tim's "
+                       "confirmation. -->\n\n" + text, encoding="utf-8")
+        print(str(out))
+        return 0
+    if not args.summary or not args.search_start:
+        p.error("--summary and --search-start are required unless --preview")
     start = datetime.fromisoformat(args.search_start)
     if start.tzinfo is None:
         start = start.replace(tzinfo=CST)
@@ -209,6 +257,11 @@ def main(argv: list[str] | None = None) -> int:
             summary, s_confirmed=args.s, confirmed_by=args.confirmed_by,
             confirmed_at=args.confirmed_at, search_start=start, r=args.r,
             per_l1_wall_s=args.per_l1_wall_s, manifest_sha256=args.manifest_sha256,
+            wall_kw={k: v for k, v in dict(
+                scoring_parallel=args.scoring_parallel, inner_wall_s=args.inner_wall_s,
+                score_wall_s=args.score_wall_s, models_scored_per_l1=args.models_scored_per_l1,
+            ).items() if v is not None},
+            timing_source=args.timing_source,
             env_lock=args.env_lock, draft=args.draft,
         )
         text = render(TEMPLATE.read_text(encoding="utf-8"), values, draft=args.draft)

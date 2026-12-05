@@ -56,10 +56,10 @@ def _plan_checks(text: str) -> None:
 def _external_from_plan(text: str) -> dict[str, str]:
     """Data manifest and env lock hashes are named in the plan; they are not on this disk."""
     out = {}
-    m = re.search(r"Data snapshot manifest SHA-256: `([0-9a-f]{64})`", text)
+    m = re.search(r"Data snapshot manifest: SHA-256 `([0-9a-f]{64})`", text)
     if m:
         out["data_manifest_sha256"] = m.group(1)
-    m = re.search(r"Environment lock file: `([^`]+)`, SHA-256 `([0-9a-f]{64})`", text)
+    m = re.search(r"Python environment: lock file `([^`]+)`, SHA-256 `([0-9a-f]{64})`", text)
     if m:
         out["env_lock_path"] = m.group(1)
         out["env_lock_sha256"] = m.group(2)

@@ -27,9 +27,10 @@ from pathlib import Path
 
 from harness.selection import Candidate, elect, handover
 from m8.hash_plan import LOCK, LockError, verify_lock
-from m8.hashing import REPO
+from m8.hashing import EXECUTION_REFERENCES, REPO, canonical_json, git_head, reference_hashes, text_sha256
 
 PLAN = REPO / "m8" / "test_plan.md"
+LAUNCH_LOCK = REPO / "experiment" / "launch.lock.json"
 CLUSTERS = REPO / "clusters_assigment" / "cluster_assignment.json"
 SINGAPORE = "https://dashscope-intl.aliyuncs.com/"
 
@@ -48,8 +49,18 @@ class GuardError(RuntimeError):
 class PlanParams:
     r: int
     s: int
-    seeds: tuple[int, ...]
     test_plan_hash: str
+
+
+def run_seeds(fold: int, run_index: int, s: int) -> tuple[int, ...]:
+    """Each run has its own seeds (Tim, 5 Dec 2026); the three arms of a run share them.
+
+    seed = 1000 * fold + 100 * run + k, k = 1..S. Fold 2, run 3, seed 4 -> 2304. Unique for
+    R <= 9 and S <= 99, and disjoint from the pilot's 101..606.
+    """
+    if not (1 <= fold <= 3 and 1 <= run_index <= 9 and 1 <= s <= 99):
+        raise ValueError("seed rule covers folds 1-3, runs 1-9, S up to 99")
+    return tuple(1000 * fold + 100 * run_index + k for k in range(1, s + 1))
 
 
 @dataclass(frozen=True)
@@ -67,16 +78,14 @@ class RunJob:
 
 # --- guard -----------------------------------------------------------------------------------
 
-def _parse_plan(text: str) -> tuple[int, int, tuple[int, ...]]:
+def _parse_plan(text: str) -> tuple[int, int]:
     m_r = re.search(r"^\| R, runs per arm per fold \| \*\*(\d+)\*\*", text, re.MULTILINE)
-    m_s = re.search(r"^\| S, seeds per evaluation \| \*\*(\d+)\*\*, seeds ([0-9, ]+) \|", text, re.MULTILINE)
+    m_s = re.search(r"^\| S, seeds per evaluation \| \*\*(\d+)\*\*", text, re.MULTILINE)
     if not m_r or not m_s:
-        raise GuardError("could not read R, S and seeds from the hashed plan")
-    seeds = tuple(int(x) for x in m_s.group(2).replace(" ", "").split(",") if x)
-    s = int(m_s.group(1))
-    if len(seeds) != s:
-        raise GuardError(f"plan says S={s} but lists {len(seeds)} seeds")
-    return int(m_r.group(1)), s, seeds
+        raise GuardError("could not read R and S from the hashed plan")
+    if "seed = 1000 · fold + 100 · run + k" not in text:
+        raise GuardError("the hashed plan does not state the per-run seed rule this runner uses")
+    return int(m_r.group(1)), int(m_s.group(1))
 
 
 def check_endpoint(env: dict[str, str] | None = None) -> None:
@@ -97,8 +106,29 @@ def guard(plan: Path = PLAN, lock: Path = LOCK, repo: Path = REPO,
     if claimed != digest:
         raise GuardError("TEST_PLAN_HASH is unset or does not match m8/test_plan.lock.json")
     check_endpoint(env)
-    r, s, seeds = _parse_plan(plan.read_text(encoding="utf-8"))
-    return PlanParams(r=r, s=s, seeds=seeds, test_plan_hash=digest)
+    r, s = _parse_plan(plan.read_text(encoding="utf-8"))
+    return PlanParams(r=r, s=s, test_plan_hash=digest)
+
+
+def launch_lock(params: PlanParams, path: Path = LAUNCH_LOCK, repo: Path = REPO) -> str:
+    """Pin the code that runs the search, at search start; afterwards refuse any change.
+
+    The first call writes the lock (execution code hashes + TEST_PLAN_HASH). Every later call,
+    such as a restart after a crash, recomputes and compares. Returns the launch hash.
+    """
+    body = {"test_plan_hash": params.test_plan_hash,
+            "execution": reference_hashes(repo, EXECUTION_REFERENCES)}
+    digest = text_sha256(canonical_json(body))
+    if path.exists():
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        if stored.get("launch_hash") != digest:
+            changed = [k for k, v in body["execution"].items()
+                       if stored.get("body", {}).get("execution", {}).get(k, {}).get("sha256") != v["sha256"]]
+            raise GuardError(f"search code changed since launch: {changed or 'test plan hash'}")
+        return digest
+    path.write_text(json.dumps({"launch_hash": digest, "body": body, "git_commit": git_head(repo)},
+                               indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return digest
 
 
 # --- plan ------------------------------------------------------------------------------------
@@ -111,7 +141,7 @@ def load_groups(path: Path = CLUSTERS) -> dict[str, tuple[str, ...]]:
 def plan_jobs(params: PlanParams, groups: dict[str, tuple[str, ...]] | None = None) -> list[RunJob]:
     """Every (fold, run, arm). L0 is listed before its paired independent run.
 
-    Seeds: every run reuses the plan's seed list (open question Q-M8-SEEDS).
+    Seeds: `run_seeds(fold, run, S)`, shared by the three arms of that run.
     """
     groups = groups or load_groups()
     jobs: list[RunJob] = []
@@ -120,7 +150,7 @@ def plan_jobs(params: PlanParams, groups: dict[str, tuple[str, ...]] | None = No
             l0_id = f"m9-f{fold}-l0-r{r}"
             for arm in ARMS:
                 jobs.append(RunJob(
-                    fold=fold, arm=arm, run_index=r, seeds=params.seeds,
+                    fold=fold, arm=arm, run_index=r, seeds=run_seeds(fold, r, params.s),
                     t_train=groups[g_train], t_eval=groups[g_eval],
                     run_id=f"m9-f{fold}-{arm}-r{r}",
                     paired_with=l0_id if arm == "independent" else None,
@@ -161,6 +191,9 @@ Production execution is not wired. Missing before M9 can start:
 - the no-feedback arm in the outer loop (pilot/runner.py runs L0 and independent only);
 - steps 6-7: full T_1 x S runs of the n_E handed-over frameworks on T_eval, then the election;
 - best-so-far checkpoint scoring (pilot/checkpoint_fidelity.py) used by the search scorer;
+- scoring outside the 35 LLM slots, in its own CPU slots (pilot/runner.py holds an LLM slot
+  while it scores; see m8/feasibility.py, scoring_parallel);
+- `launch_lock()` called once all of the above exists, before the first run;
 - the run registry written for monitor/ and the RQ4 points L1*(r, T(c));
 - daily off-server copies (hashes, plan, registry index).
 """
@@ -184,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     jobs = plan_jobs(params)
     print(json.dumps({
         "test_plan_hash": params.test_plan_hash,
-        "r": params.r, "s": params.s, "seeds": list(params.seeds),
+        "r": params.r, "s": params.s,
         "runs": len(jobs), "l1_runs_planned": l1_run_count(params),
         "first_jobs": [asdict(j) for j in jobs[:3]],
     }, indent=2))

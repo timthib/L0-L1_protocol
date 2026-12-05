@@ -118,7 +118,8 @@ def _plan(repo: Path, tmp_path: Path) -> Path:
     env.write_text("@EXPLICIT\nhttps://example/numpy.conda#abc\n")
     vals = render.build_values(passing(s=4, sd_run=0.1), s_confirmed=4, confirmed_by="Tim",
                                confirmed_at="2026-12-05T09:00", search_start=START_5DEC,
-                               env_lock=env, repo=repo)
+                               env_lock=env, repo=repo, wall_kw={"scoring_parallel": 48},
+                               timing_source="pilot_summary.json, test fixture")
     template = "\n".join(line for line in render.TEMPLATE.read_text().splitlines()
                          if not line.startswith("> OPEN "))
     plan = repo / "m8" / "test_plan.md"
@@ -180,3 +181,25 @@ def test_tree_hash_ignores_caches(tmp_path):
     assert tree_sha256(d) == h
     (d / "b.py").write_text("")
     assert tree_sha256(d) != h
+
+
+def test_final_render_needs_a_timing_source(tmp_path):
+    env = tmp_path / "arf.lock"
+    env.write_text("@EXPLICIT\n")
+    vals = render.build_values(passing(s=4, sd_run=0.1), s_confirmed=4, confirmed_by="Tim",
+                               confirmed_at=None, search_start=START_5DEC, env_lock=env)
+    template = "\n".join(l for l in render.TEMPLATE.read_text().splitlines() if not l.startswith("> OPEN "))
+    with pytest.raises(render.RenderError, match="TIMING_SOURCE"):
+        render.render(template, vals, draft=False)
+
+
+def test_b_run_scales_with_s():
+    vals = render.build_values(passing(s=5, sd_run=0.1), s_confirmed=None, confirmed_by=None,
+                               confirmed_at=None, search_start=START_5DEC, draft=True)
+    assert vals["L1_PER_RUN"] == "1100" and vals["B_RUN_TOKENS"] == str(1100 * 62000 + 100000)
+
+
+def test_separate_scoring_slots_raise_the_r_that_fits():
+    coupled = largest_r_that_fits(5, start=START_5DEC)
+    decoupled = largest_r_that_fits(5, start=START_5DEC, scoring_parallel=48)
+    assert decoupled > coupled and decoupled == 8

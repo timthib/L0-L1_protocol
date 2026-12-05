@@ -26,7 +26,9 @@ re-checks the run gate at R = 8, 7 and 6, and shows the wall fit.
 $PY -m m8.feasibility --summary $ROOT/m7-runs/pilot_summary.json --start 2026-12-05T12:00
 ```
 
-This proposes R, or refuses and says why. Exit code 2 means stop for Tim.
+This proposes R, or refuses and says why. Exit code 2 means stop for Tim. Add
+`--scoring-parallel N --inner-wall-s X --score-wall-s Y` with the measured pilot timings
+(`python m8/pilot_timing.py --summary ...`) to size with scoring outside the LLM slots.
 
 ## 2. Tim confirms S (and settles `m8/OPEN_QUESTIONS.md`)
 
@@ -66,7 +68,8 @@ This is a dry run: it verifies the lock and the Singapore endpoint, and lists th
 | File | Role |
 | --- | --- |
 | `test_plan.template.md` | The plan with slots and `> OPEN` lines |
-| `test_plan.DRAFT.md` | Preview rendered from the initial S = 3 pilot; not for hashing |
+| `test_plan.PREVIEW.md` | The plan as it stands, S and R as letters (`python -m m8.render --preview`); not for hashing |
+| `pilot_timing.py` | Real per-run timings from the pilot summary, for the wall fit |
 | `OPEN_QUESTIONS.md` | What must be settled before the hash |
 | `feasibility.py` | Gates at (S, R), wall fit, proposed R |
 | `render.py`, `hash_plan.py`, `hashing.py` | Render, lock, verify |
