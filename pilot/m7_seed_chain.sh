@@ -47,7 +47,12 @@ if [[ -f "$ARCHIVE" ]]; then
 fi
 
 if [[ ! -f "$ARCHIVE" ]] || [[ "$("$PY" -c "import json; print(json.load(open('$ARCHIVE')).get('n_jobs',0))" 2>/dev/null)" -lt 1 ]]; then
-  echo "[seed_chain] no archive — rebuilding pilot (S=3) with --preserve-runs"
+  if [[ "${M7_ALLOW_FULL_REBUILD:-0}" != "1" ]]; then
+    echo "[seed_chain] FATAL: archive missing or empty — refusing full pilot (set M7_ALLOW_FULL_REBUILD=1 to override)"
+    echo "[seed_chain] Use pilot/m7_finish_then_incremental.sh or pilot.rebuild_archive after preserve-runs"
+    exit 1
+  fi
+  echo "[seed_chain] M7_ALLOW_FULL_REBUILD=1 — rebuilding pilot (S=3) with --preserve-runs"
   if [[ -f "$SUMMARY" ]]; then
     cp -a "$SUMMARY" "$M7/pilot_summary_s3_backup_$(date +%Y%m%dT%H%M%S).json"
   fi
