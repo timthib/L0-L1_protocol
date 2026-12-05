@@ -72,6 +72,8 @@ flowchart LR
 
 M1 and M2 run in parallel. M3 and M4 are the critical path: if they slip past 5 Dec, the smoke test eats into the 4-GPU window.
 
+**GPU access ends 25 Dec 2026 (recorded 5 Dec).** Every step that needs the lab machines (pilot seeds, M9 search, M11 test phase, and any rerun) must finish on the server by 25 Dec. After that date there is no GPU or lab CPU time. The freeze stays 19 Dec, so 20–25 Dec is the only slack for reruns. Copy the full registry off the server before 25 Dec.
+
 ---
 
 ## M0 · Freeze the method (28 Nov)
@@ -445,6 +447,7 @@ Intro, related work and method can be drafted during M9 from the methodology.
 | SD_seed or SD_run too large (M7) | Raise S or R by the budget formula; never waive a gate |
 | The sign-flip passes but the two-level bootstrap includes 0, or the folds disagree in sign | Report both; RQ1 is not called settled |
 | The provider announces retirement of the snapshot | Bring the test phase forward; it must use the same snapshot as the search |
+| A step slips past 19 Dec | Use 20–25 Dec only; GPU access ends 25 Dec 2026, so nothing that needs the server is planned after it |
 | Data loss on the server | Daily off-server copies of hashes, plan, snapshot and registry index; full registry at the freeze |
 
 ## Values still to confirm before M8
