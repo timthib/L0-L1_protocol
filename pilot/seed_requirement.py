@@ -211,8 +211,8 @@ def render_report(
         "- **No new LLM / gateway calls** and **no `seed_extend` GPU work** for this answer: the framework",
         "  **archive on cluster is empty** (`n_jobs=0`; winners not on disk), so empirical +1-seed L1",
         "  would fail preflight and would not be cheaper than a broken full re-archive.",
-        f        f"- Ran **bootstrap resampling** on **elected-winner frameworks only** (matches the selected",
-        f"  `SD_seed` path at S=3) for S=4…{max(bootstrap['pass_rate'])} and recomputed `seed_gate_pass`.",
+        f"- Ran **bootstrap resampling** on **elected-winner frameworks only** (matches the selected "
+        f"`SD_seed` path at S=3) for S=4…{max(bootstrap['pass_rate'])} and recomputed `seed_gate_pass`.",
         "",
         "## Observed gates at completed S",
         "",
