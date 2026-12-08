@@ -17,7 +17,7 @@ from pathlib import Path
 from harness.selection import j_sel
 
 from pilot.bank import FOLD_1_TRAIN
-from pilot.stats import MDE_FACTOR, compute_pilot_statistics
+from pilot.stats import MDE_FACTOR, compute_pilot_statistics, elect_on_train
 
 DEFAULT_SUMMARY = Path("m7-runs/pilot_summary.json")
 NEXT_SEED_IDS: tuple[int, ...] = (404, 505, 606, 707, 808, 909, 1001, 1102, 1203, 1304, 1405, 1506)
@@ -77,6 +77,24 @@ def expand_summary_to_s(summary: dict, target_s: int, rng: random.Random) -> dic
     return runs
 
 
+def winners_only_summary(summary: dict) -> dict:
+    """Shrink to elected frameworks per run (matches SD_seed selected path)."""
+    def _trim(runs: list[dict]) -> list[dict]:
+        out = []
+        for run in runs:
+            fws = run.get("frameworks") or []
+            if not fws:
+                continue
+            winner = elect_on_train(fws)
+            out.append({**run, "frameworks": [copy.deepcopy(winner)]})
+        return out
+
+    return {
+        "l0_runs": _trim(summary["l0_runs"]),
+        "independent_runs": _trim(summary["independent_runs"]),
+    }
+
+
 def observed_gates(summary: dict) -> dict:
     st = compute_pilot_statistics(summary["l0_runs"], summary["independent_runs"])
     return {
@@ -101,7 +119,10 @@ def bootstrap_seed_gate(
     s_max: int,
     n_boot: int,
     seed: int = 0,
+    winners_only: bool = True,
 ) -> dict:
+    if winners_only:
+        summary = winners_only_summary(summary)
     rng = random.Random(seed)
     base_s = len(_existing_seed_keys(summary["l0_runs"][0]["frameworks"][0]))
     s_min = max(s_min, base_s)
@@ -137,6 +158,7 @@ def bootstrap_seed_gate(
         "median_sd_seed": median_sd,
         "median_mde_half": median_mde_half,
         "recommended_s_80pct": recommended,
+        "winners_only": winners_only,
     }
 
 
@@ -189,8 +211,8 @@ def render_report(
         "- **No new LLM / gateway calls** and **no `seed_extend` GPU work** for this answer: the framework",
         "  **archive on cluster is empty** (`n_jobs=0`; winners not on disk), so empirical +1-seed L1",
         "  would fail preflight and would not be cheaper than a broken full re-archive.",
-        f"- Ran **bootstrap resampling** of existing per-seed checkpoints to simulate S=4…{max(bootstrap['pass_rate'])}",
-        "  and recomputed `seed_gate_pass` with the same `pilot.stats` gate logic.",
+        f        f"- Ran **bootstrap resampling** on **elected-winner frameworks only** (matches the selected",
+        f"  `SD_seed` path at S=3) for S=4…{max(bootstrap['pass_rate'])} and recomputed `seed_gate_pass`.",
         "",
         "## Observed gates at completed S",
         "",
@@ -280,6 +302,11 @@ def main() -> int:
     parser.add_argument("--json-out", type=Path, default=None)
     parser.add_argument("--md-out", type=Path, default=None)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--all-frameworks",
+        action="store_true",
+        help="bootstrap over every framework (slow; default is winners-only)",
+    )
     args = parser.parse_args()
 
     summary = json.loads(args.summary.read_text(encoding="utf-8"))
@@ -292,6 +319,7 @@ def main() -> int:
         s_max=args.s_max,
         n_boot=args.n_boot,
         seed=args.seed,
+        winners_only=not args.all_frameworks,
     )
     arch = None
     if args.archive_manifest and args.archive_manifest.is_file():
