@@ -191,6 +191,8 @@ def test_compute_pilot_statistics_gates_and_signal() -> None:
     assert res["s"] == 3
     assert math.isclose(res["mde"], 0.65 * res["sigma_delta"], rel_tol=1e-12)
     assert res["gates"]["seed_gate_pass"] is True
+    assert math.isclose(res["sd_seed_over_sqrt_s"], res["sd_seed"] / math.sqrt(3), rel_tol=1e-12)
+    assert res["gates"]["seed_gate_pass"] == (res["sd_seed_over_sqrt_s"] <= res["mde_half"])
     assert res["gates"]["run_gate_pass"] is True
     assert res["signal"]["clearly_larger"] is True
     assert res["signal"]["reading"] == "signal_above_seed_noise"
