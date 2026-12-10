@@ -114,6 +114,49 @@ def test_archive_completed_runs_writes_manifest(tmp_path: Path) -> None:
   assert manifest["n_jobs"] == 1
 
 
+def _make_run_dir(m7: Path) -> list[dict]:
+  from agents.frameworks import directory_hash
+
+  run_root = m7 / "l0-r1"
+  fw = run_root / "frameworks" / "fw_a"
+  fw.mkdir(parents=True)
+  (fw / "framework.py").write_text("def run(api, budget, seed):\n    return None\n", encoding="utf-8")
+  (fw / "config.yaml").write_text("t_1: 6\n", encoding="utf-8")
+  (fw / "prompts.md").write_text("p", encoding="utf-8")
+  (run_root / "registry").mkdir()
+  (run_root / "registry" / "entry.json").write_text("{}", encoding="utf-8")
+  (run_root / "work").mkdir()
+  return [{
+      "run_index": 1,
+      "frameworks": [{"name": "fw_a", "framework_hash": directory_hash(fw), "iteration": 1, "position": 1}],
+  }]
+
+
+def test_end_of_run_cleanup_keeps_frameworks_for_archive(tmp_path: Path) -> None:
+  """Regression: the end-of-run discard removed run_root, so the M7 archive was empty."""
+  from pilot.runner import _discard_run_scratch
+
+  m7 = tmp_path / "m7-runs"
+  l0 = _make_run_dir(m7)
+  _discard_run_scratch(m7 / "l0-r1")
+  assert not (m7 / "l0-r1" / "registry").exists()
+  assert not (m7 / "l0-r1" / "work").exists()
+  assert (m7 / "l0-r1" / "frameworks" / "fw_a" / "framework.py").exists()
+  archive_completed_runs(m7, l0, [])
+  manifest = json.loads((m7 / "archive" / "manifest.json").read_text(encoding="utf-8"))
+  assert manifest["n_jobs"] == 1
+
+
+def test_archive_fails_loudly_when_a_framework_is_missing(tmp_path: Path) -> None:
+  import shutil
+
+  m7 = tmp_path / "m7-runs"
+  l0 = _make_run_dir(m7)
+  shutil.rmtree(m7 / "l0-r1" / "frameworks")
+  with pytest.raises(RuntimeError, match="missing at archive time"):
+      archive_completed_runs(m7, l0, [])
+
+
 def test_compute_pilot_statistics_gates_and_signal() -> None:
     clusters = FOLD_1_TRAIN
 

@@ -727,7 +727,7 @@ $\mathrm{Tok_{L1}}$ is 30904, from the 3 Dec inner loop. $e$ is 0 GPU-minutes. T
 
 The container reports 8 RTX 3090 GPUs. `nproc` is 128, and the cgroup grants 128 cores (`cpu.max` is `max 100000`; `cpuset.cpus.effective` lists 128 CPUs). Search is 9–16 Dec (192 hours). The test phase is 17–18 Dec (48 hours). CPU is counted over 9–18 Dec, 110592000 core-seconds. Search L1 runs are $5940 \times R$. Test-phase L1 runs are $7000 \times R / 8$. One L1 run's wall in the LLM limit is the inner-loop wall, 193.803 s, plus the mean per-task scoring wall, 401.354 s. At 35 in parallel that is 168.3 search hours and 24.8 test hours at R = 6, and 196.4 search hours at R = 7. One L1 run's CPU is 28.539 core-seconds plus the mean per-task 644.406, which is 672.945. At R = 8 that is 36.7 million core-seconds. GPU-hours at the measured $e$ are 0, on 8 GPUs. CPU allows 8, the LLM wall allows 6, and the GPUs allow 8. The largest R that fits is 6. The end date does not move, and the plan is not re-hashed.
 
-> **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 0 GPU-hours at the measured $e$. The largest R that fits on this container is 6. The end date stays 19 Dec 2026.
+> **Budget.** Target $R = 8$, $S = 3$, $I = 10$, three arms. About 0 GPU-hours at the measured $e$. ~~The largest R that fits on this container is 6. The end date stays 19 Dec 2026.~~ Superseded 10 Dec 2026: the end date is 25 Dec 2026 and R = 8 is kept (see the settled note of 10 Dec below).
 
 Caps for one L1 run. A cap is twice the measured cost of one L1 run (one framework, one task, one seed). The GPU cap is twice the planning value, because the measured GPU time is 0 and a cap of 0 forbids every torch model. The wall-clock hang guard is three times the median per-task wall-clock from the instrumented 5-task score; it catches hangs and is not a cost.
 
@@ -740,7 +740,7 @@ Caps for one L1 run. A cap is twice the measured cost of one L1 run (one framewo
 
 B_run is those per-L1 caps times 660 L1 runs, at n = n_E = 4: 10 · 4 · 3 · 5 + 4 · 3 · 5. Add 100000 L0 tokens. B_run is 41020000 tokens, 47520 GPU-seconds, and 861960 CPU core-seconds. n_E stays 4.
 
-**Compute and schedule.** Everything runs in one LXC container with RTX 3090 GPUs on the NICS-EFC cluster (10.1.3.43): one GPU until 6 December 2026, four GPUs from 7 to 19 December 2026, requested dedicated. All runs and the test phase end on 19 December 2026. Writing continues afterwards, from results already frozen.
+**Compute and schedule.** Everything runs in one LXC container with RTX 3090 GPUs on the NICS-EFC cluster (10.1.3.43): one GPU until 6 December 2026, four GPUs from 7 to 19 December 2026, requested dedicated. All runs and the test phase end on 19 December 2026 (moved to 25 December 2026 on 10 Dec; the container allocation past 19 Dec must be confirmed). Writing continues afterwards, from results already frozen.
 
 | Dates | Phase | GPU-h | GPUs |
 | --- | --- | --- | --- |
@@ -756,6 +756,8 @@ Measured $e$ is 0 GPU-minutes, so the search, the pilot, and the test phase are 
 > **Settled, 3 Dec 2026 (Tim).** The search may start **before 9 Dec 2026** once M7 noise gates and M8 are satisfied. The **planned R stays 8** until the pilot gates say otherwise. The table above still lists 9–16 Dec for the search wall-hours arithmetic ($5940 \times R$ L1 runs over 192 hours at 35-wide parallelism); that table is a measurement of fit on this container, not a hard start date after 3 Dec.
 
 > **Settled, 4 Dec 2026 (Tim).** Initial M7 pilot at **S = 3** failed the seed gate; run gate passed. **S** may increase in steps of **one seed**, remeasuring after each step, up to **S = 6**, without re-running L0 or earlier seeds. New L1 runs use the same archived frameworks; seeds after the starting three are **404**, **505**, **606** (after **101**, **202**, **303**). Do not raise **S** and **R** in one batch to save API cost; do not lower **R** to pay for **S**. The test plan is hashed only with the final **S** that passes $\mathrm{SD_{seed}} \le \mathrm{MDE}/2$. L1 load scales about linearly in **S**; full-study token budget multiplies by $S/3$ on the L1 side relative to the S = 3 plan.
+
+> **Settled, 10 Dec 2026 (Tim).** The end date moves from 19 Dec to **25 Dec 2026**. **R = 8, S = 3** (seed gate: deviations D-1 and D-2). The 4 Dec seed-remeasure plan is withdrawn. Fit, with the same arithmetic as above (595.157 s per L1 run, 35 in parallel): the search is $5940 \times 8 = 47520$ L1 runs, 224.5 hours (9.35 days); the test phase is about 7000 L1 runs, 33.1 hours. Together 10.7 days, so the search must start by **13 Dec 2026** to leave about a day for the freeze and a day of buffer. CPU needs 36.7 million core-seconds against about 155 million available from 11 to 24 Dec. API cost at the observed ~\$0.38 per million tokens: about \$560 for the search and \$80 for the test phase. A slower API (as on 4 Dec) eats the buffer first; R is not lowered after the hash.
 
 **CPU budget.** Why: the machine has GPUs, but many forecasting models (ETS, ARIMA, Theta, ridge, LightGBM) run on CPU. With caps on tokens and GPU-seconds only, a framework could run a large statistical grid on every core at no cost to its budget. That would break the equal-cost comparison, and it would favour exactly the frameworks the search is likely to find. How, four rules:
 
