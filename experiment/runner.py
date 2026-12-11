@@ -243,7 +243,7 @@ class Launcher:
     """Runs every planned search. L0 and no-feedback runs start at once; each independent run
     starts when its paired L0 run has finished its search phase (it needs that run's spend)."""
 
-    def __init__(self, cfg: C.StudyConfig, backend, code_info: dict, sleep=time.sleep,
+    def __init__(self, cfg: C.StudyConfig, backend, code_info: dict, sleep=None,
                  groups: dict[str, tuple[str, ...]] | None = None) -> None:
         self.cfg = cfg
         self.backend = backend
@@ -332,7 +332,14 @@ class Launcher:
                     pending = [f for f in self._futures if not f.done()]
                 if not pending:
                     break
-                wait(pending, return_when=FIRST_COMPLETED)
+                try:
+                    wait(pending, return_when=FIRST_COMPLETED)
+                except KeyboardInterrupt:
+                    # Stop starting work; let in-flight L1 runs finish and be saved. A second
+                    # Ctrl-C exits at once (in-flight work is then lost, nothing else).
+                    self.shared.raise_abort("interrupted")
+                    print("Interrupted: finishing in-flight L1 runs, then exiting. Re-run the same "
+                          "command to resume.", file=sys.stderr, flush=True)
         for job in self.jobs:
             if job.arm == "independent" and job.run_id not in self._submitted:
                 self._set(job.run_id, state="blocked", error=f"paired run {job.paired_with} did not finish its search")

@@ -112,10 +112,14 @@ class Shared:
     abort: threading.Event = field(default_factory=threading.Event)
     abort_reason: list = field(default_factory=list)
     code_info: dict = field(default_factory=dict)  # git commit, launch hash, plan hash, env lock
-    sleep: Callable[[float], None] = time.sleep
+    sleep: Callable[[float], None] | None = None  # default: wait on `abort`, so back-off wakes on abort
     _score_lock: threading.Lock = field(default_factory=threading.Lock)
     _score_mem: dict = field(default_factory=dict)
     _score_inflight: dict = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.sleep is None:
+            self.sleep = self.abort.wait
 
     def raise_abort(self, reason: str) -> None:
         if not self.abort.is_set():
@@ -146,7 +150,9 @@ class Shared:
             if path.exists():
                 result = json.loads(path.read_text(encoding="utf-8"))
             else:
-                result = self.backend.score(fold=fold, bank=bank, task=task, code=code, op=op)
+                result = with_infra_retry(
+                    self, lambda: self.backend.score(fold=fold, bank=bank, task=task, code=code, op=op),
+                    f"scoring {task} {op}", honour_abort=False)
                 atomic_write_json(path, result)
             with self._score_lock:
                 self._score_mem[key] = dict(result)
@@ -155,6 +161,35 @@ class Shared:
             with self._score_lock:
                 self._score_inflight.pop(key, None)
             event.set()
+
+
+def is_infra_exception(exc: BaseException) -> bool:
+    if isinstance(exc, InfraError):
+        return True
+    return type(exc).__name__ in INFRA_ERRORS
+
+
+def with_infra_retry(shared: "Shared", fn: Callable[[], object], what: str, *, honour_abort: bool = True):
+    """Call fn; on an API/sandbox failure wait (cfg.infra_backoff_s) and call again, up to
+    cfg.infra_retries times, then raise InfraError. Any other exception passes through.
+
+    Scoring passes honour_abort=False: it costs no API money, and finishing it is what saves an
+    L1 run that already ran (and was paid for) when the launch is interrupted."""
+    cfg = shared.cfg
+    backoff = list(cfg.infra_backoff_s) or [0.0]
+    attempt = 0
+    while True:
+        if honour_abort and shared.abort.is_set():
+            raise Aborted("; ".join(shared.abort_reason) or "aborted")
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001
+            if not is_infra_exception(exc):
+                raise
+            if attempt >= cfg.infra_retries:
+                raise InfraError(f"{what}: {type(exc).__name__}: {exc}") from exc
+            shared.sleep(backoff[min(attempt, len(backoff) - 1)])
+            attempt += 1
 
 
 class SharedGate(LlmGate):
@@ -527,12 +562,16 @@ class SearchRun:
                     raise MissingArtifact(f"{self.spec.run_id}: framework {row['name']} missing or changed")
             client.calls = int(meta["client_calls_after"])
             return dict(meta, frameworks=rows)
-        self._park_orphans(t)
         history, report = self._agent_context(earlier)
         seed = self._l0_seed(t)
         t0 = time.perf_counter()
-        rows, tokens = write_iteration(client, self.spec.l0_spec, self.fw_dir, n=self.cfg.n, seed=seed,
-                                       history=history, report=report)
+
+        def attempt():
+            self._park_orphans(t)  # a failed attempt may have written some trees: keep them aside
+            return write_iteration(client, self.spec.l0_spec, self.fw_dir, n=self.cfg.n, seed=seed,
+                                   history=history, report=report)
+
+        rows, tokens = with_infra_retry(self.shared, attempt, f"{self.spec.run_id} L0 iteration {t}")
         for pos, row in enumerate(rows):
             row["iteration"] = t
             row["position"] = pos
@@ -662,7 +701,6 @@ class SearchRun:
             if reason is None:
                 return res
             if attempt >= self.cfg.infra_retries:
-                self.shared.raise_abort(f"{self.spec.run_id} {task} s{seed}: {reason}")
                 raise InfraError(f"{self.spec.run_id} {row['name']} {task} s{seed}: {reason}")
             self.shared.sleep(backoff[min(attempt, len(backoff) - 1)] if backoff else 0.0)
             attempt += 1
@@ -805,7 +843,9 @@ class SearchRun:
         done = read_json(self.dir / "search_done.json")
         client.calls = int(done["client_calls_after"])
         seed = 900_000 + 10_000 * self.spec.fold + 100 * self.spec.run_index + client.calls
-        text, tokens = final_report_text(client, self.spec.l0_spec, visible, seed)
+        text, tokens = with_infra_retry(
+            self.shared, lambda: final_report_text(client, self.spec.l0_spec, visible, seed),
+            f"{self.spec.run_id} final report")
         text = filter_report(text, drop_numbers=arm != "l0")
         if arm != "l0" and contains_score(text):
             text = strip_scores(text)
@@ -949,11 +989,14 @@ class SearchRun:
         obj_path = dest / "object.json"
         digest = sha256_text(canonical(obj))
         if obj_path.exists():
+            # Written by an earlier attempt of this run (same framework hash): keep it if it
+            # verifies. Its code record may name an older commit; the launch lock pins the code.
             old = read_json(obj_path)
-            if sha256_text(canonical(old)) != (dest / "object.sha256").read_text(encoding="utf-8").strip():
+            digest = sha256_text(canonical(old))
+            if digest != (dest / "object.sha256").read_text(encoding="utf-8").strip():
                 raise MissingArtifact(f"{dest}: object.json does not match object.sha256")
-            if canonical(old) != canonical(obj):
-                raise MissingArtifact(f"{dest}: a saved object already exists with other content")
+            if old.get("framework_hash") != obj["framework_hash"] or old.get("run_id") != obj["run_id"]:
+                raise MissingArtifact(f"{dest}: a saved object already exists for another framework or run")
         else:
             atomic_write_json(obj_path, obj)
             atomic_write_text(dest / "object.sha256", digest + "\n")

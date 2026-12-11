@@ -84,8 +84,10 @@ class ServerBackend:
         argv = argv[: at + 1] + ["--unit", unit] + argv[at + 1:]
         budget = RunBudget(LLM_TOKEN_CAP, GPU_SECOND_CAP, CPU_SECOND_CAP)
         t0 = time.perf_counter()
+        # Own session: a Ctrl-C or SIGINT to the launcher must not truncate an L1 run whose
+        # partial progress could then be read back as if it had finished.
         proc = subprocess.Popen(argv, cwd=str(REPO), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True)
+                                stderr=subprocess.PIPE, text=True, start_new_session=True)
         account = PilotScopeAccount(budget, proc.pid, gpu, unit, self.gpu_monitor)
         account.start()
         timed_out = False

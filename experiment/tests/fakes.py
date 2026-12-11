@@ -21,6 +21,10 @@ class Crash(RuntimeError):
     """Simulates the launcher process dying (not an API error)."""
 
 
+class GatewayError(RuntimeError):
+    """Same class name as agents.llm.GatewayError: the gateway gave up after its own retries."""
+
+
 class FakeClient:
     def __init__(self, backend: "FakeBackend", run_id: str, gate, call_cap: int) -> None:
         self.backend = backend
@@ -31,6 +35,11 @@ class FakeClient:
         self.tokens = 0
 
     def complete(self, messages, seed, max_tokens):
+        with self.backend.lock:
+            if self.backend.l0_failures > 0:
+                self.backend.l0_failures -= 1
+                raise GatewayError(503)
+
         def send():
             self.backend._enter()
             try:
@@ -68,7 +77,8 @@ class FakeClient:
 
 class FakeBackend:
     def __init__(self, *, infra_failures: dict | None = None, crash_after: int | None = None,
-                 wrong_model: bool = False, l1_delay: float = 0.0) -> None:
+                 wrong_model: bool = False, l1_delay: float = 0.0, l0_failures: int = 0) -> None:
+        self.l0_failures = l0_failures
         self.lock = threading.Lock()
         self.fw_counter = 0
         self.l0_messages: dict[str, list[str]] = {}

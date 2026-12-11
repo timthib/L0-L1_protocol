@@ -103,8 +103,10 @@ class StudyConfig:
     parallel_gate: int = PARALLEL_GATE
     score_parallel: int = 32
     max_concurrent_runs: int = 24
-    infra_retries: int = 3
-    infra_backoff_s: tuple[float, ...] = (30.0, 120.0, 600.0)
+    # An API outage or billing stop is waited out (about 2.3 h in all) before a run gives up;
+    # the next launch then resumes it. Short outages heal without anyone at the keyboard.
+    infra_retries: int = 10
+    infra_backoff_s: tuple[float, ...] = (30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 1800.0, 1800.0, 1800.0)
     b_run: dict = field(default_factory=lambda: b_run(N_FIXED, N_E_FIXED, S_FIXED, I_FIXED))
 
     @property

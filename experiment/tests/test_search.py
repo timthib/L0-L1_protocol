@@ -375,3 +375,53 @@ def test_full_launch_requires_environment_lock_in_saved_objects(tmp_path):
     _, summary = launch(cfg, FakeBackend())
     state = summary["runs_not_done"][cfg.run_id(1, "l0", 1)]
     assert state["state"] == "failed_missing_artifact" and "environment lock" in state["error"]
+
+
+def test_l0_gateway_outage_is_waited_out(tmp_path):
+    cfg = small_cfg(tmp_path / "root", arms=("l0",), outer_i=1)
+    slept = []
+    backend = FakeBackend(l0_failures=3)
+    launcher = Launcher(cfg, backend, code_info(None, None, None), sleep=slept.append)
+    summary = launcher.run()
+    assert summary["runs_done"] == 1 and len(slept) == 3
+    assert not (run_dir(cfg, "l0") / "orphans").exists()
+
+
+def test_one_run_failing_does_not_stop_the_others(tmp_path):
+    cfg = small_cfg(tmp_path / "root", arms=("l0", "no_feedback"), outer_i=1, infra_retries=0)
+    backend = FakeBackend()
+    # an outage that only one run's tasks/seeds hit is impossible to target by run here, so make
+    # every L1 run of seed k=1 fail once with infra_retries=0: both runs fail, nothing aborts
+    seed = cfg.seeds(1, 1)[0]
+    for task in search_tasks(1, "T_train", 2):
+        backend.infra_failures[(task, seed)] = 1
+    _, s1 = launch(cfg, backend)
+    assert all(v["state"] == "failed_infra" for v in s1["runs_not_done"].values())
+    assert s1["abort_reason"] == []
+    _, s2 = launch(cfg, FakeBackend())
+    assert s2["runs_done"] == 2
+
+
+def test_interrupt_saves_in_flight_work_and_resumes(tmp_path):
+    cfg = small_cfg(tmp_path / "root", arms=("l0",), outer_i=2)
+    holder = {}
+
+    class Interrupting(FakeBackend):
+        def run_l1(self, req):
+            res = super().run_l1(req)
+            if self.l1_total == 5:
+                holder["launcher"].shared.raise_abort("interrupted")
+            return res
+
+    backend = Interrupting()
+    launcher = Launcher(cfg, backend, code_info(None, None, None), sleep=lambda s: None)
+    holder["launcher"] = launcher
+    s1 = launcher.run()
+    assert s1["runs_not_done"][cfg.run_id(1, "l0", 1)]["state"] == "aborted"
+    saved = list((run_dir(cfg, "l0") / "l1").rglob("*.json"))
+    assert len(saved) == backend.l1_total  # every L1 run that executed was saved; none was started after
+    second = FakeBackend()
+    second.fw_counter = 100
+    _, s2 = launch(cfg, second)
+    assert s2["runs_done"] == 1
+    assert not set(backend.l1_calls) & set(second.l1_calls)
