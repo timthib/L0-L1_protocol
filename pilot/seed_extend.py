@@ -244,6 +244,7 @@ def extend_one_seed(
         "spend": spend.as_dict(),
         "gates": stats.get("gates"),
         "sd_seed": stats.get("sd_seed"),
+        "sd_seed_over_sqrt_s": stats.get("sd_seed_over_sqrt_s"),
         "mde_half": stats.get("mde_half"),
         "seed_gate_pass": stats.get("gates", {}).get("seed_gate_pass"),
     }

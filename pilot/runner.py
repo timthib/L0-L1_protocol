@@ -882,10 +882,22 @@ def _verify_and_discard_registry(
         shutil.rmtree(run_root / "work", ignore_errors=True)
         return {"entries_verified": verified, "discarded": False}
     shutil.rmtree(run_root, ignore_errors=True)
+    _discard_run_scratch(run_root)
     return {
         "entries_verified": verified,
-        "discarded": not run_root.exists(),
+        "discarded": not (run_root / "registry").exists(),
+        "frameworks_kept": (run_root / "frameworks").is_dir(),
     }
+
+
+def _discard_run_scratch(run_root: Path) -> None:
+    """Discard a finished run's registry and work dirs, never its framework trees.
+
+    The framework trees are archived after all runs finish (archive_completed_runs);
+    removing the whole run_root here is what left the M7 archive empty (0 of 384).
+    """
+    shutil.rmtree(run_root / "registry", ignore_errors=True)
+    shutil.rmtree(run_root / "work", ignore_errors=True)
 
 
 def run_arm_outer_loop(

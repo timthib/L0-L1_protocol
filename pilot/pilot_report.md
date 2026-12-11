@@ -1,5 +1,7 @@
 # M7 pilot
 
+> **Correction, 10 Dec 2026.** The seed gate is now $\mathrm{SD_{seed}}/\sqrt{S} \le \mathrm{MDE}/2$ (methodology D-1). Recomputed: SD_seed/√3 = 0.185 against MDE/2 = 0.072, so the **seed gate still fails**. Tim decided to run the search at S = 3 anyway; this is recorded as deviation D-2 in the methodology, with its consequences. The text below is the original 4 Dec report.
+
 The pilot finished on 4 Dec 2026 after a Singapore billing retry. **S stays 3** and the **planned R stays 8** (not changed in this run). **MDE** = 0.144 (0.65 × σ_Δ). **SD_seed** = 0.320 exceeds **MDE/2** = 0.072, so the **seed gate fails**. **SD_run** = 0.200 and **SD_run/√8** = 0.071 is at or below MDE/2, so the **run gate passes**. **Both noise gates do not pass.** Do not raise S or R without Tim. Do not hash the test plan or start the search until seed noise is resolved.
 
 **Signal:** between-framework J_sel spread is not clearly larger than across-seed spread (ratio 0.74 < 2). Reading: **null RQ1 expected; B.7 (2) leads** if the hashed plan proceeds unchanged.
