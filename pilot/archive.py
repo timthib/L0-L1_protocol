@@ -51,6 +51,7 @@ def archive_completed_runs(
     frameworks_root = archive_root / "frameworks"
     frameworks_root.mkdir(parents=True, exist_ok=True)
     jobs: list[dict] = []
+    missing: list[str] = []
 
     for arm, runs in (("l0", l0_runs), ("independent", independent_runs)):
         for run in runs:
@@ -68,6 +69,7 @@ def archive_completed_runs(
                                 folder = cand
                                 break
                 if folder is None or not folder.is_dir():
+                    missing.append(f"{arm}-r{run_index}/{name or fw.get('framework_hash')}")
                     continue
                 fw_hash, archive_path = _archive_folder(folder, frameworks_root, m7_root)
                 jobs.append(
@@ -84,6 +86,11 @@ def archive_completed_runs(
                     }
                 )
 
+    if missing:
+        # Fail loudly: a silently empty archive cost a full pilot re-run in M7.
+        raise RuntimeError(
+            f"{len(missing)} framework tree(s) missing at archive time, e.g. {missing[:3]}"
+        )
     manifest = {"version": 1, "n_jobs": len(jobs), "jobs": jobs}
     archive_root.mkdir(parents=True, exist_ok=True)
     (archive_root / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

@@ -317,7 +317,7 @@ Left as they are. None of them failed this gate:
 - the signal check: the spread between frameworks of one iteration, compared with the spread of one framework across seeds.
 
 **Gate.**
-- SD_seed ≤ MDE/2. If not, raise S and remeasure.
+- SD_seed / √S ≤ MDE/2 (corrected 10 Dec, methodology D-1). If not, raise S and remeasure.
 - SD_run / √R ≤ MDE/2. If not, raise R.
 
 Neither gate may be waived to fit the budget. The signal-check result is recorded before the hash.

@@ -262,14 +262,19 @@ def compute_pilot_statistics(
     )
 
     # 5. Gate evaluations
-    seed_gate_pass = bool(mde > 0.0 and sd_seed <= mde_half)
+    # Seed gate, corrected 10 Dec 2026 (deviation D-1 in methodology.md): L0 and the
+    # election see the median over S seeds, so the gate uses SD_seed / sqrt(S), the
+    # standard error of the S-seed result, not the single-seed spread SD_seed.
+    s_used = planned_s if planned_s is not None else PLANNED_S
+    sd_seed_over_sqrt_s = sd_seed / math.sqrt(float(s_used))
+    seed_gate_pass = bool(mde > 0.0 and sd_seed_over_sqrt_s <= mde_half)
     run_gate_pass = bool(mde > 0.0 and sd_run_over_sqrt_r <= mde_half)
 
     return {
         "clusters": list(clusters),
         "r_pilot": len(run_indices),
         "planned_r": planned_r,
-        "s": planned_s if planned_s is not None else PLANNED_S,
+        "s": s_used,
         "d_by_cluster": d_by_cluster,
         "mean_d": _mean([d_by_cluster[c] for c in clusters]),
         "per_run_diffs": {str(r): per_run_diffs[r] for r in run_indices},
@@ -303,6 +308,7 @@ def compute_pilot_statistics(
         "mde": mde,
         "mde_half": mde_half,
         "sd_seed": sd_seed,
+        "sd_seed_over_sqrt_s": sd_seed_over_sqrt_s,
         "sd_seed_selected_rms": sd_seed_selected_rms,
         "sd_seed_selected_mean": sd_seed_selected_mean,
         "sd_seed_all_rms": sd_seed_all_rms,
