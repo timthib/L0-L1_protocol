@@ -1,7 +1,9 @@
-"""Fold 1 T_train loader for the M7 pilot.
+"""D1 loader: the M7 pilot's Fold 1 T_train, and any single task for the M9 search.
 
-Reads only the five Fold 1 training tasks (ARXIV, ENERGINET, GIOS, TREASURY, ZENODO)
-and only their D1 portion (< 2025-07-01T00:00:00Z). Never reads T_eval, T_test, or D0.
+Keeps only the D1 portion (< 2025-07-01T00:00:00Z) of a task. D0 timestamps are refused.
+`load_train_task` is the pilot entry (Fold 1 T_train only). `load_d1_task` is the generic
+entry used by `experiment/bank.py`, which decides which tasks a fold may load (T_train for
+the search, T_eval for the election, never T_test).
 """
 
 from __future__ import annotations
@@ -16,11 +18,14 @@ from data.build_snapshot import PARSERS, _aggregate, _write_parquet
 from data.lib.windows import (
     D0_START,
     D1_END_DATE,
+    DISRUPTION_END,
+    DISRUPTION_START,
     SCALE_FLOOR,
     TASKS,
     TaskCalendar,
     _origins_in_span,
     choose_m_and_scale,
+    disruption_hits,
     daily_index,
     hourly_index,
     percentage_cuts,
@@ -118,19 +123,25 @@ def _d1_series_rows(spec: TaskCalendar, parsed: dict) -> tuple[list[datetime], l
             value, structural, status = 0.0, False, "validated"
         else:
             value, structural, status = None, False, "validated"
+        # Same rule as data/build_snapshot.py, so the agent-visible parquet hash matches.
+        disruption = spec.task == "FLUNET" and DISRUPTION_START <= stamp <= DISRUPTION_END
         rows.append(
             {
                 "timestamp": stamp,
                 "value": value,
                 "is_structural_gap": bool(structural and value is None),
-                "in_disruption_period": False,
+                "in_disruption_period": disruption,
                 "source_status": status,
             }
         )
     return index, rows
 
 
-def build_d1_windows(d1_index: list[datetime], spec: TaskCalendar) -> dict:
+def build_d1_windows(d1_index: list[datetime], spec: TaskCalendar, *, disruption: bool | None = None) -> dict:
+    """D1 windows only. FLUNET origins whose forecast window hits the declared disruption
+    period are not scored (methodology, series rules), as in data/lib/windows.build_windows."""
+    if disruption is None:
+        disruption = spec.task == "FLUNET"
     if not d1_index:
         raise ValueError(f"{spec.task}: empty D1 index")
     if any(t >= D0_START for t in d1_index):
@@ -152,6 +163,8 @@ def build_d1_windows(d1_index: list[datetime], spec: TaskCalendar) -> dict:
         for p in origin_pos:
             targets = d1_index[p : p + spec.H]
             scored = name != "D1_train"
+            if disruption and disruption_hits(targets):
+                scored = False
             origins.append(
                 {
                     "timestamp": targets[0].strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -188,6 +201,17 @@ def _window_obj(name: str, built: dict, stamps: dict[datetime, int]) -> Window:
 def load_train_task(task: str, scratch: Path) -> tuple[TrainTask, dict]:
     if task not in FOLD_1_TRAIN:
         raise ValueError(f"Task {task} is not in Fold 1 T_train {FOLD_1_TRAIN}")
+    return load_d1_task(task, scratch)
+
+
+def load_d1_task(task: str, scratch: Path) -> tuple[TrainTask, dict]:
+    """D1 of one task: series, D1_eval/D1_sel/D1_score windows, and public checks.
+
+    The caller decides whether this task may be loaded (experiment/bank.py). Nothing at or
+    after D0_START is kept; a D0 timestamp in the D1 index raises.
+    """
+    if task not in TASKS:
+        raise ValueError(f"unknown task {task}")
     spec = TASKS[task]
     parsed = PARSERS[task]()
     index, d1_rows = _d1_series_rows(spec, parsed)
@@ -215,6 +239,8 @@ def load_train_task(task: str, scratch: Path) -> tuple[TrainTask, dict]:
     }
     eval_last = max(origin.index + spec.H - 1 for origin in windows["D1_eval"].origins)
     series = Series([row["value"] for row in d1_rows], [row["timestamp"] for row in d1_rows])
+    if any(stamp >= D0_START for stamp in series.timestamps):
+        raise RuntimeError("D0 timestamp entered D1 loader")
     if eval_last >= windows["D1_sel"].origins[0].index:
         raise RuntimeError("the agent prefix reaches D1_sel")
 
