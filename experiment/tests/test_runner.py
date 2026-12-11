@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from experiment import runner
@@ -71,11 +73,27 @@ def test_guard_breaks_when_code_changes_after_hash(hashed):
         runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
 
 
-def test_execute_is_not_wired(hashed):
+def test_full_launch_refuses_other_r_or_s(hashed):
     repo, plan, lock, digest = hashed
     params = runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
-    with pytest.raises(NotImplementedError):
-        runner.execute(runner.plan_jobs(params), params)
+    assert params.s == 4
+    with pytest.raises(runner.GuardError, match="R = 8, S = 3"):
+        runner.check_fixed_params(params)
+    runner.check_fixed_params(runner.PlanParams(r=8, s=3, test_plan_hash=digest))
+
+
+def test_main_execute_refuses_without_hash(capsys):
+    assert runner.main(["--execute", "--lock", "/nonexistent/lock.json"]) == 2
+    assert "refused" in capsys.readouterr().err
+
+
+def test_dry_run_prints_plan_without_api(capsys):
+    assert runner.main(["--dry-run"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["estimate"]["runs"] == 72 and out["settings"]["R"] == 8 and out["settings"]["S"] == 3
+    assert runner.main(["--dry-run", "--tiny-plan"]) == 0
+    tiny = json.loads(capsys.readouterr().out)
+    assert tiny["estimate"]["runs"] == 3 and tiny["settings"]["I"] == 1
 
 
 def test_handover_and_election_follow_protocol():
@@ -100,7 +118,7 @@ def test_launch_lock_pins_search_code(hashed, tmp_path):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text("y = 1\n")
     params = runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
-    path = tmp_path / "launch.lock.json"
+    path = tmp_path / "m9-runs" / "launch.lock.json"  # under the run root, not in experiment/
     first = runner.launch_lock(params, path, repo)
     assert runner.launch_lock(params, path, repo) == first  # restart: same code passes
     (repo / "arms" / "x.py").write_text("x = 2\n")
