@@ -1,0 +1,281 @@
+"""Render `m8/test_plan.template.md` into `m8/test_plan.md` from the final pilot summary.
+
+Refuses unless:
+- the summary's seed gate passes and the run gate passes at the chosen R (re-evaluated, not
+  read from the summary, which evaluates at R = 8);
+- `--s` equals the summary's measured S (Tim's confirmation is typed, not inferred);
+- `--confirmed-by` is given;
+- no `> OPEN` line is left in the template;
+- every slot is filled (the environment lock file must exist).
+
+`--draft` writes `m8/test_plan.DRAFT.md` with whatever is known, open questions and empty slots
+kept, and a banner. A draft cannot be hashed.
+
+Reads only `pilot_summary.json`; never D0, T_eval, or T_test.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from analysis.stats import BOOTSTRAP_DRAWS, BOOTSTRAP_SEED, HOLM_FAMILY
+from m8.feasibility import (
+    CST,
+    DEFAULT_END,
+    PER_L1_WALL_S,
+    R_TARGET,
+    check_summary_s,
+    decide,
+    gates_at,
+    largest_r_that_fits,
+    search_l1_runs,
+    summary_s,
+    summary_seeds,
+)
+from m8.hashing import RECORDED, REFERENCES, REPO, file_sha256, git_head, git_tag_exists, ref_sha256
+
+TEMPLATE = REPO / "m8" / "test_plan.template.md"
+OUT = REPO / "m8" / "test_plan.md"
+DRAFT_OUT = REPO / "m8" / "test_plan.DRAFT.md"
+SLOT_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
+OPEN_RE = re.compile(r"^> OPEN ", re.MULTILINE)
+PLAN_VERSION = "1"
+
+B_RUN_TOKENS_PER_L1 = 62000  # per-L1 token cap
+L0_TOKENS = 100000
+
+
+class RenderError(RuntimeError):
+    pass
+
+
+def _fmt(x: float, nd: int = 4) -> str:
+    return f"{x:.{nd}f}"
+
+
+def build_values(
+    summary: dict,
+    *,
+    s_confirmed: int | None,
+    confirmed_by: str | None,
+    confirmed_at: str | None,
+    search_start: datetime,
+    r: int | None = None,
+    per_l1_wall_s: float = PER_L1_WALL_S,
+    wall_kw: dict | None = None,
+    timing_source: str | None = None,
+    manifest_sha256: str | None = None,
+    env_lock: Path | None = None,
+    repo: Path = REPO,
+    draft: bool = False,
+) -> dict[str, str]:
+    s = summary_s(summary)
+    check_summary_s(summary, s)
+    if not draft:
+        if s_confirmed is None or s_confirmed != s:
+            raise RenderError(f"--s must be given and equal the measured S={s}")
+        if not confirmed_by:
+            raise RenderError("--confirmed-by is required: Tim confirms the final S")
+    stats = summary["statistics"]
+    wall_kw = dict(wall_kw or {})
+    wall_kw.setdefault("per_l1_wall_s", per_l1_wall_s)
+    decision = decide(summary, start=search_start, **wall_kw)
+    if r is None:
+        r = decision.r
+    if r is None:
+        if not draft:
+            raise RenderError(f"no valid R: {decision.reason}")
+        r_slot = None
+    else:
+        r_slot = int(r)
+    vals: dict[str, str] = {
+        "PLAN_VERSION": PLAN_VERSION,
+        "S": str(s),
+        "PILOT_SEEDS": ", ".join(str(x) for x in summary_seeds(summary)),
+        "SIGMA_DELTA": _fmt(stats["sigma_delta"]),
+        "MDE": _fmt(stats["mde"]),
+        "MDE_HALF": _fmt(0.5 * float(stats["mde"])),
+        "SD_SEED": _fmt(stats["sd_seed"]),
+        "SD_RUN": _fmt(stats["sd_run"]),
+        "SEARCH_START": search_start.isoformat(),
+        "PER_L1_WALL_S": f"{per_l1_wall_s:.3f}",
+        "R_WALL_FIT": str(largest_r_that_fits(s, start=search_start, end=DEFAULT_END, **wall_kw)),
+        "L1_PER_RUN": str(220 * s),
+        "B_RUN_TOKENS": str(220 * s * B_RUN_TOKENS_PER_L1 + L0_TOKENS),
+        "B_RUN_GPU": str(220 * s * 72),
+        "B_RUN_CPU": str(220 * s * 1306),
+        "SCORING_PARALLEL": (str(wall_kw["scoring_parallel"]) if wall_kw.get("scoring_parallel")
+                             else "not separated: scoring holds an LLM slot, as in B.6"),
+        "BOOTSTRAP_DRAWS": str(BOOTSTRAP_DRAWS),
+        "BOOTSTRAP_SEED": str(BOOTSTRAP_SEED),
+        "HOLM_FAMILY": ", ".join(HOLM_FAMILY),
+        "METHODOLOGY_COMMIT": git_head(repo) or "unknown",
+        "METHODOLOGY_TAG_STATUS": "exists" if git_tag_exists("methodology-v1", repo) else "missing",
+    }
+    if timing_source:
+        vals["TIMING_SOURCE"] = timing_source
+    signal = stats.get("signal") or {}
+    vals["SIGNAL_READING"] = str(signal.get("reading", "unknown"))
+    ratio = signal.get("ratio_jsel_rms")
+    vals["SIGNAL_RATIO"] = "n/a" if ratio is None else _fmt(float(ratio), 3)
+
+    if r_slot is not None:
+        g = gates_at(stats, s, r_slot)
+        if not draft and not (g.seed_gate_pass and g.run_gate_pass):
+            raise RenderError(f"gates do not pass at S={s}, R={r_slot}: "
+                              f"seed={g.seed_gate_pass} run={g.run_gate_pass}")
+        if not draft and r_slot < decision.gates.r_min_for_run_gate:  # type: ignore[union-attr]
+            raise RenderError("R below the smallest R that passes the run gate")
+        if not draft and r_slot > R_TARGET:
+            raise RenderError(f"R above the target {R_TARGET}")
+        vals.update({
+            "R": str(r_slot),
+            "N_RUNS": str(9 * r_slot),
+            "L_SEARCH": str(search_l1_runs(s, r_slot)),
+            "SD_RUN_OVER_SQRT_R": _fmt(g.sd_run_over_sqrt_r),
+            "SEED_GATE": "pass" if g.seed_gate_pass else "FAIL",
+            "RUN_GATE": "pass" if g.run_gate_pass else "FAIL",
+            "R_MIN_RUN_GATE": str(g.r_min_for_run_gate),
+        })
+    else:
+        g = gates_at(stats, s, R_TARGET)
+        vals["SEED_GATE"] = "pass" if g.seed_gate_pass else "FAIL"
+        vals["R_MIN_RUN_GATE"] = str(g.r_min_for_run_gate)
+
+    if confirmed_by:
+        vals["S_CONFIRMED_BY"] = confirmed_by
+        vals["S_CONFIRMED_AT"] = confirmed_at or datetime.now(CST).isoformat(timespec="minutes")
+
+    for ref in REFERENCES:
+        vals[ref.slot] = ref_sha256(ref, repo)
+    for name, slot in (("cluster_assignment", "CLUSTER_ASSIGNMENT_SHA256"), ("hw1", "HW1_SHA256")):
+        if vals[slot] != RECORDED[name] and not draft:
+            raise RenderError(f"{name} hash {vals[slot]} differs from the recorded {RECORDED[name]}")
+
+    manifest = manifest_sha256 or RECORDED["data_manifest"]
+    if manifest != RECORDED["data_manifest"] and not draft:
+        raise RenderError("data manifest hash differs from the M2 record")
+    vals["DATA_MANIFEST_SHA256"] = manifest
+
+    if env_lock is not None and env_lock.is_file():
+        vals["ENV_LOCK_PATH"] = str(env_lock)
+        vals["ENV_LOCK_SHA256"] = file_sha256(env_lock)
+    elif not draft:
+        raise RenderError("--env-lock must name the environment lock file (Q-M8-ENVLOCK)")
+    return vals
+
+
+def preview_values(repo: Path = REPO) -> dict[str, str]:
+    """Everything known before the pilot finishes. S and R stay letters; pilot numbers stay blank."""
+    vals = {
+        "PLAN_VERSION": PLAN_VERSION + " (preview)",
+        "S": "S", "R": "R",
+        "N_RUNS": "9 × R", "L_SEARCH": "1980 × S × R", "L1_PER_RUN": "220 × S",
+        "B_RUN_TOKENS": "62000 × 220 × S + 100000", "B_RUN_GPU": "72 × 220 × S",
+        "B_RUN_CPU": "1306 × 220 × S",
+        "BOOTSTRAP_DRAWS": str(BOOTSTRAP_DRAWS), "BOOTSTRAP_SEED": str(BOOTSTRAP_SEED),
+        "HOLM_FAMILY": ", ".join(HOLM_FAMILY),
+        "METHODOLOGY_COMMIT": git_head(repo) or "unknown",
+        "DATA_MANIFEST_SHA256": RECORDED["data_manifest"],
+    }
+    for ref in REFERENCES:
+        vals[ref.slot] = ref_sha256(ref, repo)
+    blank = ("S_CONFIRMED_BY S_CONFIRMED_AT SEARCH_START ENV_LOCK_PATH ENV_LOCK_SHA256 PILOT_SEEDS "
+             "SIGMA_DELTA MDE MDE_HALF SD_SEED SEED_GATE SD_RUN SD_RUN_OVER_SQRT_R RUN_GATE "
+             "R_MIN_RUN_GATE R_WALL_FIT SIGNAL_READING SIGNAL_RATIO SCORING_PARALLEL TIMING_SOURCE")
+    for name in blank.split():
+        vals[name] = "⟨" + name.lower().replace("_", " ") + "⟩"
+    return vals
+
+
+def fill(template: str, values: dict[str, str]) -> str:
+    return SLOT_RE.sub(lambda m: values.get(m.group(1), m.group(0)), template)
+
+
+def render(template: str, values: dict[str, str], *, draft: bool) -> str:
+    if not draft and OPEN_RE.search(template):
+        n = len(OPEN_RE.findall(template))
+        raise RenderError(f"{n} open question(s) remain in the template; settle them first")
+    text = fill(template, values)
+    missing = sorted(set(SLOT_RE.findall(text)))
+    if missing and not draft:
+        raise RenderError(f"unfilled slots: {missing}")
+    if draft:
+        banner = (
+            "<!-- DRAFT: not for hashing. Rendered "
+            + datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+            + (f". Unfilled: {', '.join(missing)}" if missing else "")
+            + " -->\n\n"
+        )
+        text = banner + text
+    return text
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="Render the M8 test plan from pilot_summary.json.")
+    p.add_argument("--summary", type=Path)
+    p.add_argument("--search-start", help="ISO time, CST if no offset")
+    p.add_argument("--preview", action="store_true",
+                   help="write m8/test_plan.PREVIEW.md with S and R as letters; no summary needed")
+    p.add_argument("--s", type=int, help="final S as confirmed by Tim")
+    p.add_argument("--confirmed-by")
+    p.add_argument("--confirmed-at")
+    p.add_argument("--r", type=int, help="override R (must pass both gates and fit)")
+    p.add_argument("--per-l1-wall-s", type=float, default=PER_L1_WALL_S)
+    p.add_argument("--scoring-parallel", type=int)
+    p.add_argument("--inner-wall-s", type=float)
+    p.add_argument("--score-wall-s", type=float)
+    p.add_argument("--models-scored-per-l1", type=float, default=1.0)
+    p.add_argument("--timing-source", help="where the per-run times come from, one line")
+    p.add_argument("--manifest-sha256")
+    p.add_argument("--env-lock", type=Path)
+    p.add_argument("--draft", action="store_true")
+    p.add_argument("--out", type=Path)
+    args = p.parse_args(argv)
+
+    if args.preview:
+        out = args.out or REPO / "m8" / "test_plan.PREVIEW.md"
+        text = fill(TEMPLATE.read_text(encoding="utf-8"), preview_values())
+        out.write_text("<!-- PREVIEW: not for hashing. ⟨...⟩ = filled after the pilot and Tim's "
+                       "confirmation. -->\n\n" + text, encoding="utf-8")
+        print(str(out))
+        return 0
+    if not args.summary or not args.search_start:
+        p.error("--summary and --search-start are required unless --preview")
+    start = datetime.fromisoformat(args.search_start)
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=CST)
+    summary = json.loads(args.summary.read_text(encoding="utf-8"))
+    try:
+        values = build_values(
+            summary, s_confirmed=args.s, confirmed_by=args.confirmed_by,
+            confirmed_at=args.confirmed_at, search_start=start, r=args.r,
+            per_l1_wall_s=args.per_l1_wall_s, manifest_sha256=args.manifest_sha256,
+            wall_kw={k: v for k, v in dict(
+                scoring_parallel=args.scoring_parallel, inner_wall_s=args.inner_wall_s,
+                score_wall_s=args.score_wall_s, models_scored_per_l1=args.models_scored_per_l1,
+            ).items() if v is not None},
+            timing_source=args.timing_source,
+            env_lock=args.env_lock, draft=args.draft,
+        )
+        text = render(TEMPLATE.read_text(encoding="utf-8"), values, draft=args.draft)
+    except (RenderError, ValueError) as exc:
+        print(f"render refused: {exc}", file=sys.stderr)
+        return 2
+    out = args.out or (DRAFT_OUT if args.draft else OUT)
+    if out.exists() and not args.draft:
+        print(f"render refused: {out} exists; a new version needs a new file", file=sys.stderr)
+        return 2
+    out.write_text(text, encoding="utf-8")
+    print(str(out))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

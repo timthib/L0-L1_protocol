@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import pytest
+
+from experiment import runner
+from m8 import hash_plan
+from m8.tests.test_m8 import _mini_repo, _plan
+
+
+@pytest.fixture()
+def hashed(tmp_path):
+    repo = _mini_repo(tmp_path)
+    plan = _plan(repo, tmp_path)
+    lock = tmp_path / "lock.json"
+    digest = hash_plan.write_lock(plan, lock, repo)
+    return repo, plan, lock, digest
+
+
+def test_guard_refuses_without_lock(tmp_path):
+    with pytest.raises(runner.GuardError, match="M8 hash"):
+        runner.guard(tmp_path / "plan.md", tmp_path / "none.json", tmp_path, env={})
+
+
+def test_guard_refuses_wrong_or_missing_env_hash(hashed):
+    repo, plan, lock, digest = hashed
+    with pytest.raises(runner.GuardError, match="TEST_PLAN_HASH"):
+        runner.guard(plan, lock, repo, env={})
+    with pytest.raises(runner.GuardError, match="TEST_PLAN_HASH"):
+        runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": "0" * 64})
+
+
+def test_guard_refuses_non_singapore_endpoint(hashed):
+    repo, plan, lock, digest = hashed
+    env = {"TEST_PLAN_HASH": digest, "DASHSCOPE_BASE_URL": "https://dashscope.aliyuncs.com/compatible-mode/v1"}
+    with pytest.raises(runner.GuardError, match="Singapore"):
+        runner.guard(plan, lock, repo, env=env)
+
+
+def test_guard_reads_r_s_from_plan_and_plans_jobs(hashed):
+    repo, plan, lock, digest = hashed
+    params = runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
+    assert params.s == 4
+    jobs = runner.plan_jobs(params)
+    # each run has its own seeds; the three arms of a run share them
+    by_run = {}
+    for j in jobs:
+        by_run.setdefault((j.fold, j.run_index), set()).add(j.seeds)
+    assert all(len(v) == 1 for v in by_run.values())
+    all_seeds = [s for v in by_run.values() for s in next(iter(v))]
+    assert len(all_seeds) == len(set(all_seeds))
+    assert runner.run_seeds(2, 3, 4) == (2301, 2302, 2303, 2304)
+    assert len(jobs) == 3 * 3 * params.r
+    # independent run is paired with the same fold's L0 run, listed before it
+    ids = [j.run_id for j in jobs]
+    for j in jobs:
+        if j.arm == "independent":
+            assert j.paired_with in ids and ids.index(j.paired_with) < ids.index(j.run_id)
+    # fold rotation: every group is T_test exactly once, never in train/eval of the same fold
+    tests = [set(j.test_clusters_not_loaded) for j in jobs if j.arm == "l0" and j.run_index == 1]
+    assert len({frozenset(t) for t in tests}) == 3
+    for j in jobs:
+        assert not set(j.t_train) & set(j.test_clusters_not_loaded)
+        assert not set(j.t_eval) & set(j.test_clusters_not_loaded)
+
+
+def test_guard_breaks_when_code_changes_after_hash(hashed):
+    repo, plan, lock, digest = hashed
+    f = repo / "harness" / "selection.py"
+    f.write_text(f.read_text() + "\n# changed\n")
+    with pytest.raises(runner.GuardError, match="harness"):
+        runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
+
+
+def test_execute_is_not_wired(hashed):
+    repo, plan, lock, digest = hashed
+    params = runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
+    with pytest.raises(NotImplementedError):
+        runner.execute(runner.plan_jobs(params), params)
+
+
+def test_handover_and_election_follow_protocol():
+    fws = [
+        {"id": "a", "j_sel_train": 0.10, "iteration": 1, "position": 1},
+        {"id": "b", "j_sel_train": 0.30, "iteration": 2, "position": 1},
+        {"id": "c", "j_sel_train": 0.30, "iteration": 1, "position": 2},  # tie -> earlier wins rank
+        {"id": "d", "j_sel_train": 0.20, "iteration": 3, "position": 1},
+        {"id": "e", "j_sel_train": 0.05, "iteration": 3, "position": 2},
+    ]
+    top, winner = runner.handover_and_elect(fws, {"c": 0.1, "b": 0.1 + 5e-7, "d": 0.05, "a": -1})
+    assert top == ["c", "b", "d", "a"]
+    assert winner == "c"  # b and c tie within 1e-6 on T_eval; equal cost; c is earlier
+
+
+def test_launch_lock_pins_search_code(hashed, tmp_path):
+    repo, plan, lock, digest = hashed
+    for rel in ("agents", "arms", "experiment", "pilot", "data/sources"):
+        (repo / rel).mkdir(parents=True, exist_ok=True)
+        (repo / rel / "x.py").write_text("x = 1\n")
+    for rel in ("smoke/agent_entry.py", "setup/gateway/llm_gateway.py"):
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text("y = 1\n")
+    params = runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
+    path = tmp_path / "launch.lock.json"
+    first = runner.launch_lock(params, path, repo)
+    assert runner.launch_lock(params, path, repo) == first  # restart: same code passes
+    (repo / "arms" / "x.py").write_text("x = 2\n")
+    with pytest.raises(runner.GuardError, match="arms"):
+        runner.launch_lock(params, path, repo)
