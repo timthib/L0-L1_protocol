@@ -711,7 +711,9 @@ $$
 \mathrm{Tok} \approx L \cdot \mathrm{Tok_{L1}}
 $$
 
-$L$ is the number of L1 runs in the search, $H$ the GPU hours, $\mathrm{Tok}$ the tokens. API cost is $\mathrm{Tok}$ times the blended price of the pinned model, about \$0.14 per million input and \$0.28 per million output tokens; we plan with \$0.15 per million blended, before any cache discount.
+$L$ is the number of L1 runs in the search, $H$ the GPU hours, $\mathrm{Tok}$ the tokens.
+
+**Singapore pay-as-you-go (`deepseek-v4-flash-0731`, Model Studio intl).** Peak hours **08:00–22:00 UTC+8**: about \$0.44/M input, \$1.32/M output. Off-peak **22:00–08:00 UTC+8**: about \$0.22/M input, \$0.66/M output. **Implicit context caching** (shared prefix ≥ 1024 tokens) bills cached input at **10%** of the active input rate; the harness keeps the fixed `starting_context` in the **system** message and variable material in **user** messages (`pilot/SINGAPORE_CREDITS.md`). **Batch inference** (JSONL, async) is **50%** of real-time and does not combine with cache discounts — reserved for deferrable post-hoc work, not the live search loop. An **AI general-purpose savings plan** (monthly commit, up to ~47% off) applies to the same API key for sustained months. For planning tables below we still use a single blended **\$0.15/M** token equivalent, then record **measured** cache hits and off-peak scheduling in milestone logs.
 
 Worked example. GPU-hours use the measured $e$ of 0 GPU-minutes. Tokens and API cost use the measured $\mathrm{Tok_{L1}}$. Days on one 3090 is $H / 24$, one GPU kept fully busy.
 

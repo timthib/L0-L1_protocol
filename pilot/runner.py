@@ -845,7 +845,14 @@ def _evaluate_batch(
     return fw_records, l1_rows
 
 
-def _verify_and_discard_registry(run_root: Path, registry: Registry, l1_rows: list[dict], run_id: str) -> dict:
+def _verify_and_discard_registry(
+    run_root: Path,
+    registry: Registry,
+    l1_rows: list[dict],
+    run_id: str,
+    *,
+    keep_run_tree: bool = False,
+) -> dict:
     verified = 0
     for row in l1_rows:
         m_ident = registry.get(
@@ -870,6 +877,11 @@ def _verify_and_discard_registry(run_root: Path, registry: Registry, l1_rows: li
             raise RuntimeError(f"Registry verification failed for {run_id} {row['framework']} {row['task']}")
         verified += 2
 
+    if keep_run_tree:
+        shutil.rmtree(run_root / "registry", ignore_errors=True)
+        shutil.rmtree(run_root / "work", ignore_errors=True)
+        return {"entries_verified": verified, "discarded": False}
+    shutil.rmtree(run_root, ignore_errors=True)
     _discard_run_scratch(run_root)
     return {
         "entries_verified": verified,
@@ -899,6 +911,7 @@ def run_arm_outer_loop(
     templates: TaskTemplates,
     score_cache: ScoreCache,
     executor: ThreadPoolExecutor,
+    preserve_run_trees: bool = False,
 ) -> dict:
     """Execute one complete L0 run or paired independent-sampling run on Fold 1 T_train."""
     state_file = state_dir / f"{arm}-r{run_index}.json"
@@ -1106,7 +1119,9 @@ def run_arm_outer_loop(
     handed = handover(candidates, min(N_E, len(candidates)))
     elected = elect(handed).id
 
-    reg_check = _verify_and_discard_registry(run_root, registry, l1_rows, run_id)
+    reg_check = _verify_and_discard_registry(
+        run_root, registry, l1_rows, run_id, keep_run_tree=preserve_run_trees
+    )
 
     # Remove filesystem path before persisting state
     clean_fws = []
@@ -1148,6 +1163,7 @@ def _run_pair(
     templates: TaskTemplates,
     score_cache: ScoreCache,
     executor: ThreadPoolExecutor,
+    preserve_run_trees: bool = False,
 ) -> tuple[dict, dict]:
     l0_res = run_arm_outer_loop(
         arm="l0",
@@ -1159,6 +1175,7 @@ def _run_pair(
         templates=templates,
         score_cache=score_cache,
         executor=executor,
+        preserve_run_trees=preserve_run_trees,
     )
     paired_spend = ResourceSpend(**l0_res["spend"])
     ind_res = run_arm_outer_loop(
@@ -1171,6 +1188,7 @@ def _run_pair(
         templates=templates,
         score_cache=score_cache,
         executor=executor,
+        preserve_run_trees=preserve_run_trees,
     )
     return l0_res, ind_res
 
@@ -1217,6 +1235,7 @@ def run_pilot(
                     templates=templates,
                     score_cache=score_cache,
                     executor=scope_executor,
+                    preserve_run_trees=preserve_runs,
                 )
                 for r in range(1, r_pilot + 1)
             }

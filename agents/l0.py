@@ -73,6 +73,7 @@ def write_iteration(
         if client.calls >= client.call_cap - 1:
             raise RuntimeError("the reply is still short of complete frameworks")
         need = n - len(rows)
+        # Stable system prefix first (≥1024 tokens with starting_context) for Singapore implicit cache.
         messages = [
             {"role": "system", "content": context_for(spec)},
             {

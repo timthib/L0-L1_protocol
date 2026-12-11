@@ -14,6 +14,7 @@ from data.lib.windows import D0_START, TASKS, daily_index
 from pilot.bank import FOLD_1_TRAIN, build_d1_windows, load_train_task
 from pilot.runner import paired_budget_reached, parse_t1
 from pilot.archive import archive_completed_runs
+from pilot.credits_schedule import is_off_peak_cst
 from pilot.stats import (
     cluster_score_over_seeds,
     cluster_seed_sd,
@@ -80,6 +81,14 @@ def test_cluster_score_and_seed_sd() -> None:
         / 2.0
     )
     assert math.isclose(cluster_seed_sd(tsc), expected_sd, abs_tol=1e-12)
+
+
+def test_off_peak_window_cst() -> None:
+    from datetime import datetime, timezone, timedelta
+
+    cst = timezone(timedelta(hours=8))
+    assert is_off_peak_cst(datetime(2026, 12, 5, 23, 0, tzinfo=cst))
+    assert not is_off_peak_cst(datetime(2026, 12, 5, 12, 0, tzinfo=cst))
 
 
 def test_archive_completed_runs_writes_manifest(tmp_path: Path) -> None:
@@ -239,3 +248,31 @@ def test_compute_pilot_statistics_gates_and_signal() -> None:
     assert res["gates"]["run_gate_pass"] is True
     assert res["signal"]["clearly_larger"] is True
     assert res["signal"]["reading"] == "signal_above_seed_noise"
+
+
+def test_seed_requirement_observed_and_bootstrap_smoke() -> None:
+    from pilot.seed_requirement import bootstrap_seed_gate, observed_gates
+
+    clusters = ("ARXIV", "ENERGINET", "GIOS", "TREASURY", "ZENODO")
+
+    def _fw(name: str, jitter: float) -> dict:
+        tsc = {
+            c: {"101": [jitter], "202": [0.0], "303": [-jitter]} for c in clusters
+        }
+        return {
+            "name": name,
+            "framework_hash": f"h_{name}",
+            "iteration": 1,
+            "position": 1,
+            "j_sel": 0.0,
+            "task_seed_checkpoints": tsc,
+        }
+
+    l0 = [{"run_index": 1, "frameworks": [_fw("a", 0.001)]}]
+    ind = [{"run_index": 1, "frameworks": [_fw("b", 0.001)]}]
+    summary = {"l0_runs": l0, "independent_runs": ind}
+    obs = observed_gates(summary)
+    assert obs["s_observed"] == 3
+    boot = bootstrap_seed_gate(summary, s_min=3, s_max=5, n_boot=50, seed=1)
+    assert 3 in boot["pass_rate"]
+    assert boot["pass_rate"][3] >= 0.0
