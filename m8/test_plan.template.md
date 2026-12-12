@@ -17,7 +17,8 @@ from Tim's confirmation of S. `python -m m8.hash_plan lock` hashes it. A line th
 | Final S confirmed by Tim | {{S_CONFIRMED_BY}}, {{S_CONFIRMED_AT}} |
 | Methodology | `methodology.md` at commit `{{METHODOLOGY_COMMIT}}`, SHA-256 `{{METHODOLOGY_SHA256}}` |
 | Planned search start | {{SEARCH_START}} |
-| Study end | 19 Dec 2026, unchanged |
+| Study end | {{END_DATE}} (moved from 19 Dec on 10 Dec 2026, methodology B.6) |
+| Deviations declared before this hash | D-1 (seed gate is SD_seed / √S) and D-2 (search at S = 3 with the seed gate failed), methodology "Deviations recorded before the hash" |
 
 ## 1. Arms, runs and seeds
 
@@ -30,12 +31,15 @@ an arm. Each arm is repeated R times in each of 3 folds, because one search run 
 | Folds | 3 (section 2) |
 | R, runs per arm per fold | **{{R}}** |
 | S, seeds per evaluation | **{{S}}** |
-| I, outer iterations provisioned | 10 (L0 may stop early, never later) |
-| n, frameworks per iteration | chosen by L0, between 2 and 6 |
+| I, outer iterations provisioned | 10; L0 and no-feedback run all 10 (see Q-M8-N) |
+| n, frameworks per iteration | 4 in every iteration, every arm (see Q-M8-N) |
 | T_1, L1 inner iterations | chosen by L0, between 6 and 20 |
 | n_E, frameworks handed over to election | 4 |
 | Search runs, 3 arms × 3 folds × R | {{N_RUNS}} |
 | Search L1 runs, 1980 × S × R | {{L_SEARCH}} |
+| RQ4 runs on T_eval during the search, planning value ({{RQ4_EXTRA_FRAMEWORKS}} extra frameworks per L0 or no-feedback run, × S × 5 tasks) | {{L_RQ4}} |
+
+> OPEN Q-M8-N (Tim): the methodology lets L0 choose n (2 to 6) and stop before I. The M9 runner, like the M7 pilot, uses n = 4 in every iteration and runs all I = 10 iterations: L0's prompt has no way to choose n, and B_run, the pilot's sizing and the run gate were all measured at n = 4. Recommendation: fix n = 4 and I = 10 for every arm and record this as a deviation before the hash. The alternative is a change to the starting context (`agents/context.py`, pinned here) and to the runner before 13 Dec, with nothing measured at variable n.
 
 **Seeds.** Each run has its own seeds. The three arms of the same run share them, so the
 comparison inside a run is paired. Seed number k of run r in fold f is
@@ -134,7 +138,10 @@ Not pinned: the status monitor (read-only) and the M8 tooling.
 ## 6. Sizing, from the M7 pilot
 
 Why: the pilot measured how noisy the study is. The plan may start only when both noise gates pass
-at the S and R written here. Neither gate is waived. R is not lowered to pay for S.
+at the S and R written here, or when a failed gate is waived by a deviation declared in the
+methodology before this hash. One is: D-2 runs the search at S = 3 and R = 8 with the seed gate
+failed. It is a waiver, not a pass. R is not lowered to pay for S. No gate, S, R or temperature
+changes after this hash.
 
 The pilot ran on Fold 1 T_train only, was scored on T_train only, and is discarded.
 
@@ -144,19 +151,26 @@ The pilot ran on Fold 1 T_train only, was scored on T_train only, and is discard
 | σ_Δ, spread of the paired cluster differences | {{SIGMA_DELTA}} |
 | MDE = 0.65 × σ_Δ, smallest effect 15 clusters can detect | {{MDE}} |
 | Gate threshold, MDE / 2 | {{MDE_HALF}} |
-| SD_seed | {{SD_SEED}}, so the seed gate **{{SEED_GATE}}** |
+| SD_seed, one framework across seeds | {{SD_SEED}} |
+| SD_seed / √S, the seed gate as corrected by D-1 | {{SD_SEED_OVER_SQRT_S}}, so the seed gate **{{SEED_GATE}}** |
 | SD_run | {{SD_RUN}} |
 | SD_run / √R at R = {{R}} | {{SD_RUN_OVER_SQRT_R}}, so the run gate **{{RUN_GATE}}** |
 | Smallest R that passes the run gate | {{R_MIN_RUN_GATE}} |
-| Largest R that finishes by 19 Dec at S = {{S}} | {{R_WALL_FIT}} |
+| Largest R that finishes by {{END_DATE}} at S = {{S}} | {{R_WALL_FIT}} |
 | Signal reading | {{SIGNAL_READING}} (spread between frameworks / spread across seeds = {{SIGNAL_RATIO}}) |
 
-**How R is chosen.** The target is R = 8. If 8 cannot finish by 19 Dec, R is the largest that can,
+**How R is chosen.** The target is R = 8. If 8 cannot finish by {{END_DATE}}, R is the largest that can,
 floor 3. R is never below the smallest R that passes the run gate. The run gate is checked at the R
 written here, not at the pilot's planning value. If no R satisfies both, the plan is not hashed and
-Tim decides.
+Tim decides. Under D-2, R is 8: the waiver covers the seed gate only, so the run gate and the
+schedule must still pass at R = 8.
 
-**How "finishes by 19 Dec" is computed.** 35 L1 inner loops at once (the API limit measured in M1).
+**What D-2 fixes now** (methodology): the paper states that the seed gate failed, with the numbers
+above; the signal reading below stands; RQ1 is still tested and reported as declared, and no reading
+of it may claim the design was powered for seed noise.
+
+**How "finishes by {{END_DATE}}" is computed.** The search (including the RQ4 runs on T_eval) and the
+test phase must both end by then. 35 L1 inner loops at once (the API limit measured in M1).
 Scoring runs in its own CPU slots, outside those 35 ({{SCORING_PARALLEL}} at once). Per-run times
 come from the pilot: {{TIMING_SOURCE}}.
 
@@ -175,7 +189,9 @@ This is recorded here, before D0.
 - At each checkpoint, the harness takes every model built so far, picks the best on D1_sel, and
   scores that model on D1_score (best so far). With no valid model yet, the checkpoint scores −log 2.
 - J_sel of a framework: mean over tasks of (median over seeds of (mean over checkpoints)).
-- Ties within 1e-6 go to the lower evaluation cost, then the earlier framework.
+- Ties within 1e-6 go to the lower evaluation cost, then the earlier framework. The three resources
+  are never folded into one cost (`agents/costs.py`), so in practice a tie goes to the earlier
+  framework (iteration, then position).
 - Before a model's D1_score counts, the harness checks: valid output; re-run error within 5% on D1_sel;
   no leakage.
 - Hand-over: each run sends its 4 best frameworks by J_sel on T_train, over all iterations. The same
@@ -217,7 +233,9 @@ This is recorded here, before D0.
   2. How much a naive evaluation (on tasks or periods the search could reach) overstates each arm and
      the gap between arms.
 - **Mechanism (RQ4):** J_0 of the framework that would have been elected after iterations 1..t, at 5
-  points, for L0 and no-feedback. A plot, not tests.
+  points, for L0 and no-feedback. A plot, not tests. The election at each point (top n_E of
+  iterations 1..t by J_sel on T_train, then J_sel on T_eval) is made by the harness during the
+  search, never shown to the agent; a framework shared between points is run on T_eval once.
 - **Diagnostics (RQ2, RQ3):** election quality, optimism, overfit to training or election tasks. Not
   claims.
 - **Diversity of what each arm tried** (descriptions, not tests; they never affect any choice):

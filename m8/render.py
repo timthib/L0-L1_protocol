@@ -28,6 +28,9 @@ from analysis.stats import BOOTSTRAP_DRAWS, BOOTSTRAP_SEED, HOLM_FAMILY
 from m8.feasibility import (
     CST,
     DEFAULT_END,
+    RQ4_EXTRA_FRAMEWORKS_PLANNING,
+    check_waiver,
+    rq4_extra_l1_runs,
     PER_L1_WALL_S,
     R_TARGET,
     check_summary_s,
@@ -74,9 +77,11 @@ def build_values(
     env_lock: Path | None = None,
     repo: Path = REPO,
     draft: bool = False,
+    waiver: str | None = None,
 ) -> dict[str, str]:
     s = summary_s(summary)
     check_summary_s(summary, s)
+    w = check_waiver(waiver, s)
     if not draft:
         if s_confirmed is None or s_confirmed != s:
             raise RenderError(f"--s must be given and equal the measured S={s}")
@@ -85,7 +90,8 @@ def build_values(
     stats = summary["statistics"]
     wall_kw = dict(wall_kw or {})
     wall_kw.setdefault("per_l1_wall_s", per_l1_wall_s)
-    decision = decide(summary, start=search_start, **wall_kw)
+    wall_kw.setdefault("rq4_extra_frameworks", RQ4_EXTRA_FRAMEWORKS_PLANNING)
+    decision = decide(summary, start=search_start, waiver=waiver, **wall_kw)
     if r is None:
         r = decision.r
     if r is None:
@@ -104,6 +110,8 @@ def build_values(
         "SD_SEED": _fmt(stats["sd_seed"]),
         "SD_RUN": _fmt(stats["sd_run"]),
         "SEARCH_START": search_start.isoformat(),
+        "END_DATE": DEFAULT_END.strftime("%d %b %Y").lstrip("0"),
+        "RQ4_EXTRA_FRAMEWORKS": f"{RQ4_EXTRA_FRAMEWORKS_PLANNING:g}",
         "PER_L1_WALL_S": f"{per_l1_wall_s:.3f}",
         "R_WALL_FIT": str(largest_r_that_fits(s, start=search_start, end=DEFAULT_END, **wall_kw)),
         "L1_PER_RUN": str(220 * s),
@@ -125,11 +133,21 @@ def build_values(
     ratio = signal.get("ratio_jsel_rms")
     vals["SIGNAL_RATIO"] = "n/a" if ratio is None else _fmt(float(ratio), 3)
 
+    def seed_gate_text(g) -> str:
+        if g.seed_gate_pass:
+            return "pass"
+        if w is not None:
+            return f"FAIL, waived as deviation {w['name']} (methodology), not a pass"
+        return "FAIL"
+
     if r_slot is not None:
         g = gates_at(stats, s, r_slot)
-        if not draft and not (g.seed_gate_pass and g.run_gate_pass):
+        seed_ok = g.seed_gate_pass or w is not None
+        if not draft and not (seed_ok and g.run_gate_pass):
             raise RenderError(f"gates do not pass at S={s}, R={r_slot}: "
                               f"seed={g.seed_gate_pass} run={g.run_gate_pass}")
+        if not draft and w is not None and not g.seed_gate_pass and r_slot != int(w["r"]):
+            raise RenderError(f"waiver {w['name']} fixes R = {w['r']}, not R = {r_slot}")
         if not draft and r_slot < decision.gates.r_min_for_run_gate:  # type: ignore[union-attr]
             raise RenderError("R below the smallest R that passes the run gate")
         if not draft and r_slot > R_TARGET:
@@ -139,13 +157,16 @@ def build_values(
             "N_RUNS": str(9 * r_slot),
             "L_SEARCH": str(search_l1_runs(s, r_slot)),
             "SD_RUN_OVER_SQRT_R": _fmt(g.sd_run_over_sqrt_r),
-            "SEED_GATE": "pass" if g.seed_gate_pass else "FAIL",
+            "SEED_GATE": seed_gate_text(g),
+            "SD_SEED_OVER_SQRT_S": _fmt(g.sd_seed_over_sqrt_s),
             "RUN_GATE": "pass" if g.run_gate_pass else "FAIL",
+            "L_RQ4": str(int(rq4_extra_l1_runs(s, r_slot))),
             "R_MIN_RUN_GATE": str(g.r_min_for_run_gate),
         })
     else:
         g = gates_at(stats, s, R_TARGET)
-        vals["SEED_GATE"] = "pass" if g.seed_gate_pass else "FAIL"
+        vals["SEED_GATE"] = seed_gate_text(g)
+        vals["SD_SEED_OVER_SQRT_S"] = _fmt(g.sd_seed_over_sqrt_s)
         vals["R_MIN_RUN_GATE"] = str(g.r_min_for_run_gate)
 
     if confirmed_by:
@@ -186,7 +207,9 @@ def preview_values(repo: Path = REPO) -> dict[str, str]:
     }
     for ref in REFERENCES:
         vals[ref.slot] = ref_sha256(ref, repo)
-    blank = ("S_CONFIRMED_BY S_CONFIRMED_AT SEARCH_START ENV_LOCK_PATH ENV_LOCK_SHA256 PILOT_SEEDS "
+    vals.update({"END_DATE": DEFAULT_END.strftime("%d %b %Y").lstrip("0"),
+                 "RQ4_EXTRA_FRAMEWORKS": f"{RQ4_EXTRA_FRAMEWORKS_PLANNING:g}", "L_RQ4": "120 × S × R"})
+    blank = ("SD_SEED_OVER_SQRT_S S_CONFIRMED_BY S_CONFIRMED_AT SEARCH_START ENV_LOCK_PATH ENV_LOCK_SHA256 PILOT_SEEDS "
              "SIGMA_DELTA MDE MDE_HALF SD_SEED SEED_GATE SD_RUN SD_RUN_OVER_SQRT_R RUN_GATE "
              "R_MIN_RUN_GATE R_WALL_FIT SIGNAL_READING SIGNAL_RATIO SCORING_PARALLEL TIMING_SOURCE")
     for name in blank.split():
@@ -236,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--manifest-sha256")
     p.add_argument("--env-lock", type=Path)
     p.add_argument("--draft", action="store_true")
+    p.add_argument("--waiver", help="a waiver declared in methodology.md, e.g. D-2")
     p.add_argument("--out", type=Path)
     args = p.parse_args(argv)
 
@@ -262,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
                 score_wall_s=args.score_wall_s, models_scored_per_l1=args.models_scored_per_l1,
             ).items() if v is not None},
             timing_source=args.timing_source,
-            env_lock=args.env_lock, draft=args.draft,
+            env_lock=args.env_lock, draft=args.draft, waiver=args.waiver,
         )
         text = render(TEMPLATE.read_text(encoding="utf-8"), values, draft=args.draft)
     except (RenderError, ValueError) as exc:

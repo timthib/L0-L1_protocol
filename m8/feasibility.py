@@ -42,8 +42,24 @@ PARALLEL = 35
 CPU_PER_L1_CORE_S = 28.539 + 644.406  # 672.945
 CORES = 128
 
-# Default calendar: the study ends 19 Dec 2026; 19 Dec is buffer (B.6 table).
-DEFAULT_END = datetime(2026, 12, 19, 0, 0, tzinfo=CST)
+# Default calendar: the study ends 25 Dec 2026 (methodology B.6, settled note of 10 Dec 2026,
+# which moved it from 19 Dec). The search and the test phase must both finish by then.
+DEFAULT_END = datetime(2026, 12, 25, 0, 0, tzinfo=CST)
+
+# Declared waivers (methodology, "Deviations recorded before the hash"). D-2: the search runs at
+# S = 3 with the seed gate failed. A waiver is never inferred: the caller names it, and it must be
+# written in methodology.md and match the S it was declared for.
+WAIVERS = {"D-2": {"s": 3, "r": 8, "marker": "**D-2. The search runs at S = 3 with the seed gate failed.**"}}
+
+# RQ4 (B.4): for L0 and no-feedback, the top n_E at each earlier outer checkpoint are also run on
+# T_eval during the search. Planning value: n_E = 4 extra frameworks per such run (the upper bound
+# is 16). Per run: 4 frameworks x S x 5 tasks.
+RQ4_EXTRA_FRAMEWORKS_PLANNING = 4
+
+
+def rq4_extra_l1_runs(s: int, r: int, extra_frameworks: float = RQ4_EXTRA_FRAMEWORKS_PLANNING) -> float:
+    """2 arms (L0, no-feedback) x 3 folds x R runs x extra frameworks x S seeds x 5 T_eval tasks."""
+    return 2 * 3 * r * extra_frameworks * s * 5
 
 
 def search_l1_runs(s: int, r: int) -> int:
@@ -66,6 +82,7 @@ class GateResult:
     sd_seed: float
     sd_run: float
     sd_run_over_sqrt_r: float
+    sd_seed_over_sqrt_s: float
     seed_gate_pass: bool
     run_gate_pass: bool
     r_min_for_run_gate: int
@@ -87,6 +104,8 @@ class WallResult:
 def gates_at(stats: dict, s: int, r: int) -> GateResult:
     """Re-evaluate both noise gates at (S, R) from a pilot `statistics` block.
 
+    Seed gate: SD_seed / sqrt(S) <= MDE/2 (corrected 10 Dec, methodology D-1; L0 and the election
+    see the median over S seeds, not one seed). Run gate: SD_run / sqrt(R) <= MDE/2.
     S is not a free parameter here: SD_seed and sigma_Delta were measured at the
     summary's S. The caller must pass that S; `check_summary_s` enforces it.
     """
@@ -97,6 +116,7 @@ def gates_at(stats: dict, s: int, r: int) -> GateResult:
     sd_seed = float(stats["sd_seed"])
     sd_run = float(stats["sd_run"])
     ratio = sd_run / math.sqrt(float(r))
+    seed_ratio = sd_seed / math.sqrt(float(s))
     r_min = math.inf if mde_half <= 0 else math.ceil((sd_run / mde_half) ** 2 - 1e-12)
     return GateResult(
         s=s,
@@ -107,7 +127,8 @@ def gates_at(stats: dict, s: int, r: int) -> GateResult:
         sd_seed=sd_seed,
         sd_run=sd_run,
         sd_run_over_sqrt_r=ratio,
-        seed_gate_pass=bool(mde > 0 and sd_seed <= mde_half),
+        sd_seed_over_sqrt_s=seed_ratio,
+        seed_gate_pass=bool(mde > 0 and seed_ratio <= mde_half),
         run_gate_pass=bool(mde > 0 and ratio <= mde_half),
         r_min_for_run_gate=int(max(1, r_min)) if math.isfinite(r_min) else 10**9,
     )
@@ -125,6 +146,7 @@ def wall_fit(
     models_scored_per_l1: float = 1.0,
     inner_wall_s: float = INNER_LOOP_WALL_S,
     score_wall_s: float = MEAN_TASK_SCORE_WALL_S,
+    rq4_extra_frameworks: float = 0.0,
 ) -> WallResult:
     """Search + test phase must finish between `start` and `end`.
 
@@ -138,6 +160,7 @@ def wall_fit(
     if end <= start:
         raise ValueError("end must be after start")
     runs_search, runs_test = search_l1_runs(s, r), test_l1_runs(s, r)
+    runs_search += rq4_extra_l1_runs(s, r, rq4_extra_frameworks) if rq4_extra_frameworks else 0.0
     if scoring_parallel is None:
         unit = per_l1_wall_s + (models_scored_per_l1 - 1.0) * score_wall_s
         search_h = runs_search * unit / parallel / 3600.0
@@ -210,25 +233,53 @@ class Decision:
     wall: WallResult | None
 
 
+def check_waiver(name: str | None, s: int, methodology: Path | None = None) -> dict | None:
+    """A named waiver must be declared in methodology.md and match the measured S."""
+    if name is None:
+        return None
+    if name not in WAIVERS:
+        raise ValueError(f"unknown waiver {name!r}; declared waivers: {sorted(WAIVERS)}")
+    w = WAIVERS[name]
+    methodology = methodology or Path(__file__).resolve().parents[1] / "methodology.md"
+    if w["marker"] not in methodology.read_text(encoding="utf-8"):
+        raise ValueError(f"waiver {name} is not declared in {methodology}")
+    if s != w["s"]:
+        raise ValueError(f"waiver {name} was declared for S = {w['s']}, not S = {s}")
+    return dict(w, name=name)
+
+
 def decide(summary: dict, *, start: datetime, end: datetime = DEFAULT_END,
            per_l1_wall_s: float = PER_L1_WALL_S, scoring_parallel: int | None = None,
            models_scored_per_l1: float = 1.0, inner_wall_s: float = INNER_LOOP_WALL_S,
-           score_wall_s: float = MEAN_TASK_SCORE_WALL_S) -> Decision:
-    """Smallest R >= the run-gate minimum that also fits; never below the floor; never waived.
+           score_wall_s: float = MEAN_TASK_SCORE_WALL_S, rq4_extra_frameworks: float = 0.0,
+           waiver: str | None = None) -> Decision:
+    """Smallest R >= the run-gate minimum that also fits; never below the floor.
 
     Returns ok=False (stop for Tim) when the seed gate fails, or when no R satisfies both the
     run gate and the wall. R is never lowered to pay for S. This function proposes; Tim confirms.
+    The one exception is a declared waiver (`waiver="D-2"`): the seed gate failure is then
+    recorded, not passed, and R is the R the waiver fixed. The run gate and the wall still apply.
     """
     s = summary_s(summary)
     check_summary_s(summary, s)
     stats = summary["statistics"]
+    w = check_waiver(waiver, s)
     g_target = gates_at(stats, s, R_TARGET)
-    if not g_target.seed_gate_pass:
-        return Decision(s, None, False, "seed gate fails at the measured S", g_target, None)
-    r_need = max(R_FLOOR, g_target.r_min_for_run_gate)
     kw = dict(start=start, end=end, per_l1_wall_s=per_l1_wall_s,
               scoring_parallel=scoring_parallel, models_scored_per_l1=models_scored_per_l1,
-              inner_wall_s=inner_wall_s, score_wall_s=score_wall_s)
+              inner_wall_s=inner_wall_s, score_wall_s=score_wall_s,
+              rq4_extra_frameworks=rq4_extra_frameworks)
+    if not g_target.seed_gate_pass:
+        if w is None:
+            return Decision(s, None, False, "seed gate fails at the measured S", g_target, None)
+        r = int(w["r"])
+        g, wall = gates_at(stats, s, r), wall_fit(s, r, **kw)
+        if not g.run_gate_pass:
+            return Decision(s, None, False, f"run gate fails at R = {r} (waiver {w['name']} covers the seed gate only)", g, wall)
+        if not wall.fits:
+            return Decision(s, None, False, f"R = {r} does not finish by the end date", g, wall)
+        return Decision(s, r, True, f"seed gate fails, waived as {w['name']}; run gate passes and the wall fits", g, wall)
+    r_need = max(R_FLOOR, g_target.r_min_for_run_gate)
     r_fit = largest_r_that_fits(s, **kw)
     if r_need > R_TARGET:
         return Decision(s, None, False,
@@ -261,10 +312,14 @@ def main() -> int:
     p.add_argument("--models-scored-per-l1", type=float, default=1.0)
     p.add_argument("--inner-wall-s", type=float, default=INNER_LOOP_WALL_S)
     p.add_argument("--score-wall-s", type=float, default=MEAN_TASK_SCORE_WALL_S)
+    p.add_argument("--rq4-extra-frameworks", type=float, default=RQ4_EXTRA_FRAMEWORKS_PLANNING,
+                   help="extra T_eval frameworks per L0/no-feedback run for RQ4 (planning 4, max 16)")
+    p.add_argument("--waiver", choices=sorted(WAIVERS), help="a waiver declared in methodology.md")
     args = p.parse_args()
     wkw = dict(per_l1_wall_s=args.per_l1_wall_s, scoring_parallel=args.scoring_parallel,
                models_scored_per_l1=args.models_scored_per_l1,
-               inner_wall_s=args.inner_wall_s, score_wall_s=args.score_wall_s)
+               inner_wall_s=args.inner_wall_s, score_wall_s=args.score_wall_s,
+               rq4_extra_frameworks=args.rq4_extra_frameworks)
     summary = json.loads(args.summary.read_text(encoding="utf-8"))
     start, end = _parse_time(args.start), _parse_time(args.end)
     s = summary_s(summary)
@@ -275,7 +330,7 @@ def main() -> int:
         table.append({"r": r, "run_gate_pass": g.run_gate_pass,
                       "sd_run_over_sqrt_r": round(g.sd_run_over_sqrt_r, 4),
                       "total_hours": round(w.total_hours, 1), "fits": w.fits})
-    d = decide(summary, start=start, end=end, **wkw)
+    d = decide(summary, start=start, end=end, waiver=args.waiver, **wkw)
     out = {
         "s": s,
         "seeds": summary_seeds(summary),

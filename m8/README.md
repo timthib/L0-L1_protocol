@@ -63,12 +63,42 @@ TEST_PLAN_HASH=<hash> $PY -m experiment.runner
 This is a dry run: it verifies the lock and the Singapore endpoint, and lists the jobs.
 `--execute` is not wired yet.
 
+## Hash before the 13 Dec launch (12 Dec 2026: R = 8, S = 3, D-1, D-2, 25 Dec)
+
+Sections 1 to 4 above predate D-1/D-2. Use this sequence instead. The renderer now applies the
+corrected seed gate (SD_seed/√S), takes the declared D-2 waiver with `--waiver D-2` (never by
+default), ends on 25 Dec, and counts the RQ4 runs on T_eval in the schedule.
+`m8/test_plan.DRAFT.md` is a review copy rendered here from the debrief numbers; it cannot be hashed.
+
+```bash
+cd <checkout of claude/m9-search-runner>; export PYTHONPATH=.
+# 1. Environment lock (as the harness user), then commit it
+$PY -m m8.env_lock write        # writes experiment_design/arf_env.lock and prints its SHA-256
+git add experiment_design/arf_env.lock && git commit -m "Add the arf environment lock (M8)"
+# 2. Measured per-run times from the pilot, for the schedule line
+$PY -m m8.pilot_timing --summary $ROOT/m7-runs/pilot_summary.json
+# 3. Tim settles the two "> OPEN" lines in m8/test_plan.template.md (Q-M8-N, Q-M8-SCORING):
+#    replace each with a "Settled (Tim, <date>): ..." sentence, and commit
+# 4. Render the plan, commit it, hash it, tag it
+$PY -m m8.render --summary $ROOT/m7-runs/pilot_summary.json --search-start 2026-12-13T12:00 \
+    --s 3 --waiver D-2 --confirmed-by "Tim, 10 Dec 2026 (D-2)" --scoring-parallel 32 \
+    --inner-wall-s <inner median from step 2> --score-wall-s <scoring mean from step 2> \
+    --timing-source "M7 pilot summary, m8.pilot_timing, 4 Dec 2026" \
+    --env-lock experiment_design/arf_env.lock
+git add m8/test_plan.md && git commit -m "Render the M8 test plan"
+$PY -m m8.hash_plan lock        # prints TEST_PLAN_HASH
+git add m8/test_plan.lock.json && git commit -m "Hash the M8 test plan" && git tag test-plan-v1
+# 5. Right before --execute
+$PY -m m8.env_lock check && $PY -m m8.hash_plan verify
+```
+
 ## Files
 
 | File | Role |
 | --- | --- |
 | `test_plan.template.md` | The plan with slots and `> OPEN` lines |
 | `test_plan.PREVIEW.md` | The plan as it stands, S and R as letters (`python -m m8.render --preview`); not for hashing |
+| `env_lock.py` | Write or check the arf environment lock (conda explicit + pip) |
 | `pilot_timing.py` | Real per-run timings from the pilot summary, for the wall fit |
 | `OPEN_QUESTIONS.md` | What must be settled before the hash |
 | `feasibility.py` | Gates at (S, R), wall fit, proposed R |
