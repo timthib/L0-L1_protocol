@@ -32,10 +32,19 @@ INFRA_STDERR = ("Failed to start transient scope", "Failed to connect to bus", "
 
 
 class ServerBackend:
-    def __init__(self, templates_by_fold: dict[int, dict[str, object]]) -> None:
-        """templates_by_fold[fold][bank] is a pilot.runner.TaskTemplates for that fold's bank."""
+    def __init__(self, templates_by_fold: dict[int, dict[str, object]], gpus: tuple[int, ...] | None = None) -> None:
+        """templates_by_fold[fold][bank] is a pilot.runner.TaskTemplates for that fold's bank.
+
+        `gpus`: the physical GPU indices runs may use (default all GPU_COUNT). GPU-seconds are the
+        device utilisation integrated on the assigned GPU (per-process accounting is not visible
+        in this LXC, M1), so a GPU another tenant uses would bill their time to our runs: leave
+        such GPUs out.
+        """
         from pilot.account import GpuMonitor
 
+        self.gpus = tuple(gpus) if gpus else tuple(range(GPU_COUNT))
+        if not self.gpus or any(g < 0 or g >= GPU_COUNT for g in self.gpus):
+            raise ValueError(f"--gpus must be indices in 0..{GPU_COUNT - 1}")
         self.templates = templates_by_fold
         self.gpu_monitor = GpuMonitor(interval_s=0.5)
         self.gpu_monitor.start()
@@ -53,7 +62,7 @@ class ServerBackend:
         with self._lock:
             self._counter += 1
             seq = self._counter
-        gpu = (seq - 1) % GPU_COUNT
+        gpu = self.gpus[(seq - 1) % len(self.gpus)]
         if len(self._cpus) >= 2:
             offset = ((seq - 1) * 2) % (len(self._cpus) - 1)
             pair = self._cpus[offset: offset + 2]

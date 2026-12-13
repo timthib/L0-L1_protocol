@@ -59,6 +59,7 @@ def _backend(monkeypatch, stdout="", stderr="", returncode=0, timed_out=False, e
     b._lock = threading.Lock()
     b._counter = 0
     b._cpus = [0, 1, 2, 3]
+    b.gpus = (0, 2, 3)
     return b, sent
 
 
@@ -107,3 +108,8 @@ def test_score_ops(monkeypatch):
         b.score(fold=1, bank="T_train", task="ARXIV", code="x", op="sel")
     with pytest.raises(InfraError):  # a fold/bank that was not loaded
         b.score(fold=2, bank="T_eval", task="BFE", code="x", op="sel")
+
+
+def test_runs_only_use_the_allowed_gpus(monkeypatch, tmp_path):
+    b, _ = _backend(monkeypatch)
+    assert [b._slot()[1] for _ in range(6)] == [0, 2, 3, 0, 2, 3]

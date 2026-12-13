@@ -4,6 +4,10 @@
 Run from a checkout of `claude/m9-search-runner` on nics, as the harness user. The loopback gateway
 (`127.0.0.1:8787`, Singapore upstream) must be up, as in M7.
 
+GPU-seconds are the device utilisation of the assigned GPU (M1: per-process accounting is not
+visible in this LXC), so keep runs off any GPU another tenant is using: check `nvidia-smi` and pass
+`--gpus 0,2,3,...` to `--tiny` and `--execute`. Use the same list on every restart.
+
 ## 1. Dry run (anywhere, no API, no data)
 
 ```bash
