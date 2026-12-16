@@ -11,24 +11,39 @@ Inputs:
 
 Where the methodology and this digest differ, the methodology wins until a deviation is recorded.
 
-Status: no lock file is on any branch. Items marked **[Tim]** need a decision. Items marked **[proposed D-n]** become deviations recorded in `methodology.md` before the hash.
+Status: no lock file is on any branch. Items marked **[Tim]** still need a decision. Items marked **[D-n]** become deviations recorded in `methodology.md` before the hash.
+
+**Decided by Tim, 16 Dec:**
+- I = 7 outer iterations, down from 10 (D-4).
+- n_E = 4 is kept.
+- D-3 and D-5 are accepted.
+- Independent sampling stops on its paired L0 run's spend; there is no framework cap.
+- The API ceiling of about $1,100 is approved.
+- The container has 8 RTX 3090 GPUs until 25 Dec. After that it is CPU only, and any extra compute must be bought, so the less work after 25 Dec the better.
 
 ---
 
-## 0. Read this first: the schedule no longer fits
+## 0. Read this first: schedule and hardware
 
-The 10 Dec note says the search must start by 13 Dec to finish by 25 Dec. It is now 16 Dec, and git shows no hash and no launch.
+The 10 Dec note says the search must start by 13 Dec to finish by 25 Dec. It is 16 Dec, and git shows no hash and no launch. With I = 7 (34,560 search L1 runs), starting about 18 Dec 12:00:
 
-| If the search starts | Search (188–255 h) | Test phase (≈33 h) | Earliest end |
-| --- | --- | --- | --- |
-| 17 Dec, 00:00 | ends 24–27 Dec | +1.4 days | **26–29 Dec** |
+| Phase | Wall time | Ends about |
+| --- | --- | --- |
+| Search: 34,560 L1 runs + ≈ 5,000 RQ4 runs on T_eval | ≈ 190 h (±15%) | 26 Dec |
+| Freeze and retrieval check (M10) | ≈ 0.5 day | 26–27 Dec |
+| Test phase (M11) | ≈ 33 h | **≈ 28 Dec (27–29 Dec)** |
 
-D-2 fixes R = 8, S = 3 and the temperature. After the hash none of them may change, and R is never lowered to pay for time. So:
+Adding GPUs does not shorten this. The bottleneck is the 35 parallel LLM calls the API sustains (50 failed in M1), together with scoring CPU. So about 2–4 days fall after 25 Dec, and those days run on CPU only.
 
-- **[Tim]** Move the end date to about 30 Dec. Confirm the container allocation to that date. This is recorded as a deviation before the hash.
-- The alternative is to change R before the hash, which D-2 currently forbids. It would need its own deviation, and R = 8 is the only value at which the run gate passes.
+**[D-6, Tim to confirm] Run the whole experiment CPU-only, from the start.** Switching from GPU to CPU partway through would confound the comparison:
+- Independent sampling waits for its paired L0 run to finish, so IS runs would fall after 25 Dec more often than L0 runs.
+- The test phase re-runs models. A model built with a GPU and re-run on CPU can fail the 5% reproducibility check.
 
-If the search has already started on the server, the hash already exists there and this digest is a check of it. Say so, and the items below become deviations against a hashed plan.
+The measured GPU use is about 8.5 GPU-s per L1 run, nearly zero. Hiding the GPUs (GPU cap 0) leaves torch running on CPU inside each run's 2 cores. The hardware is then the same for every arm, before and after 25 Dec, in the search and in the test phase. This changes the methodology's pinned "RTX 3090" environment to "CPU only", so it is a deviation.
+
+**Optional, to shorten the tail.** Freeze each fold as soon as its 24 runs finish, and start that fold's test-phase L1 runs, which use only D1_train and D1_eval. Defer all D0 scoring to one batch at the end. This keeps the seal (no D0 number exists early) but needs M11 built by about 22 Dec and is a further deviation. It is not recommended unless the schedule slips.
+
+If the search has already started on the server, the hash already exists there and this digest is a check of it. Every change below then becomes a deviation against a hashed plan.
 
 ---
 
@@ -40,15 +55,16 @@ If the search has already started on the server, the hash already exists there a
 | Folds | 3; groups A, B, C rotate through search, election and test. | B.2, B.2a |
 | R, runs per arm per fold | 8 (72 searches) | D-2 |
 | S, seeds per evaluation | 3 | D-2 |
-| I, outer iterations | 10, all run | **[proposed D-4]** (Q-M8-N) |
-| n, frameworks per iteration | 4, every arm | **[proposed D-4]** (Q-M8-N) |
-| n_E, frameworks handed over | 4 | step 5 |
+| I, outer iterations | **7**, all run (down from 10; at least 5 needed for RQ4; RQ4 points at iterations 1, 3, 4, 6, 7) | **D-4**, Tim 16 Dec |
+| n, frameworks per iteration | 4, every arm | **D-4** (Q-M8-N) |
+| n_E, frameworks handed over | 4 (kept) | step 5, Tim 16 Dec |
 | T₁, L1 inner iterations | chosen by L0, 6–20 | agents' interface |
 | Seeds | 1000·fold + 100·run + k; the three arms of a run share them; HW-1 uses 9001–9003; GBM uses 0 | draft plan |
 | LLM | `deepseek-v4-flash-0731`, Model Studio Singapore, temperature 0.7, for L0 and L1 in every arm | B.1 |
-| Caps per L1 run | 62,000 tokens; 72 GPU-s; 1,306 CPU core-s; 2 cores, 4 GB; 30 tool calls per iteration; 10 min per fit; hang guard 380.218 s | B.6 |
-| B_run | 41,020,000 tokens; 47,520 GPU-s; 861,960 CPU core-s (660 L1 runs + 100k L0 tokens) | B.6 |
-| IS stopping rule | Stop when spend reaches the paired L0 run's spend on any one resource, **or at 60 frameworks**, whichever comes first. Report how often the cap binds. | **[proposed D-6]** |
+| Hardware | CPU only for the search and the test phase; GPUs hidden | **[D-6, Tim to confirm]** |
+| Caps per L1 run | 62,000 tokens; 1,306 CPU core-s; GPU 0 under D-6 (otherwise 72 GPU-s); 2 cores, 4 GB; 30 tool calls per iteration; 10 min per fit; hang guard 380.218 s | B.6 |
+| B_run | At I = 7: 480 L1 runs (7·4·3·5 + 4·3·5) → 29,860,000 tokens (with 100k L0 tokens) and 626,880 CPU core-s | B.6 formula, D-4 |
+| IS stopping rule | Stop when spend reaches the paired L0 run's spend on any one resource, or B_run. This is the equal-cost comparison, so no framework cap. The runner's 60-batch stop (240 frameworks) is only a runaway guard that B_run reaches first; if it ever binds, log it as a deviation. IS starts only after its paired L0 run ends, so L0 runs are scheduled first. | B.1, runner |
 | Windows | D1 split 50/20/15/15 in time order, gap H; D0 = 1 Jul 2025 – 30 Jun 2026, 12 origins | protocol |
 | Horizons, m | hourly 24/24, daily 7/7, business-daily 5/5, weekly 4/52 | protocol |
 | Drop list | empty; one disruption period (FLUNET 2020-W10 to 2021-W26), never scored | M2 |
@@ -81,7 +97,7 @@ If the search has already started on the server, the hash already exists there a
 3. L1 on T_train: 5 tasks × 3 seeds.
 4. Select on D1_sel, score on D1_score, giving J_sel.
 5. Report: L0 gets J_sel; no-feedback gets its own past frameworks only; IS gets nothing.
-6. Repeat steps 2–5 for 10 iterations.
+6. Repeat steps 2–5 for 7 iterations (IS: until the paired spend is reached).
 7. Hand over the **top 4 by J_sel on T_train over all iterations**, the same rule for every arm.
 8. Run the 4 in full on T_eval.
 9. Elect L1\*(r), the highest J_sel on T_eval.
@@ -179,7 +195,9 @@ Framework distance (1 − Jaccard over code tokens), model families (9-family li
 
 ## 6. Expected outcomes, to state in the plan
 
-**Pilot scale.** These numbers come from fold 1, T_train only, scored with the pilot's final-model shortcut, **[proposed D-3]**.
+**Pilot scale.** These numbers come from fold 1, T_train only, scored with the pilot's final-model shortcut (**D-3**, accepted). The pilot also ran I = 10 with GPUs visible. D-3 only discloses how the sizing numbers were measured. The experiment itself uses the protocol's rule, so nothing in it changes.
+
+The pilot is not re-run at I = 7. The debrief shows the run-to-run spread is almost entirely seed noise (the median of 3 seeds alone gives about 0.21 of SD_run's 0.20), so I should barely move it. But the run gate passes by only 0.001, and the plan must say it was measured at I = 10.
 - σ_Δ = 0.221, with a 95% CI of [0.13, 0.64] (5 clusters). So the MDE could be anywhere from 0.09 to 0.41.
 - MDE = 0.144 at the point estimate.
 - The seed gate fails: SD_seed/√3 = 0.185 against 0.072. This is waived as D-2, not a pass.
@@ -207,17 +225,18 @@ How these were computed:
 
 ## 7. Cost and time
 
+At I = 7, n_E = 4. Search L1 runs = 72 × 3 × 5 × (4·I + n_E) = 34,560.
+
 | Item | L1 runs | API |
 | --- | --- | --- |
-| Search | 47,520 | ≈ $680–700 at the observed tokens (24% above plan) |
-| RQ4 elections on T_eval | ≈ 4,700–7,100 (simulated, not 2,880) | ≈ $85–100 |
-| M11 test phase | up to ≈ 6,200 | ≈ $85 |
-| Method cards | — | ≈ $11 |
-| **Total** | | **≈ $900–950**, plus contingency |
+| Search | 34,560 (−27% against I = 10) | ≈ $500, at the observed tokens (24% above plan) |
+| RQ4 elections on T_eval | ≈ 4,700–7,100 (simulated at I = 10; probably a little fewer at I = 7) | ≈ $70–100 |
+| M11 test phase | up to ≈ 6,200 (does not depend on I) | ≈ $85 |
+| Method cards | — | ≈ $8 |
+| **Total** | | **≈ $680**, within the approved ceiling of ≈ $1,100 |
 
-- **[Tim]** Approve a ceiling of about $1,100.
-- Search wall time is 188–255 h. It is a throughput estimate on a dynamic pool of 35 slots; adding 1 slot saves about 3%.
-- Independent sampling waits for its paired L0 run, so schedule L0 runs first.
+- **Wall time.** Search about 190 h, test phase about 33 h (section 0). These are throughput estimates on a pool of 35 LLM slots; adding one slot saves about 3%.
+- **Compute.** CPU only (D-6). The search, RQ4 and the test phase use about 46,000 L1 runs × ≈ 673 core-s ≈ 31M core-s. That is under 3 days of the container's 128 cores, so CPU is not the limit.
 
 ---
 
@@ -237,19 +256,24 @@ M11 produces J₀ and opens D0 once. It exists only as prose today.
 ## 9. Checklist before validating and hashing
 
 **Decisions [Tim]**
-- ☐ End date and container allocation (section 0).
-- ☐ API ceiling (section 7).
+- ☑ API ceiling of about $1,100.
+- ☑ D-3 (pilot shortcut) and D-5 (B.7 (1) readings) accepted.
+- ☑ D-4: n = 4 and I = 7, with n_E = 4 kept.
+- ☑ IS stops on the paired spend, with no framework cap.
+- ☑ GPUs until 25 Dec, then CPU only.
+- ☐ D-6: CPU-only for the whole experiment (section 0).
+- ☐ Target end about 28 Dec, CPU only after 25 Dec, and the CPU container confirmed to about 29 Dec.
 - ☐ The cutoff probe: yes or no (section 2).
-- ☐ Accept proposed D-3 (pilot shortcut), D-4 (n = 4, I = 10), D-5 (B.7 (1) readings), D-6 (IS cap of 60).
 - ☐ Confirm "best of all iterations" as the hand-over rule, the hand-over diagnostics as descriptive, and the method cards as exploratory.
 
 **Methodology and plan text**
-- ☐ Record D-3 to D-6, and the end-date move, in "Deviations recorded before the hash".
+- ☐ Record D-3 to D-6 and the end-date move in "Deviations recorded before the hash". D-4 must say that the pilot ran at I = 10.
 - ☐ In the plan, state:
   - the cutoff evidence and the `0731` caveat;
   - the outcome probabilities and the expected U;
   - the RQ4 contrast;
-  - the IS cap;
+  - the IS stopping rule (paired spend or B_run, with the 60-batch runaway guard);
+  - I = 7, B_run at I = 7, the RQ4 points and the CPU-only hardware (D-6);
   - the M11 spec and its rehearsals;
   - the cost and time.
 - ☐ List which passages of the methodology are superseded: the 19 Dec end date, "largest R is 6", and the 4 Dec seed plan.
@@ -264,7 +288,9 @@ M11 produces J₀ and opens D0 once. It exists only as prose today.
 - ☐ The hand-over diagnostics (iteration of origin; the T_train → T_eval drop).
 
 **Runner (launch lock)**
-- ☐ The IS cap of 60 frameworks, and a count of how often it binds.
+- ☐ `experiment/config.py`: `I_FIXED = 7`, and B_run recomputed from it. Check the RQ4 points come out as 1, 3, 4, 6, 7.
+- ☐ D-6: launch with no GPUs visible and the GPU cap at 0. Check that torch runs on CPU inside the 2-core allotment.
+- ☐ Log it if the 60-batch IS guard ever binds.
 - ☐ L0 runs scheduled first.
 - ☐ The hang guard's scope matches the plan text (review B7c).
 
