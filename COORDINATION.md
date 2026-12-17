@@ -1,55 +1,67 @@
-# Coordination: Claude (cloud) and Cursor (server)
+# Coordination: Claude (cloud) and Grok (Cursor, on nics)
 
-**Updated 17 Dec 2026.** Read this file before starting any task, and update it in the same commit as the work. The plan of record is `m8/TEST_PLAN_EXPLAINED.md` (digest, sections 0, 9 and 10) and `m8/test_plan.template.md`.
+**Updated 18 Dec 2026, 00:00 CST.** Every agent reads this file before a task and updates its row in the same commit as the work. Plan of record: `m8/TEST_PLAN_EXPLAINED.md` (sections 0, 9, 10) and `m8/test_plan.template.md`. Times are CST.
 
-## Who can do what
+## 1. Scopes: distinct by design
 
-| | Claude (cloud session) | Cursor (on nics) |
-| --- | --- | --- |
-| Repository | Reads every branch. Pushes only to `claude/m8-test-plan-review` unless Tim allows another. | Pushes to its own `cursor/*` branches. |
-| Server (`/share/...`, snapshot, pilot summary, GPUs, conda env) | **No access** | Yes |
-| Runs | Python tests that need no server data; synthetic registries | The tiny run, the search, the freezes, the test phase, the D0 batch |
-| API calls | None | Yes, within the approved ceiling (about $1,100) |
+| | Claude (cloud sessions and their sub-agents) | Grok (Cursor agent on nics) | Tim |
+| --- | --- | --- | --- |
+| Can reach | GitHub repo only. No server, no `/share`, no snapshot, no GPUs, no API keys | The server, the snapshot, the conda env, the API | Everything; decides |
+| Writes code | Yes | Only emergency fixes after launch, logged as deviations | — |
+| Runs things | Unit tests, synthetic registries, scripts on committed data | Tiny run, search, freezes, test phase, D0 batch, analysis on real data | Opens D0 |
+| Spends API money | Never | Yes, within the $1,100 ceiling | Approves |
 
-## Branches
+**Where the scopes touch, and the rule for each:**
 
-- **Integration branch: `claude/m8-test-plan-review`.** It holds the M9 runner merged in (`claude/m9-search-runner` at `22aee96`) plus everything since. Cursor branches from it and merges it before each task. Do not build on `claude/m9-search-runner` any more: it is behind.
-- **Cursor:** one short-lived branch per task, `cursor/<task>`. Claude merges it into the integration branch after checking that it touches only the files in the ownership table below.
-- **Launch:** the hash and the launch are done from one commit of the integration branch, tagged `test-plan-v1`.
-
-## File ownership (one writer per path; ask in this file before crossing)
-
-| Path | Owner |
+| Shared surface | Rule |
 | --- | --- |
-| `methodology.md`, `m8/` (template, tooling, digest, reviews), `analysis/`, `COORDINATION.md` | Claude |
-| `experiment/` (runner, config, server backend) | Claude until launch; after the launch lock, changes only as logged deviations, by whoever is on the server |
-| M11 test-phase runner (new directory `testphase/`) | Claude writes it; Cursor runs the rehearsals on the server |
-| `experiment_design/arf_env.lock`, `pilot/pilot_summary.json` (copy), server logs and records | Cursor |
+| `experiment/` (runner) | Claude edits until the launch lock (A6). After it, only Grok, and only as a logged deviation. Claude never touches it after launch. |
+| `m8/` tooling vs `m8/test_plan.md` and `m8/test_plan.lock.json` | Claude owns the tooling and the template. Grok produces the rendered plan and the lock on the server (A5), and nobody edits them afterwards. |
+| `testphase/` (M11) | Claude writes and tests it on synthetic data. Grok runs the rehearsals and the real runs. Claude never runs anything real. |
+| `COORDINATION.md` | Claude owns the task table. Both append to section 5 (messages); neither edits the other's lines. |
 | `data/` | Nobody. Never run `data/tests/test_snapshot.py`; if `data/spec/windows.json` or `data/data_report.md` show as modified, `git checkout --` them. |
 
-## Tasks (milestones in `m8/TEST_PLAN_EXPLAINED.md`, section 10)
+## 2. Branches: one integration line, no parallel edits of the same file
 
-| # | Task | Owner | Status |
-| --- | --- | --- | --- |
-| A1 | Deviations D-3 to D-7 in `methodology.md` | Claude | done (`db1e025`) |
-| A1b | Template with every decision; DRAFT rendered; I = 5, 24 Dec in tooling; runner I = 5 and CPU-only by default | Claude | done (`db1e025`) |
-| A2 | Analysis code: D-5 readings, two-level U, B.7 (2) intervals and N − D, intervals for π and G, RQ4 contrast, failure sensitivities, hand-over diagnostics, G = 10 | Claude | done (see the commit after `7fbf243`); 30 analysis tests pass |
-| A3 | Hash checks: `windows.json` recorded value and no blocked task; manifest verified against the server file; env lock required in lock and verify; git-tracked tree hashes | Claude (code) | to do |
-| A4a | Tiny run, CPU-only: `PYTHONPATH=. $PY -m experiment.runner --tiny 2>&1 \| tee $ROOT/m9-tiny.log`; report `scoring_mean` from `$ROOT/m9-tiny/tiny_summary.json` here | Cursor | to do |
-| A4b | Report `free -g` and `nproc` here; Claude sets `--score-parallel` from them | Cursor | to do |
-| A4c | Environment lock as the harness user: `$PY -m m8.env_lock write`; commit `experiment_design/arf_env.lock` | Cursor | to do |
-| A4d | Sandbox egress probe on the launch machine: `setup/probes/07_sandbox_checks.sh`; paste the RESULT line here | Cursor | to do |
-| A4e | Commit a copy of `$ROOT/m7-runs/pilot_summary.json` to `pilot/pilot_summary.json` (T_train statistics only) | Cursor | to do |
-| A4f | Power re-simulation of the "settled" rule on the per-run pilot data (closes `> OPEN Q-M8-POWER`) | Claude writes the script; Cursor runs it if it needs server data | to do |
-| A4g | Cutoff probe record: date, question, result, file (closes `> OPEN Q-M8-PROBE`) | Tim | to do |
-| A5 | Final render with `--waiver D-2`, Tim validates, `hash_plan lock`, tags, hash kept in two places | Cursor runs on the server; Tim validates | after A2–A4 |
-| A6 | Launch, fold by fold, CPU-only | Cursor | 18 Dec, 12:00 CST |
-| B2 | M11 (`testphase/`), rehearsals, test-phase lock | Claude code; Cursor rehearses | 18–20 Dec |
-| B3–B8 | Freezes, test-phase runs, fallback check (22 Dec 12:00), D0 batch, copies off | Cursor | 20–24 Dec |
+- **Integration branch: `claude/m8-test-plan-review`.** Claude agents commit only here, or on short `claude/<task>` branches merged here. Sub-agents run at the same time only on disjoint paths (section 3 gives each task its paths).
+- **Grok:** before each task, pull the integration branch. Branch `grok/<task>` from it, commit only the files that task owns, push. The Claude orchestrator merges `grok/*` into integration and records the merge here.
+- **Main:** Tim merges integration → `main` by one pull request at the code freeze (F0 below). Grok renders and hashes on that `main` commit. After F0, nobody pushes code until the launch lock is written.
+- **After launch:** code changes go only through Grok, as logged deviations on `grok/fix-*` branches.
 
-## Messages
+## 3. Plan: tasks, owners, dependencies
 
-Append dated one-line notes here (newest last). Numbers from the server go here first.
+The critical path is **C1 + C2 + G-batch + T1 → C5 → F0 → T2 → G6 → G7**, all before 18 Dec 12:00. Everything in the same "can start" row runs in parallel.
 
-- 17 Dec, Claude: integration branch is `claude/m8-test-plan-review` at `db1e025` or later. Waiting for A4a, A4b and A4g.
-- 17 Dec, Claude: A2 done. `analysis/` changed, so its tree hash in the plan changed; the DRAFT is re-rendered. The analysis tests now run off the server too: set `L0L1_SYNTHETIC_ROOT` to any writable directory, or leave it unset on nics to use the private disk. Next for Claude: A3 (hash checks), then B2 (M11).
+| ID | Task | Owner | Paths written | Depends on | Can start | Must finish |
+| --- | --- | --- | --- | --- | --- | --- |
+| **C1** | Hash checks (A3): `windows.json` against the recorded `58d8e3b7…` with no blocked task; manifest file verified on the server when present (`--manifest`); env lock required in lock and verify; tree hashes over git-tracked files only | Claude sub-agent 1 | `m8/hashing.py`, `m8/hash_plan.py`, `m8/render.py`, `m8/tests/` | — | now | 18 Dec 06:00 |
+| **C2** | Fold-priority scheduling (D-7): independent-sampling runs of fold f outrank L0 and no-feedback runs of fold f+1 (priority queue on fold, then arm); per-fold "fold done" marker; tests | Claude sub-agent 2 | `experiment/runner.py`, `experiment/search.py`, `experiment/tests/` | — | now | 18 Dec 06:00 |
+| **C3** | Power re-simulation script for the full "settled" rule, from the pilot summary's per-run data (closes `> OPEN Q-M8-POWER`) | Claude sub-agent 3 | `m8/power_sim.py`, `m8/tests/test_power_sim.py` | script: —; run: G5 | now | 18 Dec 08:00 (run) |
+| **C4** | M11 (`testphase/`): freeze and retrieval check (M10), the test-phase runner per the plan's section 10 contract, one D0 batch, synthetic tests, and two rehearsal entry points | Claude sub-agent 4 | `testphase/` only | — | now | 19 Dec 20:00 |
+| **G1** | Tiny run, CPU-only: `PYTHONPATH=. $PY -m experiment.runner --tiny 2>&1 \| tee $ROOT/m9-tiny.log`; post `scoring_mean` (section 5) | Grok | none (post numbers) | — | now | 18 Dec 06:00 |
+| **G2** | Post `free -g` and `nproc` | Grok | none | — | now | 18 Dec 06:00 |
+| **G3** | Env lock as the harness user: `$PY -m m8.env_lock write`; commit `experiment_design/arf_env.lock` on `grok/env-lock` | Grok | `experiment_design/arf_env.lock` | — | now | 18 Dec 06:00 |
+| **G4** | Egress probe on the launch machine: `setup/probes/07_sandbox_checks.sh`; post the RESULT line | Grok | none | — | now | 18 Dec 06:00 |
+| **G5** | Commit a copy of `$ROOT/m7-runs/pilot_summary.json` as `pilot/pilot_summary.json` on `grok/pilot-summary` | Grok | `pilot/pilot_summary.json` | — | now | 18 Dec 06:00 |
+| **T1** | Cutoff probe record: date, question, result, file (closes `> OPEN Q-M8-PROBE`) | Tim | — | — | now | 18 Dec 08:00 |
+| **C5** | Integrate: merge `grok/*`; run C3 on the committed pilot summary; fill the two OPEN lines; set `--score-parallel` from G2 and check the fit with G1 (≤ 100 h); re-render the draft; write the exact A5 command in section 4 | Claude orchestrator | `m8/test_plan.template.md`, `m8/test_plan.DRAFT.md`, `m8/TEST_PLAN_EXPLAINED.md`, `COORDINATION.md` | C1, C2, C3, G1–G5, T1 | after those | 18 Dec 09:00 |
+| **F0** | Code freeze: Tim merges integration → `main` (one PR) | Tim | — | C5 | 18 Dec 09:00 | 18 Dec 10:00 |
+| **T2** | Tim reads `m8/test_plan.DRAFT.md` and validates | Tim | — | C5 | 18 Dec 09:00 | 18 Dec 10:30 |
+| **G6** | A5: final render with `--waiver D-2` on `main`, `hash_plan lock`, tags `methodology-v1` and `test-plan-v1`, push the tags, hash in two places off the server | Grok | `m8/test_plan.md`, `m8/test_plan.lock.json` | F0, T2, G3 | 18 Dec 10:30 | 18 Dec 11:30 |
+| **G7** | A6: launch, CPU-only, `--score-parallel P` | Grok | run root on the server | G6 | 18 Dec 12:00 | — |
+| **G8** | Monitor; daily copies off the server; per-fold freeze and retrieval check (C4 tool) as each fold ends | Grok | server | G7, C4 | 18 Dec | 23 Dec |
+| **G9** | M11 rehearsals (T_eval with D1_score as stand-in; synthetic fake D0); write the test-phase lock; copy its hash off the server | Grok | `testphase.lock.json` | C4 | 19 Dec 20:00 | 20 Dec, before fold 1's test runs |
+| **G10** | Test-phase L1 runs per frozen fold | Grok | server | G8 (fold frozen), G9 | ≈ 20 Dec | 23 Dec |
+| **T3** | Fallback check, 22 Dec 12:00: is fold 3's search done or on track? If not, drop fold 3 (D-7) | Tim, with Grok's numbers | — | G8 | 22 Dec 12:00 | 22 Dec 12:30 |
+| **G11** | One D0 batch; pinned analysis (`python -m analysis`); method cards; copy everything off | Grok; Tim opens D0 | server | G10 | 23 Dec | 23 Dec 23:59 |
+| **C6** | Writing support from the copied analysis output | Claude | `paper/` | G11 | 26 Dec | ICML deadline |
+
+## 4. Final commands (C5 fills this in)
+
+To be written by C5: the exact A5 render command, with `--score-parallel`, `--inner-wall-s` and `--score-wall-s` from G1 and G2, and the timing source.
+
+## 5. Messages (append only, newest last)
+
+- 17 Dec, Claude: A1, A1b and A2 done on `claude/m8-test-plan-review` (latest `7046029`). `main` has up to `7fbf243` (PR #21).
+- 17 Dec, Claude: found that the runner queues independent-sampling runs behind every later fold's L0 runs, so folds do not finish in order. C2 fixes it before launch.
+- 18 Dec, Claude: plan above. Grok can start G1–G5 now; Tim T1.
