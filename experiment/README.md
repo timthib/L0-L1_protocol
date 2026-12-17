@@ -46,8 +46,10 @@ The first launch writes `$ROOT/m9-runs/launch.lock.json` (the search code's hash
 crash, an API outage that outlasted the ~2.3 h back-off, or a reboot: fix the cause and run the
 **same command**. Finished L1 runs, recorded L0 iterations and finished runs are reused; changed
 code is refused. Progress: `$ROOT/m9-runs/status.json`; failures: `$ROOT/m9-runs/failures.jsonl`.
+Runs start in fold order (D-7): fold, then L0 and no-feedback before independent sampling, then
+run index. When every run of fold f has finished, the launcher writes `$ROOT/m9-runs/fold_<f>.done`.
 
-Copy off the server daily: `launch.lock.json`, `status.json`, `runs/*/result.json`,
+Copy off the server daily: `launch.lock.json`, `status.json`, `fold_*.done`, `runs/*/result.json`,
 `runs/*/final_report.sha256`, `runs/*/saved/*/object.sha256`.
 
 ## Layout of one run (`$ROOT/m9-runs/runs/<run_id>/`)
