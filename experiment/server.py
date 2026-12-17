@@ -32,19 +32,26 @@ INFRA_STDERR = ("Failed to start transient scope", "Failed to connect to bus", "
 
 
 class ServerBackend:
-    def __init__(self, templates_by_fold: dict[int, dict[str, object]], gpus: tuple[int, ...] | None = None) -> None:
+    cpu_only: bool = True  # methodology D-6; set per instance in __init__
+    def __init__(self, templates_by_fold: dict[int, dict[str, object]], gpus: tuple[int, ...] | None = None,
+                 cpu_only: bool = True) -> None:
         """templates_by_fold[fold][bank] is a pilot.runner.TaskTemplates for that fold's bank.
 
         `gpus`: the physical GPU indices runs may use (default all GPU_COUNT). GPU-seconds are the
         device utilisation integrated on the assigned GPU (per-process accounting is not visible
         in this LXC, M1), so a GPU another tenant uses would bill their time to our runs: leave
         such GPUs out.
+
+        `cpu_only` (methodology D-6, the default): no GPU is visible to any L1 run or scoring job
+        (CUDA_VISIBLE_DEVICES is empty) and no GPU time is billed, so the hardware is the same for
+        every arm and for the test phase. `gpus` is then ignored.
         """
         from pilot.account import GpuMonitor
 
         self.gpus = tuple(gpus) if gpus else tuple(range(GPU_COUNT))
         if not self.gpus or any(g < 0 or g >= GPU_COUNT for g in self.gpus):
             raise ValueError(f"--gpus must be indices in 0..{GPU_COUNT - 1}")
+        self.cpu_only = bool(cpu_only)
         self.templates = templates_by_fold
         self.gpu_monitor = GpuMonitor(interval_s=0.5)
         self.gpu_monitor.start()
@@ -62,7 +69,7 @@ class ServerBackend:
         with self._lock:
             self._counter += 1
             seq = self._counter
-        gpu = self.gpus[(seq - 1) % len(self.gpus)]
+        gpu = -1 if self.cpu_only else self.gpus[(seq - 1) % len(self.gpus)]
         if len(self._cpus) >= 2:
             offset = ((seq - 1) * 2) % (len(self._cpus) - 1)
             pair = self._cpus[offset: offset + 2]
@@ -85,7 +92,7 @@ class ServerBackend:
         except RuntimeError as exc:
             return None, {"infra_error": f"sandbox: {exc}"}
         inner = ["taskset", "-c", cpus, *prefix, "env", f"PYTHONPATH={REPO}", "PYTHONUNBUFFERED=1",
-                 f"CUDA_VISIBLE_DEVICES={gpu}", "OMP_NUM_THREADS=2", "MKL_NUM_THREADS=2",
+                 f"CUDA_VISIBLE_DEVICES={'' if gpu < 0 else gpu}", "OMP_NUM_THREADS=2", "MKL_NUM_THREADS=2",
                  "OPENBLAS_NUM_THREADS=2", ARF_PYTHON, "-m", inner_module]
         argv = user_scope_argv(inner)
         at = argv.index("--scope")

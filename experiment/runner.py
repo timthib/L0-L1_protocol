@@ -440,6 +440,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--score-parallel", type=int, default=32)
     p.add_argument("--max-concurrent-runs", type=int, default=24)
     p.add_argument("--jobs", action="store_true", help="with --dry-run: print every job")
+    p.add_argument("--use-gpus", action="store_true",
+                   help="override methodology D-6 (CPU only); never for the hashed launch")
     p.add_argument("--gpus", default=None,
                    help="comma-separated GPU indices runs may use (default all 8); leave out GPUs "
                         "another tenant is using, since GPU-seconds come from device utilisation")
@@ -475,9 +477,10 @@ def main(argv: list[str] | None = None) -> int:
     templates, bank_public = load_templates(cfg.folds, cfg.root, cfg.tasks_per_bank)
     atomic_write_json(cfg.root / "banks.json", bank_public)
     gpus = tuple(int(x) for x in args.gpus.split(",")) if args.gpus else None
-    backend = ServerBackend(templates, gpus=gpus)
+    backend = ServerBackend(templates, gpus=gpus, cpu_only=not args.use_gpus)
     with (cfg.root / "launch_args.jsonl").open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps({"utc": now_utc(), "gpus": list(backend.gpus),
+        handle.write(json.dumps({"utc": now_utc(), "cpu_only": backend.cpu_only,
+                                 "gpus": [] if backend.cpu_only else list(backend.gpus),
                                  "score_parallel": cfg.score_parallel,
                                  "max_concurrent_runs": cfg.max_concurrent_runs}) + "\n")
     try:

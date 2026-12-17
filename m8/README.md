@@ -63,6 +63,16 @@ TEST_PLAN_HASH=<hash> $PY -m experiment.runner
 This is a dry run: it verifies the lock and the Singapore endpoint, and lists the jobs.
 `--execute` is not wired yet.
 
+## 17 Dec 2026 update: D-3 to D-7
+
+The template, `m8.feasibility` and `m8.render` now follow methodology D-4 (I = 5, n = n_E = 4) and D-7
+(all work ends 24 Dec 2026, 00:00 CST). The runner defaults to CPU only (D-6); `--use-gpus` overrides
+it and is never used for the hashed launch. `m8/test_plan.DRAFT.md` was re-rendered from the debrief
+numbers with a planning scoring pool of 48. Before the final render: run the tiny check and read
+`scoring_mean`, set `--score-parallel` from `free -g` (about (GB − 40) ÷ 4), settle the two `> OPEN`
+lines (Q-M8-PROBE, Q-M8-POWER), and land the analysis changes listed in `m8/TEST_PLAN_EXPLAINED.md`
+section 9. Use `--search-start 2026-12-18T12:00` (or the real start) in the command below.
+
 ## Hash before the 13 Dec launch (12 Dec 2026: R = 8, S = 3, D-1, D-2, 25 Dec)
 
 Sections 1 to 4 above predate D-1/D-2. Use this sequence instead. The renderer now applies the

@@ -32,13 +32,13 @@ def test_seed_gate_failure_stops_for_tim():
 
 
 def test_b6_search_hours_match_methodology():
-    w = wall_fit(3, 6, start=START_9DEC)
+    w = wall_fit(3, 6, start=START_9DEC, outer_i=10)  # B.6 was written at I = 10
     assert round(w.search_hours, 1) == 168.3  # B.6: 168.3 search hours at R = 6
     assert round(w.test_hours, 1) == 24.8
 
 
 def test_more_seeds_never_buy_fewer_runs():
-    d = decide(passing(s=6, sd_run=0.2), start=START_9DEC)
+    d = decide(passing(s=6, sd_run=0.2), start=START_9DEC, outer_i=10)
     # run gate needs R = 8; at S = 6 from 9 Dec the wall fits R = 3: stop, do not lower R.
     assert not d.ok and d.r is None and "wall fits only" in d.reason
 
@@ -196,17 +196,18 @@ def test_final_render_needs_a_timing_source(tmp_path):
 def test_b_run_scales_with_s():
     vals = render.build_values(passing(s=5, sd_run=0.1), s_confirmed=None, confirmed_by=None,
                                confirmed_at=None, search_start=START_5DEC, draft=True)
-    assert vals["L1_PER_RUN"] == "1100" and vals["B_RUN_TOKENS"] == str(1100 * 62000 + 100000)
+    # (I*4 + 4) * S * 5 at I = 5 (D-4), S = 5
+    assert vals["L1_PER_RUN"] == "600" and vals["B_RUN_TOKENS"] == str(600 * 62000 + 100000)
 
 
 def test_separate_scoring_slots_raise_the_r_that_fits():
     end = datetime(2026, 12, 19, 0, 0, tzinfo=CST)  # the old end date, where coupling binds
-    coupled = largest_r_that_fits(5, start=START_5DEC, end=end)
-    decoupled = largest_r_that_fits(5, start=START_5DEC, end=end, scoring_parallel=48)
+    coupled = largest_r_that_fits(5, start=START_5DEC, end=end, outer_i=10)
+    decoupled = largest_r_that_fits(5, start=START_5DEC, end=end, scoring_parallel=48, outer_i=10)
     assert decoupled > coupled and decoupled == 8
 
 
-# --- D-1, D-2, 25 Dec, RQ4 (10-12 Dec 2026) --------------------------------------------------
+# --- D-1, D-2, D-4, D-7, RQ4 (10-17 Dec 2026) --------------------------------------------------
 
 START_13DEC = datetime(2026, 12, 13, 12, 0, tzinfo=CST)
 
@@ -220,7 +221,7 @@ def test_seed_gate_divides_by_sqrt_s_d1():
 def test_d2_waiver_runs_r8_and_is_never_inferred():
     from m8.feasibility import DEFAULT_END, check_waiver
 
-    assert DEFAULT_END == datetime(2026, 12, 25, 0, 0, tzinfo=CST)
+    assert DEFAULT_END == datetime(2026, 12, 24, 0, 0, tzinfo=CST)  # D-7
     assert not decide(INITIAL_S3, start=START_13DEC).ok
     d = decide(INITIAL_S3, start=START_13DEC, waiver="D-2", rq4_extra_frameworks=4)
     assert d.ok and d.r == 8 and "waived as D-2" in d.reason and not d.gates.seed_gate_pass
@@ -252,9 +253,11 @@ def test_render_under_d2_states_the_waiver(tmp_path):
     vals = render.build_values(INITIAL_S3, waiver="D-2", **kw)
     assert vals["R"] == "8" and vals["S"] == "3"
     assert "waived as deviation D-2" in vals["SEED_GATE"] and "not a pass" in vals["SEED_GATE"]
-    assert vals["SD_SEED_OVER_SQRT_S"] == "0.1848" and vals["END_DATE"] == "25 Dec 2026"
+    assert vals["SD_SEED_OVER_SQRT_S"] == "0.1848" and vals["END_DATE"] == "24 Dec 2026, 00:00 CST"
     assert vals["L_RQ4"] == str(120 * 3 * 8)
-    with pytest.raises(render.RenderError, match="2 open question"):
+    assert vals["OUTER_I"] == "5" and vals["L_SEARCH"] == "25920" and vals["L1_PER_RUN"] == "360"  # D-4
+    assert vals["B_RUN_TOKENS"] == "22420000" and vals["B_RUN_CPU"] == "470160"
+    with pytest.raises(render.RenderError, match="open question"):
         render.render(render.TEMPLATE.read_text(), vals, draft=False)
     settled = "\n".join(l for l in render.TEMPLATE.read_text().splitlines() if not l.startswith("> OPEN "))
     text = render.render(settled, vals, draft=False)

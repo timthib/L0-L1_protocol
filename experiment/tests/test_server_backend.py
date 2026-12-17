@@ -57,6 +57,7 @@ def _backend(monkeypatch, stdout="", stderr="", returncode=0, timed_out=False, e
     b = server.ServerBackend.__new__(server.ServerBackend)
     b.templates = {1: {"T_train": TaskTemplates({"ARXIV": _task()})}}
     b._lock = threading.Lock()
+    b.cpu_only = False  # these tests check GPU assignment; D-6 is tested separately
     b._counter = 0
     b._cpus = [0, 1, 2, 3]
     b.gpus = (0, 2, 3)
@@ -113,3 +114,14 @@ def test_score_ops(monkeypatch):
 def test_runs_only_use_the_allowed_gpus(monkeypatch, tmp_path):
     b, _ = _backend(monkeypatch)
     assert [b._slot()[1] for _ in range(6)] == [0, 2, 3, 0, 2, 3]
+
+
+def test_cpu_only_is_the_default_and_hides_every_gpu(monkeypatch):
+    """Methodology D-6: no GPU is assigned to any L1 run or scoring job."""
+    b, _ = _backend(monkeypatch)
+    b.cpu_only = True
+    seqs = {b._slot()[1] for _ in range(20)}
+    assert seqs == {-1}
+    import inspect
+    assert inspect.signature(server.ServerBackend.__init__).parameters["cpu_only"].default is True
+

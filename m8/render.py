@@ -26,6 +26,8 @@ from pathlib import Path
 
 from analysis.stats import BOOTSTRAP_DRAWS, BOOTSTRAP_SEED, HOLM_FAMILY
 from m8.feasibility import (
+    OUTER_I,
+    l1_runs_per_search_run,
     CST,
     DEFAULT_END,
     RQ4_EXTRA_FRAMEWORKS_PLANNING,
@@ -110,14 +112,15 @@ def build_values(
         "SD_SEED": _fmt(stats["sd_seed"]),
         "SD_RUN": _fmt(stats["sd_run"]),
         "SEARCH_START": search_start.isoformat(),
-        "END_DATE": DEFAULT_END.strftime("%d %b %Y").lstrip("0"),
+        "END_DATE": DEFAULT_END.strftime("%d %b %Y, %H:%M CST").lstrip("0"),
+        "OUTER_I": str(OUTER_I),
         "RQ4_EXTRA_FRAMEWORKS": f"{RQ4_EXTRA_FRAMEWORKS_PLANNING:g}",
         "PER_L1_WALL_S": f"{per_l1_wall_s:.3f}",
         "R_WALL_FIT": str(largest_r_that_fits(s, start=search_start, end=DEFAULT_END, **wall_kw)),
-        "L1_PER_RUN": str(220 * s),
-        "B_RUN_TOKENS": str(220 * s * B_RUN_TOKENS_PER_L1 + L0_TOKENS),
-        "B_RUN_GPU": str(220 * s * 72),
-        "B_RUN_CPU": str(220 * s * 1306),
+        "L1_PER_RUN": str(l1_runs_per_search_run(s)),
+        "B_RUN_TOKENS": str(l1_runs_per_search_run(s) * B_RUN_TOKENS_PER_L1 + L0_TOKENS),
+        "B_RUN_GPU": str(l1_runs_per_search_run(s) * 72),
+        "B_RUN_CPU": str(l1_runs_per_search_run(s) * 1306),
         "SCORING_PARALLEL": (str(wall_kw["scoring_parallel"]) if wall_kw.get("scoring_parallel")
                              else "not separated: scoring holds an LLM slot, as in B.6"),
         "BOOTSTRAP_DRAWS": str(BOOTSTRAP_DRAWS),
@@ -197,9 +200,9 @@ def preview_values(repo: Path = REPO) -> dict[str, str]:
     vals = {
         "PLAN_VERSION": PLAN_VERSION + " (preview)",
         "S": "S", "R": "R",
-        "N_RUNS": "9 × R", "L_SEARCH": "1980 × S × R", "L1_PER_RUN": "220 × S",
-        "B_RUN_TOKENS": "62000 × 220 × S + 100000", "B_RUN_GPU": "72 × 220 × S",
-        "B_RUN_CPU": "1306 × 220 × S",
+        "N_RUNS": "9 × R", "L_SEARCH": "1080 × S × R", "L1_PER_RUN": "120 × S",
+        "B_RUN_TOKENS": "62000 × 120 × S + 100000", "B_RUN_GPU": "72 × 120 × S",
+        "B_RUN_CPU": "1306 × 120 × S", "OUTER_I": str(OUTER_I),
         "BOOTSTRAP_DRAWS": str(BOOTSTRAP_DRAWS), "BOOTSTRAP_SEED": str(BOOTSTRAP_SEED),
         "HOLM_FAMILY": ", ".join(HOLM_FAMILY),
         "METHODOLOGY_COMMIT": git_head(repo) or "unknown",
@@ -207,7 +210,7 @@ def preview_values(repo: Path = REPO) -> dict[str, str]:
     }
     for ref in REFERENCES:
         vals[ref.slot] = ref_sha256(ref, repo)
-    vals.update({"END_DATE": DEFAULT_END.strftime("%d %b %Y").lstrip("0"),
+    vals.update({"END_DATE": DEFAULT_END.strftime("%d %b %Y, %H:%M CST").lstrip("0"),
                  "RQ4_EXTRA_FRAMEWORKS": f"{RQ4_EXTRA_FRAMEWORKS_PLANNING:g}", "L_RQ4": "120 × S × R"})
     blank = ("SD_SEED_OVER_SQRT_S S_CONFIRMED_BY S_CONFIRMED_AT SEARCH_START ENV_LOCK_PATH ENV_LOCK_SHA256 PILOT_SEEDS "
              "SIGMA_DELTA MDE MDE_HALF SD_SEED SEED_GATE SD_RUN SD_RUN_OVER_SQRT_R RUN_GATE "

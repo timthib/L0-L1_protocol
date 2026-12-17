@@ -11,7 +11,8 @@ Rules carried from methodology / Tim (4 Dec 2026):
 - never lower R to pay for S;
 - S only from the pilot's measured seeds (max 6).
 
-Wall-fit arithmetic follows B.6: search L1 runs = 1980 * S * R (5940 * R at S = 3),
+Wall-fit arithmetic follows B.6 at I = OUTER_I (D-4): search L1 runs = 9R * S * 5 * (n*I + n_E)
+(25,920 at S = 3, R = 8, I = 5),
 test-phase L1 runs = 7000 * (R / 8) * (S / 3), one L1 run's wall = inner loop + mean
 per-task scoring wall, 35 L1 runs in parallel. The per-run wall is a parameter, because
 the B.6 value (595.157 s) predates the pilot and has not been re-measured (open question
@@ -42,9 +43,20 @@ PARALLEL = 35
 CPU_PER_L1_CORE_S = 28.539 + 644.406  # 672.945
 CORES = 128
 
-# Default calendar: the study ends 25 Dec 2026 (methodology B.6, settled note of 10 Dec 2026,
-# which moved it from 19 Dec). The search and the test phase must both finish by then.
-DEFAULT_END = datetime(2026, 12, 25, 0, 0, tzinfo=CST)
+# Default calendar (methodology D-7, 17 Dec 2026): all work ends by 24 Dec 2026, 00:00 CST, because
+# access to the machine ends on 25 Dec. The search and the test phase must both finish by then.
+DEFAULT_END = datetime(2026, 12, 24, 0, 0, tzinfo=CST)
+
+# Outer iterations and frameworks (methodology D-4): n = n_E = 4, I = 5 for every arm.
+OUTER_I = 5
+N_PER_ITER = 4
+N_E = 4
+TASKS_PER_BANK = 5
+
+
+def l1_runs_per_search_run(s: int, outer_i: int = OUTER_I) -> int:
+    """B.6: I*n*S*|T_train| + n_E*S*|T_eval| L1 runs in one search run (360 at S = 3, I = 5)."""
+    return (outer_i * N_PER_ITER + N_E) * s * TASKS_PER_BANK
 
 # Declared waivers (methodology, "Deviations recorded before the hash"). D-2: the search runs at
 # S = 3 with the seed gate failed. A waiver is never inferred: the caller names it, and it must be
@@ -62,9 +74,9 @@ def rq4_extra_l1_runs(s: int, r: int, extra_frameworks: float = RQ4_EXTRA_FRAMEW
     return 2 * 3 * r * extra_frameworks * s * 5
 
 
-def search_l1_runs(s: int, r: int) -> int:
-    """L = A*F*R * n * S * (I*|T_train| + |T_eval|) = 9R * 4 * S * 55."""
-    return 1980 * s * r
+def search_l1_runs(s: int, r: int, outer_i: int = OUTER_I) -> int:
+    """L = A*F*R * l1_runs_per_search_run = 9R * S * 5 * (n*I + n_E); 25,920 at S = 3, R = 8, I = 5."""
+    return 9 * r * l1_runs_per_search_run(s, outer_i)
 
 
 def test_l1_runs(s: int, r: int) -> float:
@@ -147,6 +159,7 @@ def wall_fit(
     inner_wall_s: float = INNER_LOOP_WALL_S,
     score_wall_s: float = MEAN_TASK_SCORE_WALL_S,
     rq4_extra_frameworks: float = 0.0,
+    outer_i: int = OUTER_I,
 ) -> WallResult:
     """Search + test phase must finish between `start` and `end`.
 
@@ -159,7 +172,7 @@ def wall_fit(
     """
     if end <= start:
         raise ValueError("end must be after start")
-    runs_search, runs_test = search_l1_runs(s, r), test_l1_runs(s, r)
+    runs_search, runs_test = search_l1_runs(s, r, outer_i), test_l1_runs(s, r)
     runs_search += rq4_extra_l1_runs(s, r, rq4_extra_frameworks) if rq4_extra_frameworks else 0.0
     if scoring_parallel is None:
         unit = per_l1_wall_s + (models_scored_per_l1 - 1.0) * score_wall_s
@@ -252,7 +265,7 @@ def decide(summary: dict, *, start: datetime, end: datetime = DEFAULT_END,
            per_l1_wall_s: float = PER_L1_WALL_S, scoring_parallel: int | None = None,
            models_scored_per_l1: float = 1.0, inner_wall_s: float = INNER_LOOP_WALL_S,
            score_wall_s: float = MEAN_TASK_SCORE_WALL_S, rq4_extra_frameworks: float = 0.0,
-           waiver: str | None = None) -> Decision:
+           waiver: str | None = None, outer_i: int = OUTER_I) -> Decision:
     """Smallest R >= the run-gate minimum that also fits; never below the floor.
 
     Returns ok=False (stop for Tim) when the seed gate fails, or when no R satisfies both the
@@ -268,7 +281,7 @@ def decide(summary: dict, *, start: datetime, end: datetime = DEFAULT_END,
     kw = dict(start=start, end=end, per_l1_wall_s=per_l1_wall_s,
               scoring_parallel=scoring_parallel, models_scored_per_l1=models_scored_per_l1,
               inner_wall_s=inner_wall_s, score_wall_s=score_wall_s,
-              rq4_extra_frameworks=rq4_extra_frameworks)
+              rq4_extra_frameworks=rq4_extra_frameworks, outer_i=outer_i)
     if not g_target.seed_gate_pass:
         if w is None:
             return Decision(s, None, False, "seed gate fails at the measured S", g_target, None)

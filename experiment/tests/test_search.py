@@ -95,6 +95,10 @@ def test_full_config_is_fixed_and_pinned_llm_gate():
     assert info["temperature"] == 0.7 and info["model_id"] == "deepseek-v4-flash-0731"
     assert C.b_run(4, 4, 3, 10) == {"l1_runs": 660, "tokens": 41_020_000, "gpu_seconds": 47_520.0,
                                      "cpu_core_seconds": 861_960.0}
+    # methodology D-4: the launch runs I = 5, so B_run is 360 L1 runs
+    assert C.I_FIXED == 5
+    assert C.b_run(4, 4, 3, C.I_FIXED) == {"l1_runs": 360, "tokens": 22_420_000, "gpu_seconds": 25_920.0,
+                                            "cpu_core_seconds": 470_160.0}
 
 
 def test_pinned_llm_gate_refuses_late_cutoff(monkeypatch):
@@ -111,9 +115,9 @@ def test_pinned_llm_gate_refuses_late_cutoff(monkeypatch):
 def test_estimate_matches_b6():
     est = estimate(C.full_config())
     row = est["estimates"]["protocol (B.6)"]
-    assert row["l1_runs"] == 47_520
-    assert row["wall_h_b6_basis_595s"] == 224.5
-    assert 550 < row["usd_at_observed_0.38_per_M"] < 570
+    assert row["l1_runs"] == 25_920  # I = 5 (methodology D-4); 47,520 at I = 10
+    assert row["wall_h_b6_basis_595s"] == 122.4
+    assert 300 < row["usd_at_observed_0.38_per_M"] < 315
     tiny = estimate(C.tiny_config())
     assert tiny["runs"] == 3 and tiny["estimates"]["protocol (B.6)"]["l1_runs"] <= 30
 

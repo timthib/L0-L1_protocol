@@ -29,12 +29,12 @@ RQ4_ARMS: frozenset[str] = frozenset({"l0", "no_feedback"})
 # Decided and fixed (D-2, settled note of 10 Dec 2026).
 R_FIXED = 8
 S_FIXED = 3
-I_FIXED = 10
+I_FIXED = 5  # methodology D-4 (17 Dec 2026): I = 5 for every arm
 N_FIXED = 4  # frameworks per outer iteration; the pilot and B_run use n = 4
 N_E_FIXED = 4
 TEMPERATURE_FIXED = 0.7
 
-# B.6: per-L1-run caps (M6), the hang guard, and B_run at n = n_E = 4, S = 3, I = 10.
+# B.6: per-L1-run caps (M6), the hang guard, and B_run at n = n_E = 4, S = 3, I = I_FIXED (5, D-4).
 LLM_TOKEN_CAP = 62_000
 GPU_SECOND_CAP = 72.0
 CPU_SECOND_CAP = 1306.0
