@@ -23,7 +23,7 @@ Status: no lock file is on any branch. Items marked **[Tim]** still need a decis
 - **D-6, CPU-only, confirmed.** It adds no cost and no hardware.
 - No cutoff probe: it was already done.
 - The hand-over rule stays "best of all iterations".
-- D-7 accepted: fold by fold, with fold 3 dropped whole if its search is late.
+- D-7 accepted: fold by fold. If the search is late, the unfinished work moves to a paid CPU machine, keeping all 3 folds. Dropping fold 3 is only the last resort.
 
 ---
 
@@ -53,9 +53,25 @@ Status: no lock file is on any branch. Items marked **[Tim]** still need a decis
 - **Order.** Run fold 1's 24 search runs first: L0 and no-feedback, then IS as each paired L0 run ends. Start fold 2's L0 runs while fold 1's IS runs finish. Then fold 3. Freeze each fold once its runs end.
 - **Early test runs.** Start each frozen fold's test-phase L1 runs at once. They see only D1_train and D1_eval.
 - **D0 stays one batch.** All D0 scoring still happens in one sealed batch, after the last fold. No D0 number exists earlier.
-- **Fallback.** If fold 3 cannot finish its search by **22 Dec 12:00 CST**, it is dropped whole, and RQ1 runs on the 10 clusters of folds 1–2. Every arm in a completed fold is complete, so the arms stay balanced. A cut that falls mid-fold would always hit IS, because IS runs last, and would bias RQ1.
-- **Under the fallback.** The sign-flip has 2¹⁰ = 1,024 patterns and the paper reports the cut.
-- **Code.** The analysis must accept G = 10 (today it raises unless G = 15).
+- **Fallback: keep all 3 folds by moving the unfinished work to a paid CPU machine** (Tim, 17 Dec).
+  - **Trigger.** Check at 22 Dec 12:00 CST. If the runner's progress shows that the remaining search, the test phase and the D0 batch cannot finish on the container by 24 Dec 00:00, move the unfinished work. Do it no later than 24 Dec 00:00, while the container is still reachable.
+  - **What moves.** The runner's resume state: finished L1 runs, iterations already recorded, and frozen folds. Also the read-only data snapshot, the frozen registry and the environment lock. The runner resumes from the finished L1-run files, so nothing that is done is redone.
+  - **Same conditions.**
+    - Same environment lock (conda + pip) and same code commit.
+    - Same caps. The caps are in CPU core-seconds, not wall time, so a different CPU does not change any arm's budget.
+    - The same sandbox: a separate agent user, read-only access to D1_train and D1_eval only, and a firewall that allows only the Model Studio endpoint.
+  - **Prepared before it is needed, by 21 Dec.**
+    - Provision the machine.
+    - Install the environment lock.
+    - Re-run the M1 sandbox probe, and record the output.
+    - Run the determinism check across the two machines. A saved model re-scored on both must agree within |Δs| < 0.01, the smoke-test rule. If it does not, the move is a confound, and the last resort below applies.
+  - **Reported.**
+    - The registry records the host of every L1 run and every scoring job.
+    - The paper reports what ran where.
+    - The 380 s hang guard is wall-clock, so the paper reports guard kills per host and per arm.
+  - **Seal.** The harness-only data (D1_sel, D1_score, D0) moves only into the new machine's harness-only directory. D0 is still scored in one sealed batch, and only Tim sees it.
+  - **Cost.** Paid CPU only, roughly a few hundred dollars for 2–3 days of a large CPU instance; it depends on the provider. The API cost does not change.
+- **Last resort.** If the backup machine cannot be made ready or fails the determinism check, drop fold 3 whole and run RQ1 on the 10 clusters of folds 1–2. Then the sign-flip has 2¹⁰ = 1,024 patterns, the paper reports the cut, and the analysis must accept G = 10 (today it raises unless G = 15).
 
 **Also before 25 Dec:**
 - Copy the registry, hashes and logs off the server daily.
@@ -80,7 +96,7 @@ If the search has already started on the server, the hash exists there and this 
 | Seeds | 1000·fold + 100·run + k; the three arms of a run share them; HW-1 uses 9001–9003; GBM uses 0 | draft plan |
 | LLM | `deepseek-v4-flash-0731`, Model Studio Singapore, temperature 0.7, for L0 and L1 in every arm | B.1 |
 | Hardware | CPU only for the search and the test phase; GPUs hidden; `--score-parallel` set from the server's memory | **D-6**, confirmed 17 Dec |
-| Schedule | Fold by fold; everything done by 24 Dec 00:00 CST; fold 3 dropped whole if its search cannot finish by 22 Dec 12:00 | **D-7**, accepted 17 Dec |
+| Schedule | Fold by fold; on the container until 24 Dec 00:00 CST; unfinished work moves to a prepared paid CPU machine if late; fold 3 dropped only as a last resort | **D-7**, accepted 17 Dec |
 | Caps per L1 run | 62,000 tokens; 1,306 CPU core-s; GPU 0 under D-6 (otherwise 72 GPU-s); 2 cores, 4 GB; 30 tool calls per iteration; 10 min per fit; hang guard 380.218 s | B.6 |
 | B_run | At I = 7: 480 L1 runs (7·4·3·5 + 4·3·5) → 29,860,000 tokens (with 100k L0 tokens) and 626,880 CPU core-s. At I = 5: 360 L1 runs → 22,420,000 tokens and 470,160 CPU core-s | B.6 formula, D-4 |
 | IS stopping rule | Stop when spend reaches the paired L0 run's spend on any one resource, or B_run. This is the equal-cost comparison, so no framework cap. The runner's 60-batch stop (240 frameworks) is only a runaway guard that B_run reaches first; if it ever binds, log it as a deviation. IS starts only after its paired L0 run ends, so L0 runs are scheduled first. | B.1, runner |
@@ -287,11 +303,12 @@ M11 produces J₀ and opens D0 once. It exists only as prose today.
 - ☑ No new cutoff probe (one was already done).
 - ☑ "Best of all iterations" kept as the hand-over rule.
 - ☐ Read `scoring_mean` from the tiny run and `free -g` on the server, then fix I = 7 or I = 5 and `--score-parallel` (section 0).
-- ☑ D-7: fold-by-fold schedule, with fold 3 dropped whole if its search cannot finish by 22 Dec 12:00.
+- ☑ D-7: fold-by-fold schedule; move to a paid CPU machine if late; drop fold 3 only as a last resort.
+- ☐ Choose and provision the backup CPU machine by 21 Dec; approve its cost.
 - ☐ Hand-over diagnostics descriptive and method cards exploratory (as proposed).
 
 **Methodology and plan text**
-- ☐ Record D-3 to D-7 in "Deviations recorded before the hash". D-4 must say the pilot ran at I = 10. D-6 replaces the pinned RTX 3090 environment with CPU-only. The end date is 24 Dec 00:00 for all work.
+- ☐ Record D-3 to D-7 in "Deviations recorded before the hash". D-4 must say the pilot ran at I = 10. D-6 replaces the pinned RTX 3090 environment with CPU-only. All work on the container ends by 24 Dec 00:00. D-7 records the move to a paid CPU machine and its trigger.
 - ☐ Cite the cutoff probe: its date, its result and where it is recorded.
 - ☐ In the plan, state:
   - the cutoff evidence and the `0731` caveat;
@@ -315,6 +332,8 @@ M11 produces J₀ and opens D0 once. It exists only as prose today.
 **Runner (launch lock)**
 - ☐ `experiment/config.py`: `I_FIXED` set to the chosen I, and B_run recomputed from it. Check the RQ4 points.
 - ☐ D-7: schedule fold by fold. Start each frozen fold's test-phase L1 runs early, and keep the D0 scoring for one sealed batch.
+- ☐ Record the host of every L1 run and scoring job in the registry.
+- ☐ Backup machine: environment lock installed, sandbox probe passed, cross-machine determinism check (|Δs| < 0.01) passed.
 - ☐ `analysis/`: accept G = 10 for the fold-3 fallback (2¹⁰ sign-flip patterns).
 - ☐ D-6: launch with no GPUs visible and the GPU cap at 0. Check that torch runs on CPU inside the 2-core allotment.
 - ☐ Log it if the 60-batch IS guard ever binds.
