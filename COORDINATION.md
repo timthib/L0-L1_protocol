@@ -6,7 +6,7 @@
 
 | | Claude (cloud sessions and their sub-agents) | Grok (Cursor agent on nics) | Tim |
 | --- | --- | --- | --- |
-| Can reach | GitHub repo only. No server, no `/share`, no snapshot, no GPUs, no API keys | The server, the snapshot, the conda env, the API | Everything; decides |
+| Can reach | GitHub repo only. No server, no `/share`, no snapshot, no GPUs, no API keys | The server, **only when the Cursor session runs on nics**: the snapshot, the conda env, the API | Everything; decides |
 | Writes code | Yes | Only emergency fixes after launch, logged as deviations | — |
 | Runs things | Unit tests, synthetic registries, scripts on committed data | Tiny run, search, freezes, test phase, D0 batch, analysis on real data | Opens D0 |
 | Spends API money | Never | Yes, within the $1,100 ceiling | Approves |
@@ -24,7 +24,7 @@
 ## 2. Branches: one integration line, no parallel edits of the same file
 
 - **Integration branch: `claude/m8-test-plan-review`.** Claude agents commit only here, or on short `claude/<task>` branches merged here. Sub-agents run at the same time only on disjoint paths (section 3 gives each task its paths).
-- **Grok:** before each task, pull the integration branch. Branch `grok/<task>` from it, commit only the files that task owns, push. The Claude orchestrator merges `grok/*` into integration and records the merge here.
+- **Grok:** must run **on nics** (Cursor over Remote-SSH, or Tim in a terminal there). Before each task, pull the integration branch. Branch `grok/<task>` from it, commit only the files that task owns, push. The Claude orchestrator merges `grok/*` into integration and records the merge here.
 - **Main:** Tim merges integration → `main` by one pull request at the code freeze (F0 below). Grok renders and hashes on that `main` commit. After F0, nobody pushes code until the launch lock is written.
 - **After launch:** code changes go only through Grok, as logged deviations on `grok/fix-*` branches.
 
@@ -38,11 +38,11 @@ The critical path is **C1 + C2 + G-batch + T1 → C5 → F0 → T2 → G6 → G7
 | **C2** | Fold-priority scheduling (D-7): independent-sampling runs of fold f outrank L0 and no-feedback runs of fold f+1 (priority queue on fold, then arm); per-fold "fold done" marker; tests | Claude sub-agent 2 | `experiment/runner.py`, `experiment/search.py`, `experiment/tests/` | — | now | 18 Dec 06:00 |
 | **C3** | Power re-simulation script for the full "settled" rule, from the pilot summary's per-run data (closes `> OPEN Q-M8-POWER`) | Claude sub-agent 3 | `m8/power_sim.py`, `m8/tests/test_power_sim.py` | script: —; run: G5 | now | 18 Dec 08:00 (run) |
 | **C4** | M11 (`testphase/`): freeze and retrieval check (M10), the test-phase runner per the plan's section 10 contract, one D0 batch, synthetic tests, and two rehearsal entry points | Claude sub-agent 4 | `testphase/` only | — | now | 19 Dec 20:00 |
-| **G1** | Tiny run, CPU-only: `PYTHONPATH=. $PY -m experiment.runner --tiny 2>&1 \| tee $ROOT/m9-tiny.log`; post `scoring_mean` (section 5) | Grok | none (post numbers) | — | now | 18 Dec 06:00 |
-| **G2** | Post `free -g` and `nproc` | Grok | none | — | now | 18 Dec 06:00 |
-| **G3** | Env lock as the harness user: `$PY -m m8.env_lock write`; commit `experiment_design/arf_env.lock` on `grok/env-lock` | Grok | `experiment_design/arf_env.lock` | — | now | 18 Dec 06:00 |
-| **G4** | Egress probe on the launch machine: `setup/probes/07_sandbox_checks.sh`; post the RESULT line | Grok | none | — | now | 18 Dec 06:00 |
-| **G5** | Commit a copy of `$ROOT/m7-runs/pilot_summary.json` as `pilot/pilot_summary.json` on `grok/pilot-summary` | Grok | `pilot/pilot_summary.json` | — | now | 18 Dec 06:00 |
+| **G1** | Tiny run, CPU-only: `PYTHONPATH=. $PY -m experiment.runner --tiny 2>&1 \| tee $ROOT/m9-tiny.log`; post `scoring_mean` (section 5) | Grok | none (post numbers) | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
+| **G2** | Post `free -g` and `nproc` | Grok | none | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
+| **G3** | Env lock as the harness user: `$PY -m m8.env_lock write`; commit `experiment_design/arf_env.lock` on `grok/env-lock` | Grok | `experiment_design/arf_env.lock` | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
+| **G4** | Egress probe on the launch machine: `setup/probes/07_sandbox_checks.sh`; post the RESULT line | Grok | none | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
+| **G5** | Commit a copy of `$ROOT/m7-runs/pilot_summary.json` as `pilot/pilot_summary.json` on `grok/pilot-summary` | Grok | `pilot/pilot_summary.json` | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
 | **T1** | Cutoff probe record: date, question, result, file (closes `> OPEN Q-M8-PROBE`) | Tim | — | — | now | 18 Dec 08:00 |
 | **C5** | Integrate: merge `grok/*`; run C3 on the committed pilot summary; fill the two OPEN lines; set `--score-parallel` from G2 and check the fit with G1 (≤ 100 h); re-render the draft; write the exact A5 command in section 4 | Claude orchestrator | `m8/test_plan.template.md`, `m8/test_plan.DRAFT.md`, `m8/TEST_PLAN_EXPLAINED.md`, `COORDINATION.md` | C1, C2, C3, G1–G5, T1 | after those | 18 Dec 09:00 |
 | **F0** | Code freeze: Tim merges integration → `main` (one PR) | Tim | — | C5 | 18 Dec 09:00 | 18 Dec 10:00 |
@@ -65,3 +65,5 @@ To be written by C5: the exact A5 render command, with `--score-parallel`, `--in
 - 17 Dec, Claude: A1, A1b and A2 done on `claude/m8-test-plan-review` (latest `7046029`). `main` has up to `7fbf243` (PR #21).
 - 17 Dec, Claude: found that the runner queues independent-sampling runs behind every later fold's L0 runs, so folds do not finish in order. C2 fixes it before launch.
 - 18 Dec, Claude: plan above. Grok can start G1–G5 now; Tim T1.
+- 18 Dec, Tim/Cursor: `ssh nics` timed out from the Cursor machine, and `/share/timotheethibault-local/l0l1` is not on it. G1–G5 are blocked until someone has a shell on nics.
+- 18 Dec, Claude: added `m8/server_prelaunch.sh`, which does G1–G5 in one pass on nics as the harness user. It needs a checkout of the integration branch. It pushes `grok/prelaunch` (env lock and pilot-summary copy) and prints the line to paste here. Every hour G1–G5 slip past 06:00 comes out of the 12:00 launch.

@@ -80,7 +80,7 @@ Sub-agents do not edit `COORDINATION.md`. You do.
 2. **C5, integration.** It depends on Grok's G1–G5 and Tim's T1.
    - **Check what's there.** Fetch, and look for the `grok/*` branches and the numbers in section 5. For anything missing, post a precise one-line request in section 5, report it to Tim, and stop; do not guess.
    - **When everything is present:**
-     - Merge `grok/env-lock` and `grok/pilot-summary` (after the path check).
+     - Merge `grok/prelaunch` (made by `m8/server_prelaunch.sh`), or `grok/env-lock` and `grok/pilot-summary` if Grok used separate branches, after the path check.
      - Run C3 on `pilot/pilot_summary.json`.
      - Replace the two `> OPEN` lines in the template: Q-M8-POWER with the simulated numbers, and Q-M8-PROBE with Tim's record, word for word.
      - Compute P = min(70, (free GB − 40) ÷ 4), and check the fit with the formula in `m8/TEST_PLAN_EXPLAINED.md`, section 0: (25,920 + 4,000 + 6,200) × measured scoring time ÷ P must be at most about 100 h. If it is not, stop and tell Tim; do not change I, R or S.
