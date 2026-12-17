@@ -7,8 +7,8 @@
 #
 #   bash m8/server_prelaunch.sh
 #
-# At the end it prints a block to paste into COORDINATION.md, section 7, and pushes the env lock
-# and the pilot-summary copy on branch grok/prelaunch.
+# At the end it appends one line to SERVER_LOG.md and pushes the env lock, the pilot-summary copy
+# and the log on branch grok/prelaunch.
 set -euo pipefail
 
 ROOT="${L0L1_ROOT:-/share/timotheethibault-local/l0l1}"
@@ -50,13 +50,11 @@ say "G5 pilot summary copy"
 cp "$ROOT/m7-runs/pilot_summary.json" pilot/pilot_summary.json
 PILOT_SHA=$(sha256sum pilot/pilot_summary.json | cut -d' ' -f1)
 
-say "commit and push grok/prelaunch"
-git add experiment_design/arf_env.lock pilot/pilot_summary.json
-git commit -m "Pre-launch server outputs: environment lock and pilot summary copy (G3, G5)"
+say "log, commit and push grok/prelaunch"
+LINE="- $(date '+%d %b %H:%M') CST, Grok: G1 tiny run runs_done=$RUNS_DONE, scoring_mean=$SCORING. G2 nproc=$NPROC, available memory ${FREE_GB} GB. G3 env lock committed. G4 ${PROBE:-no RESULT line}. G5 pilot/pilot_summary.json SHA-256 $PILOT_SHA."
+[ -f SERVER_LOG.md ] || printf '# Server log (Grok, append only)\n\n' > SERVER_LOG.md
+echo "$LINE" >> SERVER_LOG.md
+git add experiment_design/arf_env.lock pilot/pilot_summary.json SERVER_LOG.md
+git commit -m "Pre-launch server outputs: environment lock, pilot summary copy, server log (G1-G5)"
 git push -u origin grok/prelaunch
-
-cat <<EOF
-
-==== paste into COORDINATION.md, section 7 ====
-- $(date '+%d %b %H:%M') CST, server: G1 tiny run runs_done=$RUNS_DONE, scoring_mean=$SCORING. G2 nproc=$NPROC, available memory ${FREE_GB} GB. G3 env lock committed on grok/prelaunch. G4 ${PROBE:-no RESULT line}. G5 pilot/pilot_summary.json SHA-256 $PILOT_SHA on grok/prelaunch.
-EOF
+echo "$LINE"
