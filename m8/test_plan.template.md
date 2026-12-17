@@ -129,7 +129,7 @@ I = {{OUTER_I}} and S = {{S}} that is {{L1_PER_RUN}} L1 runs, so B_run = {{B_RUN
   approximate. The snapshot id ends in `0731`; if that is a release date (31 Jul 2025), the release
   postdates D0's start, so the seal rests on the stated training cutoff, checked by the probe below.
 
-> OPEN Q-M8-PROBE (Claude, after G4c): replace this line with the cutoff-probe sentence of `COORDINATION.md` section 6, filled from `m8/cutoff_probe_result.json`. The probe (Option B, Tim 18 Dec) asks 18 fixed questions, `m8/cutoff_probe_questions.json`: 6 controls up to May 2025 and 12 dated events from June to September 2025.
+Cutoff probe, run on 17 Dec 2026 (`m8/cutoff_probe_result.json`, questions `m8/cutoff_probe_questions.json`, SHA-256 `38983ae5833c14e84bb246ef4ac904c3b928f68d5d406ba7b43ef42903b585a9`): the model answered 3 of 4 controls, 0 of 2 boundary events (May 2025) and 0 of 11 non-binary events from June to September 2025 correctly; consistent with the stated cutoff. Four answers graded "incorrect" by the automatic key-term match (P2, P3, P8, P12) said the event had not happened yet; on review they are counted as "unknown", which changes none of the counts above. Memorisation of the series was probed separately on 14 Nov 2026 (`experiment_design/contamination_rule_v4_ee79.md`, §5).
 
 - **Drift checks (pre-registered in `experiment_design/contamination_rule_v4_ee79.md`, §4).** The 10
   fixed prompts × 3 repeats are run against the 14 Nov baseline before the launch, at least once during
