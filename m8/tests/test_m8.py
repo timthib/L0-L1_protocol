@@ -10,7 +10,7 @@ import pytest
 
 from m8 import hash_plan, render
 from m8.feasibility import CST, check_summary_s, decide, gates_at, largest_r_that_fits, wall_fit
-from m8.hashing import REFERENCES, REPO, tree_sha256
+from m8.hashing import RECORDED, REFERENCES, REPO, HashError, check_windows_spec, file_sha256, tree_sha256
 from m8.tests.fixtures import INITIAL_S3, passing
 
 START_5DEC = datetime(2026, 12, 5, 12, 0, tzinfo=CST)
@@ -172,15 +172,269 @@ def test_lock_refuses_draft_and_dirty_tree(tmp_path):
         hash_plan.build_lock_body(draft, repo, require_clean=False)
 
 
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t", *args],
+                   check=True, capture_output=True)
+
+
 def test_tree_hash_ignores_caches(tmp_path):
     d = tmp_path / "t"
     (d / "__pycache__").mkdir(parents=True)
     (d / "a.py").write_text("x = 1\n")
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "add", "t/a.py")
     h = tree_sha256(d)
     (d / "__pycache__" / "a.cpython-313.pyc").write_bytes(b"\0")
     assert tree_sha256(d) == h
     (d / "b.py").write_text("")
+    _git(tmp_path, "add", "t/b.py")
     assert tree_sha256(d) != h
+
+
+# --- C1 hash checks (A3) ----------------------------------------------------------------------
+
+def test_tree_hash_covers_git_tracked_files_only(tmp_path):
+    d = tmp_path / "t"
+    (d / "sub").mkdir(parents=True)
+    (d / "a.py").write_text("x = 1\n")
+    (d / "sub" / "b.py").write_text("y = 1\n")
+    (tmp_path / "t2").mkdir()
+    (tmp_path / "t2" / "c.py").write_text("")  # sibling with a shared prefix: not in t
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-qm", "x")
+    h = tree_sha256(d)
+    (d / "scratch.py").write_text("untracked\n")       # untracked: ignored
+    (d / "sub" / "out.log").write_text("untracked\n")
+    (tmp_path / ".gitignore").write_text("*.tmp\n")
+    (d / "x.tmp").write_text("ignored\n")             # git-ignored: ignored
+    assert tree_sha256(d) == h
+    (d / "a.py").write_text("x = 2\n")               # tracked content as on disk counts
+    assert tree_sha256(d) != h
+    (d / "a.py").write_text("x = 1\n")
+    _git(tmp_path, "add", "t/scratch.py")              # once tracked, it counts
+    assert tree_sha256(d) != h
+    # outside a git checkout there is no tracked list: refused, never a silent on-disk hash
+    loose = tmp_path.parent / (tmp_path.name + "_loose")
+    loose.mkdir()
+    (loose / "a.py").write_text("")
+    with pytest.raises(HashError, match="git"):
+        tree_sha256(loose)
+
+
+def test_windows_spec_is_recorded_and_checked(tmp_path):
+    assert RECORDED["windows_spec"] == "58d8e3b7fab97de7a0eebdfb6f740a8de7309ba799aaaf0a337a312538d3f14a"
+    assert check_windows_spec(REPO) == RECORDED["windows_spec"]
+    repo = tmp_path / "r"
+    spec = repo / "data" / "spec" / "windows.json"
+    spec.parent.mkdir(parents=True)
+    doc = json.loads((REPO / "data" / "spec" / "windows.json").read_text())
+    spec.write_text(json.dumps(doc) + "\n")  # same content, other bytes
+    with pytest.raises(HashError, match="differs from the recorded"):
+        check_windows_spec(repo)
+
+
+def test_windows_spec_refuses_blocked_task(tmp_path, monkeypatch):
+    from m8 import hashing
+
+    repo = tmp_path / "r"
+    spec = repo / "data" / "spec" / "windows.json"
+    spec.parent.mkdir(parents=True)
+    doc = json.loads((REPO / "data" / "spec" / "windows.json").read_text())
+    doc["tasks"]["FLUNET"]["status"] = "blocked"
+    spec.write_text(json.dumps(doc))
+    # pretend this were the recorded file, so only the blocked check can refuse it
+    monkeypatch.setitem(hashing.RECORDED, "windows_spec", file_sha256(spec))
+    with pytest.raises(HashError, match=r"blocked: \['FLUNET'\]"):
+        check_windows_spec(repo)
+
+
+def _final_kw(env: Path, repo: Path) -> dict:
+    return dict(s_confirmed=4, confirmed_by="Tim", confirmed_at="2026-12-05T09:00",
+                search_start=START_5DEC, env_lock=env, repo=repo, timing_source="test")
+
+
+def test_render_refuses_uncommitted_windows_spec(tmp_path):
+    repo = _mini_repo(tmp_path)
+    env = tmp_path / "arf.lock"
+    env.write_text("@EXPLICIT\n")
+    render.build_values(passing(s=4, sd_run=0.1), **_final_kw(env, repo))  # committed: fine
+    spec = repo / "data" / "spec" / "windows.json"
+    original = spec.read_bytes()
+    spec.write_bytes(original + b"\n")  # modified
+    with pytest.raises(render.RenderError, match="modified or untracked"):
+        render.build_values(passing(s=4, sd_run=0.1), **_final_kw(env, repo))
+    spec.write_bytes(original)
+    _git(repo, "rm", "-q", "--cached", "data/spec/windows.json")  # untracked, same bytes
+    with pytest.raises(render.RenderError, match="modified or untracked"):
+        render.build_values(passing(s=4, sd_run=0.1), **_final_kw(env, repo))
+    # a draft still renders (it cannot be hashed)
+    render.build_values(passing(s=4, sd_run=0.1), **dict(_final_kw(env, repo), draft=True))
+
+
+def test_render_refuses_windows_spec_other_than_recorded(tmp_path, monkeypatch):
+    from m8 import hashing
+
+    repo = _mini_repo(tmp_path)
+    env = tmp_path / "arf.lock"
+    env.write_text("@EXPLICIT\n")
+    monkeypatch.setitem(hashing.RECORDED, "windows_spec", "0" * 64)
+    with pytest.raises(render.RenderError, match="windows_spec"):
+        render.build_values(passing(s=4, sd_run=0.1), **_final_kw(env, repo))
+
+
+def test_lock_and_verify_check_windows_spec(tmp_path, monkeypatch):
+    from m8 import hashing
+
+    repo = _mini_repo(tmp_path)
+    plan = _plan(repo, tmp_path)
+    lock = tmp_path / "lock.json"
+    hash_plan.write_lock(plan, lock, repo)
+    monkeypatch.setitem(hashing.RECORDED, "windows_spec", "0" * 64)
+    with pytest.raises(hash_plan.LockError, match="windows.json"):
+        hash_plan.build_lock_body(plan, repo)
+    with pytest.raises(hash_plan.LockError, match="windows.json"):
+        hash_plan.verify_lock(plan, lock, repo)
+
+
+def test_env_lock_is_required_by_lock(tmp_path):
+    repo = _mini_repo(tmp_path)
+    plan = _plan(repo, tmp_path)
+    env = tmp_path / "arf.lock"
+    original = env.read_text()
+    env.write_text(original + "# drift\n")
+    with pytest.raises(hash_plan.LockError, match="differs"):
+        hash_plan.write_lock(plan, tmp_path / "a.json", repo)
+    env.unlink()
+    with pytest.raises(hash_plan.LockError, match="missing"):
+        hash_plan.write_lock(plan, tmp_path / "b.json", repo)
+    assert not (tmp_path / "a.json").exists() and not (tmp_path / "b.json").exists()
+    # a plan that names no environment lock is refused too
+    text = plan.read_text()
+    bare = repo / "m8" / "bare.md"
+    bare.write_text("\n".join(l for l in text.splitlines() if "Python environment:" not in l) + "\n")
+    with pytest.raises(hash_plan.LockError, match="environment lock"):
+        hash_plan.build_lock_body(bare, repo, require_clean=False)
+
+
+def test_env_lock_is_required_by_verify(tmp_path):
+    repo = _mini_repo(tmp_path)
+    plan = _plan(repo, tmp_path)
+    lock = tmp_path / "lock.json"
+    digest = hash_plan.write_lock(plan, lock, repo)
+    env = tmp_path / "arf.lock"
+    original = env.read_text()
+    env.write_text(original + "# drift\n")
+    with pytest.raises(hash_plan.LockError, match="differs"):
+        hash_plan.verify_lock(plan, lock, repo)
+    env.unlink()
+    with pytest.raises(hash_plan.LockError, match="missing"):
+        hash_plan.verify_lock(plan, lock, repo)
+    env.write_text(original)
+    assert hash_plan.verify_lock(plan, lock, repo) == digest
+
+
+def test_env_lock_relative_path_resolves_against_repo(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "experiment_design").mkdir(parents=True)
+    f = repo / "experiment_design" / "arf_env.lock"
+    f.write_text("@EXPLICIT\n")
+    ext = {"env_lock_path": "experiment_design/arf_env.lock", "env_lock_sha256": file_sha256(f)}
+    hash_plan.check_env_lock(ext, repo)
+    with pytest.raises(hash_plan.LockError, match="missing"):
+        hash_plan.check_env_lock(ext, tmp_path / "elsewhere")
+
+
+def _snapshot(tmp_path: Path, repo: Path) -> Path:
+    """A fake server snapshot laid out as data/build_snapshot.py writes it."""
+    snap = tmp_path / "snapshot"
+    (snap / "harness_only").mkdir(parents=True)
+    (snap / "agent_visible").mkdir()
+    files = []
+    for rel, body in (("harness_only/ARXIV.parquet", b"h"), ("agent_visible/ARXIV.parquet", b"a"),
+                      ("drop_list.json", b'{"tasks": []}\n')):
+        (snap / rel).write_bytes(body)
+        files.append({"path": rel, "sha256": file_sha256(snap / rel)})
+    files.append({"path": "data/spec/windows.json",
+                  "sha256": file_sha256(repo / "data" / "spec" / "windows.json")})
+    files.sort(key=lambda r: r["path"])
+    manifest = snap / "manifest.json"
+    manifest.write_text(json.dumps({"files": files}, indent=2, sort_keys=True) + "\n")
+    return manifest
+
+
+def _plan_naming_manifest(repo: Path, plan: Path, manifest: Path) -> None:
+    text = plan.read_text().replace(RECORDED["data_manifest"], file_sha256(manifest))
+    plan.write_text(text)
+    _git(repo, "commit", "-qam", "plan names the test manifest")
+
+
+def test_lock_checks_manifest_when_given(tmp_path):
+    repo = _mini_repo(tmp_path)
+    plan = _plan(repo, tmp_path)
+    manifest = _snapshot(tmp_path, repo)
+
+    # the plan names the M2 hash; this manifest file is another one
+    with pytest.raises(hash_plan.LockError, match="not the plan's"):
+        hash_plan.build_lock_body(plan, repo, manifest=manifest)
+    with pytest.raises(hash_plan.LockError, match="missing"):
+        hash_plan.build_lock_body(plan, repo, manifest=tmp_path / "none.json")
+
+    _plan_naming_manifest(repo, plan, manifest)
+    lock = tmp_path / "lock.json"
+    digest = hash_plan.write_lock(plan, lock, repo, manifest=manifest)
+    body = json.loads(lock.read_text())["body"]
+    assert body["data_manifest_check"] == {"path": str(manifest), "files_checked": 4}
+    assert hash_plan.verify_lock(plan, lock, repo) == digest
+    # without --manifest the lock records that the check did not run
+    assert hash_plan.build_lock_body(plan, repo)["data_manifest_check"] is None
+
+
+def test_manifest_listed_files_are_checked(tmp_path):
+    repo = _mini_repo(tmp_path)
+    manifest = _snapshot(tmp_path, repo)
+    sha = file_sha256(manifest)
+    assert hash_plan.check_manifest(manifest, sha, repo) == 4
+    parquet = manifest.parent / "agent_visible" / "ARXIV.parquet"
+    parquet.write_bytes(b"changed")
+    with pytest.raises(hash_plan.LockError, match=r"differ: \['agent_visible/ARXIV.parquet'\]"):
+        hash_plan.check_manifest(manifest, sha, repo)
+    parquet.unlink()
+    with pytest.raises(hash_plan.LockError, match=r"missing: \['agent_visible/ARXIV.parquet'\]"):
+        hash_plan.check_manifest(manifest, sha, repo)
+
+
+def test_manifest_windows_entry_must_match_repo_file(tmp_path):
+    repo = _mini_repo(tmp_path)
+    snap = tmp_path / "snapshot"
+    snap.mkdir()
+    manifest = snap / "manifest.json"
+    manifest.write_text(json.dumps({"files": [{"path": "data/spec/windows.json", "sha256": "0" * 64}]}))
+    with pytest.raises(hash_plan.LockError, match="windows.json entry differs from the repo file"):
+        hash_plan.check_manifest(manifest, file_sha256(manifest), repo)
+    manifest.write_text(json.dumps({"files": [{"path": "drop_list.json", "sha256": "0" * 64}]}))
+    with pytest.raises(hash_plan.LockError, match="no data/spec/windows.json entry"):
+        hash_plan.check_manifest(manifest, file_sha256(manifest), repo)
+
+
+def test_manifest_flag_on_the_command_line(tmp_path, monkeypatch, capsys):
+    repo = _mini_repo(tmp_path)
+    plan = _plan(repo, tmp_path)
+    manifest = _snapshot(tmp_path, repo)
+    _plan_naming_manifest(repo, plan, manifest)
+    monkeypatch.setattr(hash_plan, "REPO", repo)
+    real = hash_plan.write_lock
+    monkeypatch.setattr(hash_plan, "write_lock",
+                        lambda plan, lock, **kw: real(plan, lock, repo, **kw))
+    lock = tmp_path / "lock.json"
+    bad = tmp_path / "other.json"
+    bad.write_text("{}")
+    assert hash_plan.main(["lock", "--plan", str(plan), "--lock", str(lock), "--manifest", str(bad)]) == 2
+    assert not lock.exists()
+    assert hash_plan.main(["lock", "--plan", str(plan), "--lock", str(lock), "--manifest", str(manifest)]) == 0
+    assert json.loads(lock.read_text())["body"]["data_manifest_check"]["files_checked"] == 4
+    with pytest.raises(SystemExit):
+        hash_plan.main(["verify", "--plan", str(plan), "--lock", str(lock), "--manifest", str(manifest)])
 
 
 def test_final_render_needs_a_timing_source(tmp_path):

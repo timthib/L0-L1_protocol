@@ -6,7 +6,9 @@ Refuses unless:
 - `--s` equals the summary's measured S (Tim's confirmation is typed, not inferred);
 - `--confirmed-by` is given;
 - no `> OPEN` line is left in the template;
-- every slot is filled (the environment lock file must exist).
+- every slot is filled (the environment lock file must exist);
+- `data/spec/windows.json` is committed (not modified, not untracked), hashes to the M2 record,
+  and marks no task "blocked".
 
 `--draft` writes `m8/test_plan.DRAFT.md` with whatever is known, open questions and empty slots
 kept, and a banner. A draft cannot be hashed.
@@ -43,7 +45,19 @@ from m8.feasibility import (
     summary_s,
     summary_seeds,
 )
-from m8.hashing import RECORDED, REFERENCES, REPO, file_sha256, git_head, git_tag_exists, ref_sha256
+from m8.hashing import (
+    RECORDED,
+    REFERENCES,
+    REPO,
+    WINDOWS_SPEC_PATH,
+    HashError,
+    check_windows_spec,
+    file_sha256,
+    git_head,
+    git_tag_exists,
+    git_uncommitted,
+    ref_sha256,
+)
 
 TEMPLATE = REPO / "m8" / "test_plan.template.md"
 OUT = REPO / "m8" / "test_plan.md"
@@ -176,11 +190,20 @@ def build_values(
         vals["S_CONFIRMED_BY"] = confirmed_by
         vals["S_CONFIRMED_AT"] = confirmed_at or datetime.now(CST).isoformat(timespec="minutes")
 
+    if not draft and git_uncommitted(WINDOWS_SPEC_PATH, repo):
+        raise RenderError(f"{WINDOWS_SPEC_PATH} is modified or untracked; restore it with "
+                          f"`git checkout -- {WINDOWS_SPEC_PATH}` before rendering")
     for ref in REFERENCES:
         vals[ref.slot] = ref_sha256(ref, repo)
-    for name, slot in (("cluster_assignment", "CLUSTER_ASSIGNMENT_SHA256"), ("hw1", "HW1_SHA256")):
+    for name, slot in (("cluster_assignment", "CLUSTER_ASSIGNMENT_SHA256"), ("hw1", "HW1_SHA256"),
+                       ("windows_spec", "WINDOWS_SPEC_SHA256")):
         if vals[slot] != RECORDED[name] and not draft:
             raise RenderError(f"{name} hash {vals[slot]} differs from the recorded {RECORDED[name]}")
+    if not draft:
+        try:
+            check_windows_spec(repo)
+        except HashError as exc:
+            raise RenderError(str(exc)) from exc
 
     manifest = manifest_sha256 or RECORDED["data_manifest"]
     if manifest != RECORDED["data_manifest"] and not draft:
@@ -292,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
             env_lock=args.env_lock, draft=args.draft, waiver=args.waiver,
         )
         text = render(TEMPLATE.read_text(encoding="utf-8"), values, draft=args.draft)
-    except (RenderError, ValueError) as exc:
+    except (RenderError, HashError, ValueError) as exc:
         print(f"render refused: {exc}", file=sys.stderr)
         return 2
     out = args.out or (DRAFT_OUT if args.draft else OUT)
