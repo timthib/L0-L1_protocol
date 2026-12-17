@@ -176,6 +176,24 @@ def run_job(job: dict) -> dict:
         except Exception as exc:
             # The class name only. The message can echo a series value.
             return {"status": "fail", "error": type(exc).__name__}
+    if job["op"] == "sel":
+        # Step 4a: every model of a run needs s on D1_sel to be a selection candidate. The
+        # reproducibility re-run and the D1_score fit are only for the model selected at a
+        # checkpoint (op "score"), as in "Harness checks before scoring".
+        task = job["task"]
+        try:
+            s_sel = score_window(
+                load_submitted(code),
+                series,
+                _window(job["sel_window"]),
+                horizon,
+                int(task["m"]),
+                str(task["frequency"]),
+                int(job["train_end"]),
+            )
+        except Exception as exc:
+            return {"s_sel": FAILURE_S, "error": type(exc).__name__}
+        return {"s_sel": s_sel, "error": ""}
     if job["op"] != "score":
         raise ValueError("unknown model job")
     task = job["task"]

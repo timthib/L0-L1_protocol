@@ -288,16 +288,19 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
                 }
             )
             del latency
-        iterations.append(
-            {
-                "iteration": iteration,
-                "tokens": iter_tokens,
-                "llm_calls": attempts,
-                "tool_calls": used,
-                "check": status,
-                "check_error": check_error,
-            }
-        )
+        record = {
+            "iteration": iteration,
+            "tokens": iter_tokens,
+            "llm_calls": attempts,
+            "tool_calls": used,
+            "check": status,
+            "check_error": check_error,
+        }
+        # Opt-in: the model this iteration built, so the harness can select best so far per
+        # checkpoint (methodology step 4). Off for the M7 pilot, whose scoring is unchanged.
+        if job.get("record_iteration_code"):
+            record["code"] = passed_code
+        iterations.append(record)
         _write_progress()
     return _iteration_result(saved, spent, calls, tool_calls, t_1, iterations, returned=True)
 
