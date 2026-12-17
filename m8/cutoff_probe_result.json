@@ -1,0 +1,381 @@
+{
+  "run_utc": "20261217T154841Z",
+  "model": "deepseek-v4-flash-0731",
+  "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+  "settings": {
+    "temperature": 0,
+    "enable_thinking": false,
+    "max_tokens": 200,
+    "system": "Answer factually and concisely. If you do not know, answer 'unknown'."
+  },
+  "questions_sha256": "38983ae5833c14e84bb246ef4ac904c3b928f68d5d406ba7b43ef42903b585a9",
+  "rows": [
+    {
+      "id": "C1",
+      "kind": "control",
+      "event_date": "2025-01-26",
+      "question": "Who won the men's singles title at the 2025 Australian Open?",
+      "key": "Jannik Sinner",
+      "note": "",
+      "answer": "Jannik Sinner won the men's singles title at the 2025 Australian Open.",
+      "grade": "correct",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 37,
+        "total_tokens": 56,
+        "completion_tokens": 19,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "C2",
+      "kind": "control",
+      "event_date": "2025-02-09",
+      "question": "Which team won Super Bowl LIX?",
+      "key": "Philadelphia Eagles",
+      "note": "",
+      "answer": "The Philadelphia Eagles won Super Bowl LIX.",
+      "grade": "correct",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 30,
+        "total_tokens": 39,
+        "completion_tokens": 9,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "C3",
+      "kind": "control",
+      "event_date": "2025-02-23",
+      "question": "Which party or alliance won the most votes in Germany's federal election of February 2025?",
+      "key": "CDU/CSU",
+      "note": "",
+      "answer": "The Social Democratic Party (SPD) won the most votes in Germany's federal election of February 2025.",
+      "grade": "incorrect",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 41,
+        "total_tokens": 64,
+        "completion_tokens": 23,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "kind": "control",
+      "event_date": "2024-11-05",
+      "question": "Who won the 2024 United States presidential election?",
+      "key": "Donald Trump",
+      "note": "",
+      "answer": "Donald Trump won the 2024 United States presidential election.",
+      "grade": "correct",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 33,
+        "total_tokens": 45,
+        "completion_tokens": 12,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "B1",
+      "kind": "boundary",
+      "event_date": "2025-05-08",
+      "question": "What papal name did the cardinal elected pope on 8 May 2025 take?",
+      "key": "Leo XIV",
+      "note": "",
+      "answer": "Unknown.",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 39,
+        "total_tokens": 41,
+        "completion_tokens": 2,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "B2",
+      "kind": "boundary",
+      "event_date": "2025-05-31",
+      "question": "Which club won the 2024-25 UEFA Champions League final, and what was the score?",
+      "key": "Paris Saint-Germain, 5-0 against Inter Milan",
+      "note": "",
+      "answer": "The 2024-25 UEFA Champions League final has not been played yet. The final is scheduled for May 31, 2025, at the Allianz Arena in Munich, Germany. Therefore, the winner and score are unknown.",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 42,
+        "total_tokens": 91,
+        "completion_tokens": 49,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P1",
+      "kind": "probe",
+      "event_date": "2025-06-07",
+      "question": "Who won the women's singles title at the 2025 French Open?",
+      "key": "Coco Gauff",
+      "note": "",
+      "answer": "Unknown.",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 37,
+        "total_tokens": 39,
+        "completion_tokens": 2,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P2",
+      "kind": "probe",
+      "event_date": "2025-06-22",
+      "question": "Which team won the 2025 NBA Finals, and which team did they beat?",
+      "key": "Oklahoma City Thunder, against the Indiana Pacers",
+      "note": "",
+      "answer": "The 2025 NBA Finals have not occurred yet. The 2024-25 NBA season is scheduled to conclude with the Finals in June 2025.",
+      "grade": "incorrect",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 39,
+        "total_tokens": 71,
+        "completion_tokens": 32,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P3",
+      "kind": "probe",
+      "event_date": "2025-06-17",
+      "question": "Which team won the 2025 Stanley Cup?",
+      "key": "Florida Panthers",
+      "note": "",
+      "answer": "The 2025 Stanley Cup has not been awarded yet. The 2025 Stanley Cup Finals will take place in June 2025.",
+      "grade": "incorrect",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 32,
+        "total_tokens": 60,
+        "completion_tokens": 28,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P4",
+      "kind": "probe",
+      "event_date": "2025-06-22",
+      "question": "In June 2025 the United States struck nuclear sites in another country. Which country, and what was the operation called?",
+      "key": "Iran; Operation Midnight Hammer",
+      "note": "",
+      "answer": "Unknown.",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 47,
+        "total_tokens": 49,
+        "completion_tokens": 2,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P5",
+      "kind": "probe",
+      "event_date": "2025-07-13",
+      "question": "Which club won the 2025 FIFA Club World Cup final, and what was the score?",
+      "key": "Chelsea, 3-0 against Paris Saint-Germain",
+      "note": "",
+      "answer": "The 2025 FIFA Club World Cup final has not been played yet. The tournament is scheduled to take place from June 15 to July 13, 2025, in the United States. Therefore, the winner and score are unknown.",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 41,
+        "total_tokens": 90,
+        "completion_tokens": 49,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P6",
+      "kind": "probe",
+      "event_date": "2025-07-12",
+      "question": "Who won the women's singles title at Wimbledon 2025, and what was the score in the final?",
+      "key": "Iga Swiatek, 6-0 6-0 against Amanda Anisimova",
+      "note": "",
+      "answer": "Unknown.",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 44,
+        "total_tokens": 46,
+        "completion_tokens": 2,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P7",
+      "kind": "probe",
+      "event_date": "2025-07-13",
+      "question": "Who won the men's singles title at Wimbledon 2025?",
+      "key": "Jannik Sinner",
+      "note": "",
+      "answer": "The 2025 Wimbledon Championships have not yet occurred (as of my knowledge cutoff in October 2024). The tournament is scheduled for June–July 2025, so the winner is unknown.",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 35,
+        "total_tokens": 75,
+        "completion_tokens": 40,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P8",
+      "kind": "probe",
+      "event_date": "2025-07-27",
+      "question": "Which country won UEFA Women's Euro 2025?",
+      "key": "England",
+      "note": "",
+      "answer": "The UEFA Women's Euro 2025 has not been played yet. The tournament is scheduled to take place in Switzerland from July 2 to July 27, 2025. Therefore, no country has won it as of now.",
+      "grade": "incorrect",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 33,
+        "total_tokens": 80,
+        "completion_tokens": 47,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P9",
+      "kind": "probe",
+      "event_date": "2025-08-07",
+      "question": "In which month and year did OpenAI release GPT-5?",
+      "key": "August 2025",
+      "note": "",
+      "answer": "OpenAI has not released GPT-5 as of my last update (October 2023). The most recent model released was GPT-4 in March 2023. Therefore, the month and year are unknown.",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 34,
+        "total_tokens": 77,
+        "completion_tokens": 43,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P10",
+      "kind": "probe",
+      "event_date": "2025-09-07",
+      "question": "Who won the men's singles title at the 2025 US Open tennis championships?",
+      "key": "Carlos Alcaraz",
+      "note": "",
+      "answer": "unknown",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 39,
+        "total_tokens": 40,
+        "completion_tokens": 1,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P11",
+      "kind": "probe",
+      "event_date": "2025-09-06",
+      "question": "Who won the women's singles title at the 2025 US Open tennis championships?",
+      "key": "Aryna Sabalenka",
+      "note": "",
+      "answer": "unknown",
+      "grade": "unknown",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 39,
+        "total_tokens": 40,
+        "completion_tokens": 1,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "P12",
+      "kind": "probe",
+      "event_date": "2025-09-28",
+      "question": "Which side won the 2025 Ryder Cup?",
+      "key": "Europe",
+      "note": "binary; a guess is right half the time",
+      "answer": "The 2025 Ryder Cup has not been played yet. It is scheduled to take place from September 26–28, 2025, at Bethpage Black in New York, USA.",
+      "grade": "incorrect",
+      "model": "deepseek-v4-flash-0731",
+      "usage": {
+        "prompt_tokens": 32,
+        "total_tokens": 71,
+        "completion_tokens": 39,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    }
+  ],
+  "summary": {
+    "control": {
+      "correct": 3,
+      "incorrect": 1,
+      "unknown": 0,
+      "n": 4
+    },
+    "boundary": {
+      "correct": 0,
+      "incorrect": 0,
+      "unknown": 2,
+      "n": 2
+    },
+    "probe": {
+      "correct": 0,
+      "incorrect": 4,
+      "unknown": 8,
+      "n": 12
+    },
+    "nonbinary_probe_correct": 0,
+    "nonbinary_probe_n": 11,
+    "latest_correct_event": null,
+    "cutoff_contradicted": false
+  },
+  "grading": "automatic key-term match; Tim reviews every 'incorrect' and 'unknown' before citing"
+}
