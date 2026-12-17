@@ -1,4 +1,4 @@
-<!-- DRAFT: not for hashing. Rendered 2026-12-17T15:43Z. Unfilled: ENV_LOCK_PATH, ENV_LOCK_SHA256 -->
+<!-- DRAFT: not for hashing. Rendered 2026-12-17T16:18Z. Unfilled: L_RQ4, L_SEARCH, N_RUNS, R, RUN_GATE, SD_RUN_OVER_SQRT_R -->
 
 # Test plan (M8), version 1
 
@@ -17,8 +17,8 @@ decision or a record still missing; the renderer refuses to produce the final pl
 
 | Item | Value |
 | --- | --- |
-| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 17 Dec 2026 (to confirm at validation), 2026-12-17 |
-| Methodology | `methodology.md` at commit `67da5b774b5862b5ea050caf8b3854192e1dca1e`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
+| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 18 Dec 2026 (T2), 2026-12-18T00:18+08:00 |
+| Methodology | `methodology.md` at commit `3409e3a637db5036c21e8ff9c6e5a96750996ec6`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
 | Planned search start | 2026-12-18T12:00:00+08:00 |
 | All work ends | 24 Dec 2026, 00:00 CST: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7). |
 | Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback). Methodology, "Deviations recorded before the hash". |
@@ -32,15 +32,15 @@ an arm. Each arm is repeated R times in each of 3 folds, because one search run 
 | --- | --- |
 | Arms | **L0 with feedback** (the method); **no-feedback** (same agent, scores removed: the mechanism control); **independent sampling** (fresh frameworks from the same prompt until L0's spend is reached: the primary comparator). ADAS is not run. |
 | Folds | 3 (section 2) |
-| R, runs per arm per fold | **8** |
+| R, runs per arm per fold | **{{R}}** |
 | S, seeds per evaluation | **3** |
 | I, outer iterations | **5**, all run, for L0 and no-feedback (D-4). Five is the minimum that gives RQ4 its five points. |
 | n, frameworks per iteration | 4 in every iteration, every arm (D-4) |
 | T_1, L1 inner iterations | chosen by L0, between 6 and 20 |
 | n_E, frameworks handed over to election | 4 |
-| Search runs, 3 arms × 3 folds × R | 72 |
-| Search L1 runs, 9R × S × 5 × (n·I + n_E) | 25920 |
-| RQ4 runs on T_eval during the search, planning value (4 extra frameworks per L0 or no-feedback run, × S × 5 tasks) | 2880 |
+| Search runs, 3 arms × 3 folds × R | {{N_RUNS}} |
+| Search L1 runs, 9R × S × 5 × (n·I + n_E) | {{L_SEARCH}} |
+| RQ4 runs on T_eval during the search, planning value (4 extra frameworks per L0 or no-feedback run, × S × 5 tasks) | {{L_RQ4}} |
 
 **Seeds.** Each run has its own seeds. The three arms of the same run share them, so the comparison
 inside a run is paired. Seed number k of run r in fold f is
@@ -131,7 +131,7 @@ I = 5 and S = 3 that is 360 L1 runs, so B_run = 22420000 tokens,
   approximate. The snapshot id ends in `0731`; if that is a release date (31 Jul 2025), the release
   postdates D0's start, so the seal rests on the stated training cutoff, checked by the probe below.
 
-> OPEN Q-M8-PROBE (Claude, after G4c): replace this line with the cutoff-probe sentence of `COORDINATION.md` section 6, filled from `m8/cutoff_probe_result.json`. The probe (Option B, Tim 18 Dec) asks 18 fixed questions, `m8/cutoff_probe_questions.json`: 6 controls up to May 2025 and 12 dated events from June to September 2025.
+Cutoff probe, run on 17 Dec 2026 (`m8/cutoff_probe_result.json`, questions `m8/cutoff_probe_questions.json`, SHA-256 `38983ae5833c14e84bb246ef4ac904c3b928f68d5d406ba7b43ef42903b585a9`): the model answered 3 of 4 controls, 0 of 2 boundary events (May 2025) and 0 of 11 non-binary events from June to September 2025 correctly; consistent with the stated cutoff. Four answers graded "incorrect" by the automatic key-term match (P2, P3, P8, P12) said the event had not happened yet; on review they are counted as "unknown", which changes none of the counts above. Memorisation of the series was probed separately on 14 Nov 2026 (`experiment_design/contamination_rule_v4_ee79.md`, §5).
 
 - **Drift checks (pre-registered in `experiment_design/contamination_rule_v4_ee79.md`, §4).** The 10
   fixed prompts × 3 repeats are run against the 14 Nov baseline before the launch, at least once during
@@ -142,7 +142,7 @@ I = 5 and S = 3 that is 360 L1 runs, so B_run = 22420000 tokens,
   (M1: `firewall_apply_ok uid=999`, `sandbox_checks=PASS`). The M1 sandbox probe is re-run on the
   launch machine before the search, and its output is kept with the launch lock.
 - Shared starting context, the same text for all three arms: `agents/context.py`, SHA-256 `8cc1dd24b53ef7edad53edf3e8a082463afdad1db8e0494c21bd634750f7860f`.
-- Python environment: lock file `{{ENV_LOCK_PATH}}`, SHA-256 `{{ENV_LOCK_SHA256}}` (conda explicit + pip).
+- Python environment: lock file `experiment_design/arf_env.lock`, SHA-256 `e9d279f98f158ea1b4a9ecf80883c7bcfd1a0e82d073acebfa85c1b859c08019` (conda explicit + pip).
 
 **Three hashes, three moments.**
 1. *This plan's hash (M8)* pins what defines the test: this file, `methodology.md`, the analysis code,
@@ -169,16 +169,16 @@ is discarded. Its checkpoints were scored with each L1 run's final model, not th
 | Quantity | Value |
 | --- | --- |
 | Seeds measured | 101, 202, 303 (S = 3) |
-| σ_Δ, spread of the paired cluster differences | 0.2210 (95% interval about [0.13, 0.64] from 5 clusters) |
-| MDE = 0.65 × σ_Δ, smallest effect 15 clusters can detect | 0.1440 (about 0.09 to 0.41 over that interval) |
-| Gate threshold, MDE / 2 | 0.0720 |
-| SD_seed, one framework across seeds | 0.3200 |
-| SD_seed / √S, the seed gate as corrected by D-1 | 0.1848, so the seed gate **FAIL, waived as deviation D-2 (methodology), not a pass** |
-| SD_run | 0.2000 |
-| SD_run / √R at R = 8 | 0.0707, so the run gate **pass** (measured at I = 10) |
-| Smallest R that passes the run gate | 8 |
+| σ_Δ, spread of the paired cluster differences | 0.1329 (95% interval about [0.13, 0.64] from 5 clusters) |
+| MDE = 0.65 × σ_Δ, smallest effect 15 clusters can detect | 0.0864 (about 0.09 to 0.41 over that interval) |
+| Gate threshold, MDE / 2 | 0.0432 |
+| SD_seed, one framework across seeds | 0.4717 |
+| SD_seed / √S, the seed gate as corrected by D-1 | 0.2723, so the seed gate **FAIL, waived as deviation D-2 (methodology), not a pass** |
+| SD_run | 0.1856 |
+| SD_run / √R at R = {{R}} | {{SD_RUN_OVER_SQRT_R}}, so the run gate **{{RUN_GATE}}** (measured at I = 10) |
+| Smallest R that passes the run gate | 19 |
 | Largest R that finishes by 24 Dec 2026, 00:00 CST at S = 3 | 8 |
-| Signal reading | null_rq1_expected_b7_2_leads (spread between frameworks / spread across seeds = 0.740) |
+| Signal reading | null_rq1_expected_b7_2_leads (spread between frameworks / spread across seeds = 0.654) |
 
 **R, S, I.** R = 8, S = 3 and the temperature are fixed by D-2; I = 5 by D-4. The waiver covers the
 seed gate only, so the run gate must still pass at R = 8. None of them changes after this hash. What
@@ -189,7 +189,7 @@ powered for seed noise.
 **Signal.** The reading is that a null RQ1 is expected and B.7 leads the paper. This is recorded here,
 before D0.
 
-**Expected outcomes, stated before the search.** At σ_Δ = 0.2210. The sign-flip and "no gain"
+**Expected outcomes, stated before the search.** At σ_Δ = 0.1329. The sign-flip and "no gain"
 columns use a normal approximation (standard error ≈ 0.057). "Settled" is the full RQ1 rule of
 section 9, from a simulation with normal noise.
 
@@ -220,7 +220,7 @@ about 5 points of power: the limit is the 15 clusters.
   which runs last.
 - **Throughput.** 35 L1 inner loops at once (the API limit measured in M1). Scoring runs in its own
   pool, outside those 35 (49 at once), sized from the machine's memory at 4 GB per
-  job. Per-run times: planning values from M6 (B.6); replaced before the hash by the tiny run's scoring_mean.
+  job. Per-run times: M6 debrief (inner loop 193.803 s, scoring 401.354 s per model); k = 1.17 from the M9 tiny run, 18 Dec 2026.
 
 ## 7. How a framework is scored
 

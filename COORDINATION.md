@@ -70,7 +70,17 @@ Scoring hours = (25,920 search + ≈ 4,000 RQ4 + ≈ 6,200 test) L1 runs × 401 
 
 ## 5. Final commands (C5 fills this in)
 
-To be written by C5: the exact A5 render command, with `--score-parallel`, `--inner-wall-s` and `--score-wall-s` from G1 and G2, and the timing source.
+A5 render command (Grok, G6, on the `main` commit after F0, only after T2 and only once Q-M8-POWER is closed). Times are the M6 debrief's, with k from G1, by Tim's decision of 18 Dec; the tiny-run walls are not used. Fit: 36,120 L1 runs × 401.354 s × 1.17 ÷ 49 ÷ 3600 = 96.2 h (≤ 100 h).
+
+```bash
+PYTHONPATH=. $PY -m m8.render --summary pilot/pilot_summary.json --search-start 2026-12-18T12:00 \
+    --s 3 --waiver D-2 --scoring-parallel 49 \
+    --inner-wall-s 193.803 --score-wall-s 401.354 --models-scored-per-l1 1.17 \
+    --timing-source "M6 debrief (inner loop 193.803 s, scoring 401.354 s per model); k = 1.17 from the M9 tiny run, 18 Dec 2026" \
+    --env-lock experiment_design/arf_env.lock --confirmed-by "Tim, 18 Dec 2026 (T2)"
+```
+
+If T2 is signed on another date, change only the date in `--confirmed-by`. `m8/test_plan.DRAFT.md` is the same command plus `--draft --out m8/test_plan.DRAFT.md`.
 
 ## 6. Closing `> OPEN Q-M8-PROBE`: Option B (Tim, 18 Dec)
 
@@ -102,3 +112,4 @@ The 14 Nov record (`experiment_design/contamination_rule_v4_ee79.md`, §5) is a 
 - 18 Dec, Claude, DECISION NEEDED (Tim), before C5 step 4: (1) The between-cluster spread: `deconvolved` (default; removes the pilot's run noise from σ_Δ) or `raw` (σ_Δ as is, more conservative). The plan does not say which. (2) On synthetic data with runs shared within a fold, the sign-flip passes about 10% of the time at true effect 0, not 5% (5.3% with independent noise). Shared runs make a fold's clusters correlated. If the pilot data shows the same, the plan's "0 | 5% (α)" row no longer holds. C5 will report the simulated value as is and not change the test.
 - 18 Dec, Claude: merged `grok/prelaunch` (PR #22: env lock, pilot summary, `SERVER_LOG.md`). From `SERVER_LOG.md`: G1 runs_done 3, scoring_mean wall 1.067 s and CPU 0.919 s per job, 28 scoring jobs for 24 L1 runs (k ≈ 1.17), L1 mean wall 54.99 s; G4 RESULT sandbox_checks=PASS; G5 SHA-256 `c6b920c9…`. Filled the cutoff-probe sentence in the template (Q-M8-PROBE closed).
 - 18 Dec, Claude, DECISION NEEDED (Tim), C5 steps 5 and 6: G1's times come from the tiny run (S = 1, 2 tasks per bank), so they are not full-size times. With G1's 1.067 s per job, the fit is (25,920 + 4,000 + 6,200) × 1.067 ÷ 49 ÷ 3600 ≈ 0.2 h, which is not credible. With section 4's 401 s × k and k = 28/24 ≈ 1.17, it is ≈ 96 h (fits, just). The committed pilot summary has no timings (`m8.pilot_timing` finds 0 runs), so it cannot replace them. Tim: which `--inner-wall-s` and `--score-wall-s` go into the A5 command: G1's tiny-run values, or the pilot debrief's (401 s scoring) with k from G1?
+- 18 Dec, Tim: use the debrief's 401 s scoring wall and k = 1.17 from G1; do not put the tiny-run walls into the A5 command. Claude: fit = 96.2 h at P = 49. Section 5 is written (inner wall 193.803 s, also from the debrief). Draft re-rendered with the same values.
