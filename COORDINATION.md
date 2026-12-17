@@ -44,8 +44,9 @@ The critical path is **C1 + C2 + G-batch + T1 → C5 → F0 → T2 → G6 → G7
 | **G4** | Egress probe on the launch machine: `setup/probes/07_sandbox_checks.sh`; post the RESULT line | Grok | none | — | now | 18 Dec 06:00 |
 | **G5** | Commit a copy of `$ROOT/m7-runs/pilot_summary.json` as `pilot/pilot_summary.json` on `grok/pilot-summary` | Grok | `pilot/pilot_summary.json` | — | now | 18 Dec 06:00 |
 | **G4b** | Drift checks (contamination rule v4, §4: 10 prompts × 3 repeats against the 14 Nov baseline, with the server's `drift.py`): before launch, once during the search (about 21 Dec), and after the last test-phase L1 run, before the D0 batch. Post EM, NED and the model ids | Grok | none (post results) | — | now (first one) | 18 Dec 11:30; 21 Dec; 23 Dec |
-| **T1** | Choose the wording that closes `> OPEN Q-M8-PROBE` (section 6 gives the two options) | Tim | — | — | now | 18 Dec 08:00 |
-| **C5** | Integrate: merge `grok/*`; run C3 on the committed pilot summary; fill the two OPEN lines; set `--score-parallel` from G2 and check the fit with G1 (≤ 100 h); re-render the draft; write the exact A5 command in section 4 | Claude orchestrator | `m8/test_plan.template.md`, `m8/test_plan.DRAFT.md`, `m8/TEST_PLAN_EXPLAINED.md`, `COORDINATION.md` | C1, C2, C3, G1–G5, T1 | after those | 18 Dec 09:00 |
+| **G4c** | Cutoff probe (Option B), once, after T1: `DASHSCOPE_API_KEY=... PYTHONPATH=. $PY -m m8.cutoff_probe --out $ROOT/cutoff_probe`. Commit the output file as `m8/cutoff_probe_result.json` on a `grok/*` branch and post its summary in section 7 | Grok | `m8/cutoff_probe_result.json` | T1, integration branch fetched | after T1 | 18 Dec 09:00 |
+| **T1** | **Option B chosen (18 Dec).** Check the 18 answer keys in `m8/cutoff_probe_questions.json` against public sources before G4c runs; correct any wrong key then | Tim | — | — | now | 18 Dec 08:00 |
+| **C5** | Integrate: merge `grok/*`; run C3 on the committed pilot summary; fill the two OPEN lines; set `--score-parallel` from G2 and check the fit with G1 (≤ 100 h); re-render the draft; write the exact A5 command in section 4 | Claude orchestrator | `m8/test_plan.template.md`, `m8/test_plan.DRAFT.md`, `m8/TEST_PLAN_EXPLAINED.md`, `COORDINATION.md` | C1, C2, C3, G1–G5, G4c | after those | 18 Dec 09:30 |
 | **F0** | Code freeze: Tim merges integration → `main` (one PR) | Tim | — | C5 | 18 Dec 09:00 | 18 Dec 10:00 |
 | **T2** | Tim reads `m8/test_plan.DRAFT.md` and validates | Tim | — | C5 | 18 Dec 09:00 | 18 Dec 10:30 |
 | **G6** | A5: final render with `--waiver D-2` on `main` (after G4b's first check passes), `hash_plan lock`, tags `methodology-v1` and `test-plan-v1`, push the tags, hash in two places off the server | Grok | `m8/test_plan.md`, `m8/test_plan.lock.json` | F0, T2, G3 | 18 Dec 10:30 | 18 Dec 11:30 |
@@ -71,12 +72,13 @@ Scoring hours = (25,920 search + ≈ 4,000 RQ4 + ≈ 6,200 test) L1 runs × 401 
 
 To be written by C5: the exact A5 render command, with `--score-parallel`, `--inner-wall-s` and `--score-wall-s` from G1 and G2, and the timing source.
 
-## 6. T1: closing `> OPEN Q-M8-PROBE` (Tim chooses)
+## 6. Closing `> OPEN Q-M8-PROBE`: Option B (Tim, 18 Dec)
 
-The 14 Nov record (`experiment_design/contamination_rule_v4_ee79.md`, §5 and its log) is a **memorisation probe**: recognition and value-continuation on excerpts ending 31 Dec 2024. It does not test the training cutoff (knowledge of events after May 2025). Two honest wordings:
+The 14 Nov record (`experiment_design/contamination_rule_v4_ee79.md`, §5) is a memorisation probe, not a cutoff probe. Tim chose to run a short cutoff probe.
 
-- **Option A (no new calls).** "No dedicated cutoff probe was run. The seal rests on DeepSeek's stated cutoff (approximately May 2025). A memorisation probe on 14 Nov 2026 (`experiment_design/contamination_rule_v4_ee79.md`, §5; logs in `probe_logs/` on the server) checked the series, not the cutoff; it removed the flagged clusters before the bank was locked."
-- **Option B (a few cents, Grok runs it before A5).** Add a short cutoff probe: questions on dated public events from June to September 2025, at temperature 0. Cite its date, questions, answers and file. Its result is recorded as it comes, and it cannot change the design.
+- **Files:** questions and keys in `m8/cutoff_probe_questions.json` (6 controls and boundary events up to 31 May 2025; 12 events from June to September 2025). The runner is `m8/cutoff_probe.py`: contamination-rule settings, temperature 0, thinking off, 18 calls.
+- **Order:** T1 (Tim checks the keys) → G4c (Grok runs it once) → C5 (Claude writes the plan sentence).
+- **The sentence C5 puts in place of the OPEN line**, filled from the result file: "Cutoff probe, run on <date> (`m8/cutoff_probe_result.json`, questions `m8/cutoff_probe_questions.json`, SHA-256 <questions hash>): the model answered <a> of 4 controls, <b> of 2 boundary events (May 2025) and <c> of 11 non-binary events from June to September 2025 correctly; <the reading: either 'consistent with the stated cutoff' or 'the stated cutoff is contradicted up to <latest date>; D0 origins before that date are reported as possibly within the training data'>. Memorisation of the series was probed separately on 14 Nov 2026 (`experiment_design/contamination_rule_v4_ee79.md`, §5)."
 
 ## 7. Messages (append only, newest last)
 
@@ -87,3 +89,4 @@ The 14 Nov record (`experiment_design/contamination_rule_v4_ee79.md`, §5 and it
 - 18 Dec, Claude: added `m8/server_prelaunch.sh`, which does G1–G5 in one pass on nics as the harness user. It needs a checkout of the integration branch. It pushes `grok/prelaunch` (env lock and pilot-summary copy) and prints the line to paste here. Every hour G1–G5 slip past 06:00 comes out of the 12:00 launch.
 - 18 Dec, Grok (via Tim): on `eva3-timotheethibault` now. G2 done: 128 cores, 238 GB, 237 GB free, so P = 49. `$ROOT/repo` is at `3095ce5` (29 Nov `main`); Grok will fetch the integration branch. `pilot_summary.json` is on disk (5 Dec, 1.8 MB). G1, G3, G4 and G5 can run now. Grok cannot write code or supply the probe citation.
 - 18 Dec, Claude: the 14 Nov probe is a memorisation probe, not a cutoff probe; see section 6 for Tim's choice. Added G4b: drift checks pre-registered in contamination rule v4 §4 (before launch, during, after), now also in plan section 5. `m8/server_prelaunch.sh` does G1, G3, G4 and G5 in one pass (G2 is done).
+- 18 Dec, Claude: Option B chosen by Tim. Added `m8/cutoff_probe.py` and `m8/cutoff_probe_questions.json` (tests pass offline), and tasks T1 (key check) and G4c (run).

@@ -1,4 +1,4 @@
-<!-- DRAFT: not for hashing. Rendered 2026-12-17T15:38Z. Unfilled: ENV_LOCK_PATH, ENV_LOCK_SHA256 -->
+<!-- DRAFT: not for hashing. Rendered 2026-12-17T15:43Z. Unfilled: ENV_LOCK_PATH, ENV_LOCK_SHA256 -->
 
 # Test plan (M8), version 1
 
@@ -18,7 +18,7 @@ decision or a record still missing; the renderer refuses to produce the final pl
 | Item | Value |
 | --- | --- |
 | Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 17 Dec 2026 (to confirm at validation), 2026-12-17 |
-| Methodology | `methodology.md` at commit `919152039829b7a0cd36c876f63fd61814668a8f`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
+| Methodology | `methodology.md` at commit `67da5b774b5862b5ea050caf8b3854192e1dca1e`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
 | Planned search start | 2026-12-18T12:00:00+08:00 |
 | All work ends | 24 Dec 2026, 00:00 CST: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7). |
 | Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback). Methodology, "Deviations recorded before the hash". |
@@ -131,7 +131,7 @@ I = 5 and S = 3 that is 360 L1 runs, so B_run = 22420000 tokens,
   approximate. The snapshot id ends in `0731`; if that is a release date (31 Jul 2025), the release
   postdates D0's start, so the seal rests on the stated training cutoff, checked by the probe below.
 
-> OPEN Q-M8-PROBE (Tim): cite the cutoff probe already run: its date, what it asked, its result, and the file where it is recorded. Replace this line with that sentence.
+> OPEN Q-M8-PROBE (Claude, after G4c): replace this line with the cutoff-probe sentence of `COORDINATION.md` section 6, filled from `m8/cutoff_probe_result.json`. The probe (Option B, Tim 18 Dec) asks 18 fixed questions, `m8/cutoff_probe_questions.json`: 6 controls up to May 2025 and 12 dated events from June to September 2025.
 
 - **Drift checks (pre-registered in `experiment_design/contamination_rule_v4_ee79.md`, §4).** The 10
   fixed prompts × 3 repeats are run against the 14 Nov baseline before the launch, at least once during
