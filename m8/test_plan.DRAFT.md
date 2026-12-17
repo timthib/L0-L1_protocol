@@ -1,4 +1,4 @@
-<!-- DRAFT: not for hashing. Rendered 2026-12-17T16:18Z. Unfilled: L_RQ4, L_SEARCH, N_RUNS, R, RUN_GATE, SD_RUN_OVER_SQRT_R -->
+<!-- DRAFT: not for hashing. Rendered 2026-12-17T16:25Z. Unfilled: L_RQ4, L_SEARCH, N_RUNS, R, RUN_GATE, SD_RUN_OVER_SQRT_R -->
 
 # Test plan (M8), version 1
 
@@ -17,8 +17,8 @@ decision or a record still missing; the renderer refuses to produce the final pl
 
 | Item | Value |
 | --- | --- |
-| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 18 Dec 2026 (T2), 2026-12-18T00:18+08:00 |
-| Methodology | `methodology.md` at commit `3409e3a637db5036c21e8ff9c6e5a96750996ec6`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
+| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 18 Dec 2026 (T2), 2026-12-18T00:25+08:00 |
+| Methodology | `methodology.md` at commit `acbc79125ab190f1a1f2c51bad8a0b54c0efae56`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
 | Planned search start | 2026-12-18T12:00:00+08:00 |
 | All work ends | 24 Dec 2026, 00:00 CST: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7). |
 | Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback). Methodology, "Deviations recorded before the hash". |
@@ -189,22 +189,30 @@ powered for seed noise.
 **Signal.** The reading is that a null RQ1 is expected and B.7 leads the paper. This is recorded here,
 before D0.
 
-**Expected outcomes, stated before the search.** At σ_Δ = 0.1329. The sign-flip and "no gain"
-columns use a normal approximation (standard error ≈ 0.057). "Settled" is the full RQ1 rule of
-section 9, from a simulation with normal noise.
+**Expected outcomes, stated before the search.** All columns are simulated on the per-run pilot data
+(`python -m m8.power_sim --summary pilot/pilot_summary.json --draws 10000`, seed 20261218, 10,000
+bootstrap draws; Monte Carlo standard error at most 0.5 points). The noise is resampled from the
+pilot's d(r, c) at S = 3 (σ_Δ = 0.1329; within-cluster run SD 0.270; between-cluster SD
+0.055 after removing the pilot's run noise). Runs are shared within a fold, as in the search. Each
+column applies the full rule of section 9 and the D-5 readings. R = 8, S = 3, 3 folds × 5 clusters:
 
 | True mean D | Sign-flip passes | Settled | No gain ≥ δ | Unresolved |
 | --- | --- | --- | --- | --- |
-| 0 | 5% | below 5% | 18–28% | about 70–75% |
-| δ = 0.049 | about 21% | lower | about 5% | about 75% |
-| 0.144 (the MDE) | about 80% | about 65% | about 0 | about 35% |
-| about 0.17 | | about 80% | about 0 | |
+| 0 | 13% | 1% | 23% | 76% |
+| δ = 0.049 | 54% | 12% | 3% | 85% |
+| 0.144 (the MDE) | 98% | 85% | < 1% | 15% |
+| 0.170 | 99% | 93% | 0% | 7% |
+
+Under the fallback (2 folds × 5 clusters, G = 10): settled 1%, 11%, 71% and 83% at the same four
+effects; sign-flip 14%, 46%, 94% and 97%.
+
+At a true mean of 0 the sign-flip alone passes 13% of the time, not 5%: the runs are shared across a
+fold's clusters, so those clusters are correlated. The full "settled" rule (sign-flip, two-level
+interval and all fold means positive) passes 1% of the time at 0. The test itself is unchanged.
 
 The one-sided 95% upper bound U is expected to sit about 0.094 above the observed mean. With a mean
 near 0, the design rules out gains above about 10% in MASE, not 5%. Raising R from 8 to 12 would add
 about 5 points of power: the limit is the 15 clusters.
-
-> OPEN Q-M8-POWER (Claude, before the hash): re-run the "settled" simulation on the per-run pilot data in the pilot summary on the server, and replace the "Settled" column with its result and the sentence "simulated on the per-run pilot data".
 
 **Schedule (D-7).**
 - **Order.** The search runs fold by fold: fold 1's L0 and no-feedback runs first, each independent

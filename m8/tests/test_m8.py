@@ -65,8 +65,13 @@ def test_render_refuses_while_open_questions_remain(tmp_path):
     vals = render.build_values(passing(s=4, sd_run=0.1), s_confirmed=4, confirmed_by="Tim",
                                confirmed_at="2026-12-05T09:00", search_start=START_5DEC,
                                env_lock=env)
+    with_open = render.TEMPLATE.read_text() + "\n> OPEN Q-TEST (test): an unsettled line.\n"
     with pytest.raises(render.RenderError, match="open question"):
-        render.render(render.TEMPLATE.read_text(), vals, draft=False)
+        render.render(with_open, vals, draft=False)
+
+
+def test_template_has_no_open_question_left():
+    assert not [l for l in render.TEMPLATE.read_text().splitlines() if l.startswith("> OPEN")]
 
 
 def test_render_requires_tim_and_matching_s():
@@ -512,7 +517,8 @@ def test_render_under_d2_states_the_waiver(tmp_path):
     assert vals["OUTER_I"] == "5" and vals["L_SEARCH"] == "25920" and vals["L1_PER_RUN"] == "360"  # D-4
     assert vals["B_RUN_TOKENS"] == "22420000" and vals["B_RUN_CPU"] == "470160"
     with pytest.raises(render.RenderError, match="open question"):
-        render.render(render.TEMPLATE.read_text(), vals, draft=False)
+        render.render(render.TEMPLATE.read_text() + "\n> OPEN Q-TEST (test): unsettled.\n", vals,
+                      draft=False)
     settled = "\n".join(l for l in render.TEMPLATE.read_text().splitlines() if not l.startswith("> OPEN "))
     text = render.render(settled, vals, draft=False)
     assert "{{" not in text and "19 Dec" not in text.replace("moved from 19 Dec", "")
