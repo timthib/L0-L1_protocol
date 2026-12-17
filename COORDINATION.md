@@ -6,7 +6,7 @@
 
 | | Claude (cloud sessions and their sub-agents) | Grok (Cursor agent on nics) | Tim |
 | --- | --- | --- | --- |
-| Can reach | GitHub repo only. No server, no `/share`, no snapshot, no GPUs, no API keys | The server, **only when the Cursor session runs on nics**: the snapshot, the conda env, the API | Everything; decides |
+| Can reach | GitHub repo only. No server, no `/share`, no snapshot, no GPUs, no API keys | The server `eva3-timotheethibault` (8 × RTX 3090, 128 cores, 238 GB): the snapshot, the conda env, the API. Its repo checkout at `$ROOT/repo` is the 29 Nov `main` (`3095ce5`); Grok fetches the integration branch before G1 | Everything; decides; validates the plan |
 | Writes code | Yes | Only emergency fixes after launch, logged as deviations | — |
 | Runs things | Unit tests, synthetic registries, scripts on committed data | Tiny run, search, freezes, test phase, D0 batch, analysis on real data | Opens D0 |
 | Spends API money | Never | Yes, within the $1,100 ceiling | Approves |
@@ -18,7 +18,7 @@
 | `experiment/` (runner) | Claude edits until the launch lock (A6). After it, only Grok, and only as a logged deviation. Claude never touches it after launch. |
 | `m8/` tooling vs `m8/test_plan.md` and `m8/test_plan.lock.json` | Claude owns the tooling and the template. Grok produces the rendered plan and the lock on the server (A5), and nobody edits them afterwards. |
 | `testphase/` (M11) | Claude writes and tests it on synthetic data. Grok runs the rehearsals and the real runs. Claude never runs anything real. |
-| `COORDINATION.md` | Claude owns the task table. Both append to section 5 (messages); neither edits the other's lines. |
+| `COORDINATION.md` | Claude owns the task table. Both append to section 7 (messages); neither edits the other's lines. |
 | `data/` | Nobody. Never run `data/tests/test_snapshot.py`; if `data/spec/windows.json` or `data/data_report.md` show as modified, `git checkout --` them. |
 
 ## 2. Branches: one integration line, no parallel edits of the same file
@@ -38,16 +38,17 @@ The critical path is **C1 + C2 + G-batch + T1 → C5 → F0 → T2 → G6 → G7
 | **C2** | Fold-priority scheduling (D-7): independent-sampling runs of fold f outrank L0 and no-feedback runs of fold f+1 (priority queue on fold, then arm); per-fold "fold done" marker; tests | Claude sub-agent 2 | `experiment/runner.py`, `experiment/search.py`, `experiment/tests/` | — | now | 18 Dec 06:00 |
 | **C3** | Power re-simulation script for the full "settled" rule, from the pilot summary's per-run data (closes `> OPEN Q-M8-POWER`) | Claude sub-agent 3 | `m8/power_sim.py`, `m8/tests/test_power_sim.py` | script: —; run: G5 | now | 18 Dec 08:00 (run) |
 | **C4** | M11 (`testphase/`): freeze and retrieval check (M10), the test-phase runner per the plan's section 10 contract, one D0 batch, synthetic tests, and two rehearsal entry points | Claude sub-agent 4 | `testphase/` only | — | now | 19 Dec 20:00 |
-| **G1** | Tiny run, CPU-only: `PYTHONPATH=. $PY -m experiment.runner --tiny 2>&1 \| tee $ROOT/m9-tiny.log`; post `scoring_mean` (section 5) | Grok | none (post numbers) | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
-| **G2** | Post `free -g` and `nproc` | Grok | none | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
-| **G3** | Env lock as the harness user: `$PY -m m8.env_lock write`; commit `experiment_design/arf_env.lock` on `grok/env-lock` | Grok | `experiment_design/arf_env.lock` | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
-| **G4** | Egress probe on the launch machine: `setup/probes/07_sandbox_checks.sh`; post the RESULT line | Grok | none | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
-| **G5** | Commit a copy of `$ROOT/m7-runs/pilot_summary.json` as `pilot/pilot_summary.json` on `grok/pilot-summary` | Grok | `pilot/pilot_summary.json` | — | now | 18 Dec 06:00 — **blocked: needs a session on nics** |
-| **T1** | Cutoff probe record: date, question, result, file (closes `> OPEN Q-M8-PROBE`) | Tim | — | — | now | 18 Dec 08:00 |
+| **G1** | Tiny run, CPU-only: `PYTHONPATH=. $PY -m experiment.runner --tiny 2>&1 \| tee $ROOT/m9-tiny.log`; post `scoring_mean` (section 5) | Grok | none (post numbers) | — | now | 18 Dec 06:00 |
+| **G2** | Post `free -g` and `nproc` | Grok | none | — | now | **done**: 128 cores, 237 GB free → P = 49 |
+| **G3** | Env lock as the harness user: `$PY -m m8.env_lock write`; commit `experiment_design/arf_env.lock` on `grok/env-lock` | Grok | `experiment_design/arf_env.lock` | — | now | 18 Dec 06:00 |
+| **G4** | Egress probe on the launch machine: `setup/probes/07_sandbox_checks.sh`; post the RESULT line | Grok | none | — | now | 18 Dec 06:00 |
+| **G5** | Commit a copy of `$ROOT/m7-runs/pilot_summary.json` as `pilot/pilot_summary.json` on `grok/pilot-summary` | Grok | `pilot/pilot_summary.json` | — | now | 18 Dec 06:00 |
+| **G4b** | Drift checks (contamination rule v4, §4: 10 prompts × 3 repeats against the 14 Nov baseline, with the server's `drift.py`): before launch, once during the search (about 21 Dec), and after the last test-phase L1 run, before the D0 batch. Post EM, NED and the model ids | Grok | none (post results) | — | now (first one) | 18 Dec 11:30; 21 Dec; 23 Dec |
+| **T1** | Choose the wording that closes `> OPEN Q-M8-PROBE` (section 6 gives the two options) | Tim | — | — | now | 18 Dec 08:00 |
 | **C5** | Integrate: merge `grok/*`; run C3 on the committed pilot summary; fill the two OPEN lines; set `--score-parallel` from G2 and check the fit with G1 (≤ 100 h); re-render the draft; write the exact A5 command in section 4 | Claude orchestrator | `m8/test_plan.template.md`, `m8/test_plan.DRAFT.md`, `m8/TEST_PLAN_EXPLAINED.md`, `COORDINATION.md` | C1, C2, C3, G1–G5, T1 | after those | 18 Dec 09:00 |
 | **F0** | Code freeze: Tim merges integration → `main` (one PR) | Tim | — | C5 | 18 Dec 09:00 | 18 Dec 10:00 |
 | **T2** | Tim reads `m8/test_plan.DRAFT.md` and validates | Tim | — | C5 | 18 Dec 09:00 | 18 Dec 10:30 |
-| **G6** | A5: final render with `--waiver D-2` on `main`, `hash_plan lock`, tags `methodology-v1` and `test-plan-v1`, push the tags, hash in two places off the server | Grok | `m8/test_plan.md`, `m8/test_plan.lock.json` | F0, T2, G3 | 18 Dec 10:30 | 18 Dec 11:30 |
+| **G6** | A5: final render with `--waiver D-2` on `main` (after G4b's first check passes), `hash_plan lock`, tags `methodology-v1` and `test-plan-v1`, push the tags, hash in two places off the server | Grok | `m8/test_plan.md`, `m8/test_plan.lock.json` | F0, T2, G3 | 18 Dec 10:30 | 18 Dec 11:30 |
 | **G7** | A6: launch, CPU-only, `--score-parallel P` | Grok | run root on the server | G6 | 18 Dec 12:00 | — |
 | **G8** | Monitor; daily copies off the server; per-fold freeze and retrieval check (C4 tool) as each fold ends | Grok | server | G7, C4 | 18 Dec | 23 Dec |
 | **G9** | M11 rehearsals (T_eval with D1_score as stand-in; synthetic fake D0); write the test-phase lock; copy its hash off the server | Grok | `testphase.lock.json` | C4 | 19 Dec 20:00 | 20 Dec, before fold 1's test runs |
@@ -56,14 +57,33 @@ The critical path is **C1 + C2 + G-batch + T1 → C5 → F0 → T2 → G6 → G7
 | **G11** | One D0 batch; pinned analysis (`python -m analysis`); method cards; copy everything off | Grok; Tim opens D0 | server | G10 | 23 Dec | 23 Dec 23:59 |
 | **C6** | Writing support from the copied analysis output | Claude | `paper/` | G11 | 26 Dec | ICML deadline |
 
-## 4. Final commands (C5 fills this in)
+## 4. Sizing at P = 49 (G2) and the fit (C5 completes it with G1's k)
+
+Scoring hours = (25,920 search + ≈ 4,000 RQ4 + ≈ 6,200 test) L1 runs × 401 s × k ÷ 49. The API side is about 56 h.
+
+| k (scored models per L1 run, from G1's `scoring_mean`) | Hours | Fits the ≈ 100 h target |
+| --- | --- | --- |
+| 1.0 | ≈ 82 | yes |
+| 1.2 | ≈ 98 | just |
+| 1.5 | ≈ 123 | no: stop and tell Tim |
+
+## 5. Final commands (C5 fills this in)
 
 To be written by C5: the exact A5 render command, with `--score-parallel`, `--inner-wall-s` and `--score-wall-s` from G1 and G2, and the timing source.
 
-## 5. Messages (append only, newest last)
+## 6. T1: closing `> OPEN Q-M8-PROBE` (Tim chooses)
+
+The 14 Nov record (`experiment_design/contamination_rule_v4_ee79.md`, §5 and its log) is a **memorisation probe**: recognition and value-continuation on excerpts ending 31 Dec 2024. It does not test the training cutoff (knowledge of events after May 2025). Two honest wordings:
+
+- **Option A (no new calls).** "No dedicated cutoff probe was run. The seal rests on DeepSeek's stated cutoff (approximately May 2025). A memorisation probe on 14 Nov 2026 (`experiment_design/contamination_rule_v4_ee79.md`, §5; logs in `probe_logs/` on the server) checked the series, not the cutoff; it removed the flagged clusters before the bank was locked."
+- **Option B (a few cents, Grok runs it before A5).** Add a short cutoff probe: questions on dated public events from June to September 2025, at temperature 0. Cite its date, questions, answers and file. Its result is recorded as it comes, and it cannot change the design.
+
+## 7. Messages (append only, newest last)
 
 - 17 Dec, Claude: A1, A1b and A2 done on `claude/m8-test-plan-review` (latest `7046029`). `main` has up to `7fbf243` (PR #21).
 - 17 Dec, Claude: found that the runner queues independent-sampling runs behind every later fold's L0 runs, so folds do not finish in order. C2 fixes it before launch.
 - 18 Dec, Claude: plan above. Grok can start G1–G5 now; Tim T1.
 - 18 Dec, Tim/Cursor: `ssh nics` timed out from the Cursor machine, and `/share/timotheethibault-local/l0l1` is not on it. G1–G5 are blocked until someone has a shell on nics.
 - 18 Dec, Claude: added `m8/server_prelaunch.sh`, which does G1–G5 in one pass on nics as the harness user. It needs a checkout of the integration branch. It pushes `grok/prelaunch` (env lock and pilot-summary copy) and prints the line to paste here. Every hour G1–G5 slip past 06:00 comes out of the 12:00 launch.
+- 18 Dec, Grok (via Tim): on `eva3-timotheethibault` now. G2 done: 128 cores, 238 GB, 237 GB free, so P = 49. `$ROOT/repo` is at `3095ce5` (29 Nov `main`); Grok will fetch the integration branch. `pilot_summary.json` is on disk (5 Dec, 1.8 MB). G1, G3, G4 and G5 can run now. Grok cannot write code or supply the probe citation.
+- 18 Dec, Claude: the 14 Nov probe is a memorisation probe, not a cutoff probe; see section 6 for Tim's choice. Added G4b: drift checks pre-registered in contamination rule v4 §4 (before launch, during, after), now also in plan section 5. `m8/server_prelaunch.sh` does G1, G3, G4 and G5 in one pass (G2 is done).

@@ -24,7 +24,7 @@ You are the **orchestrator** for the pre-launch work of a sealed forecasting stu
   - hash or lock the plan: `m8.hash_plan lock` is Grok's step G6, on the server;
   - change `methodology.md` or the plan's decisions. They are Tim's.
 
-  If a task seems to need a decision, write it in `COORDINATION.md`, section 5, and stop that task.
+  If a task seems to need a decision, write it in `COORDINATION.md`, section 7, and stop that task.
 - **Time.** Times are CST. The critical path must be done by **18 Dec 2026, 09:00 CST**, for the launch at 12:00.
 
 ## What to run now, in parallel: four sub-agents
@@ -76,15 +76,15 @@ Sub-agents do not edit `COORDINATION.md`. You do.
    - `python -m pytest -q m8/tests experiment/tests testphase`
    - `L0L1_SYNTHETIC_ROOT=<scratch> python -m pytest -q analysis/tests`
 
-   Then merge into `claude/m8-test-plan-review`, push, and update the task rows and section 5.
+   Then merge into `claude/m8-test-plan-review`, push, and update the task rows and section 7.
 2. **C5, integration.** It depends on Grok's G1–G5 and Tim's T1.
-   - **Check what's there.** Fetch, and look for the `grok/*` branches and the numbers in section 5. For anything missing, post a precise one-line request in section 5, report it to Tim, and stop; do not guess.
+   - **Check what's there.** Fetch, and look for the `grok/*` branches and the numbers in section 7. For anything missing, post a precise one-line request in section 7, report it to Tim, and stop; do not guess.
    - **When everything is present:**
      - Merge `grok/prelaunch` (made by `m8/server_prelaunch.sh`), or `grok/env-lock` and `grok/pilot-summary` if Grok used separate branches, after the path check.
      - Run C3 on `pilot/pilot_summary.json`.
-     - Replace the two `> OPEN` lines in the template: Q-M8-POWER with the simulated numbers, and Q-M8-PROBE with Tim's record, word for word.
-     - Compute P = min(70, (free GB − 40) ÷ 4), and check the fit with the formula in `m8/TEST_PLAN_EXPLAINED.md`, section 0: (25,920 + 4,000 + 6,200) × measured scoring time ÷ P must be at most about 100 h. If it is not, stop and tell Tim; do not change I, R or S.
-     - Re-render `m8/test_plan.DRAFT.md`, and write the exact A5 command in `COORDINATION.md`, section 4.
+     - Replace the two `> OPEN` lines in the template: Q-M8-POWER with the simulated numbers, and Q-M8-PROBE with the option Tim chose in `COORDINATION.md` section 6, word for word.
+     - Use P = 49 (G2: 237 GB free, 128 cores; P = min(70, (free GB − 40) ÷ 4)), and check the fit with the formula in `m8/TEST_PLAN_EXPLAINED.md`, section 0: (25,920 + 4,000 + 6,200) × measured scoring time ÷ P must be at most about 100 h. If it is not, stop and tell Tim; do not change I, R or S.
+     - Re-render `m8/test_plan.DRAFT.md`, and write the exact A5 command in `COORDINATION.md`, section 5.
    - **Hand over.** Open the integration → `main` pull request, and tell Tim it is ready for F0 (merge) and T2 (validation).
 3. **Stop there.** Steps G6 onward belong to Grok and Tim. Your final report to Tim:
    - what is merged;

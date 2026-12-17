@@ -7,7 +7,7 @@
 #
 #   bash m8/server_prelaunch.sh
 #
-# At the end it prints a block to paste into COORDINATION.md, section 5, and pushes the env lock
+# At the end it prints a block to paste into COORDINATION.md, section 7, and pushes the env lock
 # and the pilot-summary copy on branch grok/prelaunch.
 set -euo pipefail
 
@@ -57,6 +57,6 @@ git push -u origin grok/prelaunch
 
 cat <<EOF
 
-==== paste into COORDINATION.md, section 5 ====
+==== paste into COORDINATION.md, section 7 ====
 - $(date '+%d %b %H:%M') CST, server: G1 tiny run runs_done=$RUNS_DONE, scoring_mean=$SCORING. G2 nproc=$NPROC, available memory ${FREE_GB} GB. G3 env lock committed on grok/prelaunch. G4 ${PROBE:-no RESULT line}. G5 pilot/pilot_summary.json SHA-256 $PILOT_SHA on grok/prelaunch.
 EOF

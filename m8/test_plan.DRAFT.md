@@ -1,4 +1,4 @@
-<!-- DRAFT: not for hashing. Rendered 2026-12-17T15:22Z. Unfilled: ENV_LOCK_PATH, ENV_LOCK_SHA256 -->
+<!-- DRAFT: not for hashing. Rendered 2026-12-17T15:38Z. Unfilled: ENV_LOCK_PATH, ENV_LOCK_SHA256 -->
 
 # Test plan (M8), version 1
 
@@ -18,7 +18,7 @@ decision or a record still missing; the renderer refuses to produce the final pl
 | Item | Value |
 | --- | --- |
 | Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 17 Dec 2026 (to confirm at validation), 2026-12-17 |
-| Methodology | `methodology.md` at commit `7fbf243539b875fee693471f48e5d92bc890282f`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
+| Methodology | `methodology.md` at commit `919152039829b7a0cd36c876f63fd61814668a8f`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
 | Planned search start | 2026-12-18T12:00:00+08:00 |
 | All work ends | 24 Dec 2026, 00:00 CST: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7). |
 | Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback). Methodology, "Deviations recorded before the hash". |
@@ -133,6 +133,11 @@ I = 5 and S = 3 that is 360 L1 runs, so B_run = 22420000 tokens,
 
 > OPEN Q-M8-PROBE (Tim): cite the cutoff probe already run: its date, what it asked, its result, and the file where it is recorded. Replace this line with that sentence.
 
+- **Drift checks (pre-registered in `experiment_design/contamination_rule_v4_ee79.md`, §4).** The 10
+  fixed prompts × 3 repeats are run against the 14 Nov baseline before the launch, at least once during
+  the search, and after the test phase's last L1 run, before the D0 batch. Drift is flagged under that
+  rule's thresholds, or if any call returns a model other than `deepseek-v4-flash-0731`. If drift is
+  flagged, results after the last passing check are a separate model condition and are not pooled.
 - No browsing and no search tools. The agent user's only network route is the Model Studio endpoint
   (M1: `firewall_apply_ok uid=999`, `sandbox_checks=PASS`). The M1 sandbox probe is re-run on the
   launch machine before the search, and its output is kept with the launch lock.
@@ -214,8 +219,8 @@ about 5 points of power: the limit is the 15 clusters.
   paper reports the cut. A cut inside a fold is not allowed: it would fall on independent sampling,
   which runs last.
 - **Throughput.** 35 L1 inner loops at once (the API limit measured in M1). Scoring runs in its own
-  pool, outside those 35 (48 at once), sized from the machine's memory at 4 GB per
-  job. Per-run times: planning values from M6 (B.6); replaced before the hash by the tiny run's scoring_mean and the scoring pool set from free -g.
+  pool, outside those 35 (49 at once), sized from the machine's memory at 4 GB per
+  job. Per-run times: planning values from M6 (B.6); replaced before the hash by the tiny run's scoring_mean.
 
 ## 7. How a framework is scored
 

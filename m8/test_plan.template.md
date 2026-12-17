@@ -131,6 +131,11 @@ I = {{OUTER_I}} and S = {{S}} that is {{L1_PER_RUN}} L1 runs, so B_run = {{B_RUN
 
 > OPEN Q-M8-PROBE (Tim): cite the cutoff probe already run: its date, what it asked, its result, and the file where it is recorded. Replace this line with that sentence.
 
+- **Drift checks (pre-registered in `experiment_design/contamination_rule_v4_ee79.md`, §4).** The 10
+  fixed prompts × 3 repeats are run against the 14 Nov baseline before the launch, at least once during
+  the search, and after the test phase's last L1 run, before the D0 batch. Drift is flagged under that
+  rule's thresholds, or if any call returns a model other than `deepseek-v4-flash-0731`. If drift is
+  flagged, results after the last passing check are a separate model condition and are not pooled.
 - No browsing and no search tools. The agent user's only network route is the Model Studio endpoint
   (M1: `firewall_apply_ok uid=999`, `sandbox_checks=PASS`). The M1 sandbox probe is re-run on the
   launch machine before the search, and its output is kept with the launch lock.
