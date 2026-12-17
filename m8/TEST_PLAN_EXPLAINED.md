@@ -23,6 +23,7 @@ Status: no lock file is on any branch. Items marked **[Tim]** still need a decis
 - **D-6, CPU-only, confirmed.** It adds no cost and no hardware.
 - No cutoff probe: it was already done.
 - The hand-over rule stays "best of all iterations".
+- D-7 accepted: fold by fold, with fold 3 dropped whole if its search is late.
 
 ---
 
@@ -48,7 +49,7 @@ Status: no lock file is on any branch. Items marked **[Tim]** still need a decis
 
 **Rule.** Keep I = 7 if the estimate with the measured k and P is at most about 100 h, which leaves about a day of margin. Otherwise set I = 5, the minimum that still gives RQ4 its five points (at iterations 1–5). Decide before the hash. After it, I cannot change.
 
-**[D-7, proposed] Run fold by fold, with a pre-registered fallback.**
+**D-7, accepted (Tim, 17 Dec): run fold by fold, with a pre-registered fallback.**
 - **Order.** Run fold 1's 24 search runs first: L0 and no-feedback, then IS as each paired L0 run ends. Start fold 2's L0 runs while fold 1's IS runs finish. Then fold 3. Freeze each fold once its runs end.
 - **Early test runs.** Start each frozen fold's test-phase L1 runs at once. They see only D1_train and D1_eval.
 - **D0 stays one batch.** All D0 scoring still happens in one sealed batch, after the last fold. No D0 number exists earlier.
@@ -79,7 +80,7 @@ If the search has already started on the server, the hash exists there and this 
 | Seeds | 1000·fold + 100·run + k; the three arms of a run share them; HW-1 uses 9001–9003; GBM uses 0 | draft plan |
 | LLM | `deepseek-v4-flash-0731`, Model Studio Singapore, temperature 0.7, for L0 and L1 in every arm | B.1 |
 | Hardware | CPU only for the search and the test phase; GPUs hidden; `--score-parallel` set from the server's memory | **D-6**, confirmed 17 Dec |
-| Schedule | Fold by fold; everything done by 24 Dec 00:00 CST; fold 3 dropped whole if its search cannot finish by 22 Dec 12:00 | **[D-7, proposed]** |
+| Schedule | Fold by fold; everything done by 24 Dec 00:00 CST; fold 3 dropped whole if its search cannot finish by 22 Dec 12:00 | **D-7**, accepted 17 Dec |
 | Caps per L1 run | 62,000 tokens; 1,306 CPU core-s; GPU 0 under D-6 (otherwise 72 GPU-s); 2 cores, 4 GB; 30 tool calls per iteration; 10 min per fit; hang guard 380.218 s | B.6 |
 | B_run | At I = 7: 480 L1 runs (7·4·3·5 + 4·3·5) → 29,860,000 tokens (with 100k L0 tokens) and 626,880 CPU core-s. At I = 5: 360 L1 runs → 22,420,000 tokens and 470,160 CPU core-s | B.6 formula, D-4 |
 | IS stopping rule | Stop when spend reaches the paired L0 run's spend on any one resource, or B_run. This is the equal-cost comparison, so no framework cap. The runner's 60-batch stop (240 frameworks) is only a runaway guard that B_run reaches first; if it ever binds, log it as a deviation. IS starts only after its paired L0 run ends, so L0 runs are scheduled first. | B.1, runner |
@@ -286,7 +287,7 @@ M11 produces J₀ and opens D0 once. It exists only as prose today.
 - ☑ No new cutoff probe (one was already done).
 - ☑ "Best of all iterations" kept as the hand-over rule.
 - ☐ Read `scoring_mean` from the tiny run and `free -g` on the server, then fix I = 7 or I = 5 and `--score-parallel` (section 0).
-- ☐ D-7: fold-by-fold schedule, with fold 3 dropped whole if its search cannot finish by 22 Dec 12:00.
+- ☑ D-7: fold-by-fold schedule, with fold 3 dropped whole if its search cannot finish by 22 Dec 12:00.
 - ☐ Hand-over diagnostics descriptive and method cards exploratory (as proposed).
 
 **Methodology and plan text**
