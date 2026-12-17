@@ -33,7 +33,7 @@
 | --- | --- | --- | --- |
 | A1 | Deviations D-3 to D-7 in `methodology.md` | Claude | done (`db1e025`) |
 | A1b | Template with every decision; DRAFT rendered; I = 5, 24 Dec in tooling; runner I = 5 and CPU-only by default | Claude | done (`db1e025`) |
-| A2 | Analysis code: D-5 readings, two-level U, B.7 (2) intervals and N − D, intervals for π and G, RQ4 contrast, failure sensitivities, hand-over diagnostics, G = 10 | Claude | to do |
+| A2 | Analysis code: D-5 readings, two-level U, B.7 (2) intervals and N − D, intervals for π and G, RQ4 contrast, failure sensitivities, hand-over diagnostics, G = 10 | Claude | done (see the commit after `7fbf243`); 30 analysis tests pass |
 | A3 | Hash checks: `windows.json` recorded value and no blocked task; manifest verified against the server file; env lock required in lock and verify; git-tracked tree hashes | Claude (code) | to do |
 | A4a | Tiny run, CPU-only: `PYTHONPATH=. $PY -m experiment.runner --tiny 2>&1 \| tee $ROOT/m9-tiny.log`; report `scoring_mean` from `$ROOT/m9-tiny/tiny_summary.json` here | Cursor | to do |
 | A4b | Report `free -g` and `nproc` here; Claude sets `--score-parallel` from them | Cursor | to do |
@@ -52,3 +52,4 @@
 Append dated one-line notes here (newest last). Numbers from the server go here first.
 
 - 17 Dec, Claude: integration branch is `claude/m8-test-plan-review` at `db1e025` or later. Waiting for A4a, A4b and A4g.
+- 17 Dec, Claude: A2 done. `analysis/` changed, so its tree hash in the plan changed; the DRAFT is re-rendered. The analysis tests now run off the server too: set `L0L1_SYNTHETIC_ROOT` to any writable directory, or leave it unset on nics to use the private disk. Next for Claude: A3 (hash checks), then B2 (M11).

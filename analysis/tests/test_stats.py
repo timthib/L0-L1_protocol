@@ -112,10 +112,13 @@ class HolmTests(unittest.TestCase):
     def test_a_family_of_one_is_unchanged(self):
         self.assertEqual(holm([0.2]), [0.2])
 
-    def test_readings(self):
-        self.assertEqual(b7_reading(True, 1.0), "claim")
-        self.assertEqual(b7_reading(False, DELTA / 2), "rules_out_delta")
-        self.assertEqual(b7_reading(False, DELTA + 1), "unresolved")
+    def test_readings_follow_d5(self):
+        # "claim" needs RQ1 settled; a sign-flip that passes alone is not enough (D-5).
+        self.assertEqual(b7_reading(True, 1.0, 1.0), "claim")
+        # "rules out delta" needs both upper bounds below delta.
+        self.assertEqual(b7_reading(False, DELTA / 2, DELTA / 2), "rules_out_delta")
+        self.assertEqual(b7_reading(False, DELTA / 2, DELTA + 0.01), "unresolved")
+        self.assertEqual(b7_reading(False, DELTA + 1, DELTA / 2), "unresolved")
         self.assertAlmostEqual(DELTA, math.log(1.05))
 
 
@@ -139,6 +142,10 @@ class DecisionTests(unittest.TestCase):
         self.assertTrue(result["folds_agree_in_sign"])
         self.assertFalse(result["settled"])
         self.assertGreater(result["ci95"][0], 0)
+        # D-5: a passing sign-flip that is not settled is not read as a claim.
+        self.assertNotEqual(result["reading"], "claim")
+        self.assertTrue(result["sign_flip_passes_but_not_settled"])
+        self.assertGreaterEqual(result["upper95_two_level"], result["upper95"] - 1e-12)
 
     def test_folds_that_disagree_in_sign_are_not_a_result(self):
         clusters = [f"c{index}" for index in range(15)]
@@ -201,3 +208,41 @@ class BootstrapSmoke(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FallbackAndSensitivityTests(unittest.TestCase):
+    def _comparison(self, folds):
+        clusters, by_run, d_by_cluster = [], {}, {}
+        for fold in folds:
+            members = [f"f{fold}c{index}" for index in range(5)]
+            clusters.extend(members)
+            by_run[fold] = [{cluster: 0.3 for cluster in members} for _ in range(4)]
+            d_by_cluster.update({cluster: 0.3 for cluster in members})
+        return Comparison("l0_vs_independent", clusters, d_by_cluster, by_run, {})
+
+    def test_ten_clusters_under_the_d7_fallback(self):
+        result = compare(self._comparison((1, 2)))
+        self.assertEqual(result["n_clusters"], 10)
+        self.assertEqual(result["sign_flips"], 1024)
+        self.assertEqual(result["sign_flip_p"], 1 / 1024)
+        self.assertEqual(result["n_folds"], 2)
+        self.assertTrue(result["settled"])
+        self.assertEqual(result["reading"], "claim")
+
+    def test_other_cluster_counts_are_refused(self):
+        comparison = self._comparison((1,))
+        with self.assertRaises(ValueError):
+            compare(comparison)
+
+    def test_failure_value_is_substituted_only_inside_the_block(self):
+        from analysis.stats import FAILURE_SENSITIVITIES, failure_value
+
+        self.assertEqual(checkpoint_score(True, 1.0), FAILURE_S)
+        for value in FAILURE_SENSITIVITIES:
+            with failure_value(value):
+                self.assertEqual(checkpoint_score(True, 1.0), value)
+                self.assertEqual(checkpoint_score(False, 0.25), 0.25)
+        self.assertEqual(checkpoint_score(True, 1.0), FAILURE_S)
+        self.assertAlmostEqual(FAILURE_SENSITIVITIES[0], -math.log(1.5))
+        self.assertAlmostEqual(FAILURE_SENSITIVITIES[1], -math.log(4.0))
+

@@ -1,4 +1,4 @@
-<!-- DRAFT: not for hashing. Rendered 2026-12-17T15:14Z. Unfilled: ENV_LOCK_PATH, ENV_LOCK_SHA256 -->
+<!-- DRAFT: not for hashing. Rendered 2026-12-17T15:22Z. Unfilled: ENV_LOCK_PATH, ENV_LOCK_SHA256 -->
 
 # Test plan (M8), version 1
 
@@ -18,7 +18,7 @@ decision or a record still missing; the renderer refuses to produce the final pl
 | Item | Value |
 | --- | --- |
 | Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 17 Dec 2026 (to confirm at validation), 2026-12-17 |
-| Methodology | `methodology.md` at commit `66db99f11d450f2d742af398abca123fe675b753`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
+| Methodology | `methodology.md` at commit `7fbf243539b875fee693471f48e5d92bc890282f`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
 | Planned search start | 2026-12-18T12:00:00+08:00 |
 | All work ends | 24 Dec 2026, 00:00 CST: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7). |
 | Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback). Methodology, "Deviations recorded before the hash". |
@@ -317,7 +317,7 @@ about 5 points of power: the limit is the 15 clusters.
   the pinned LLM at temperature 0 from a fixed prompt; plus counts from the registry (models per seed,
   families, T_1 reached, failed submits, tokens). Never shown to an agent, never used in a choice, and
   labelled exploratory in the paper.
-- Analysis code: `analysis/`, SHA-256 `5c0b0ad3ef6896d5842cf1b21c2c24d02c205605c086d0f0044ae7f00ec2e742`. Running this code is the analysis.
+- Analysis code: `analysis/`, SHA-256 `453494e586dd076e46a0b36b1fa5c8105f829bc54026baed23b0b0e63697ca21`. Running this code is the analysis.
 
 ## 10. Test phase (M11)
 

@@ -7,14 +7,18 @@ from pathlib import Path
 from analysis.clusters import all_clusters, load_groups
 from analysis.diagnostics import (
     ScoreIndex,
+    active_folds,
     b7_overstatement,
     diversity,
+    handover_diagnostics,
     j0_and_p,
     log_gap,
     rq2,
     rq3,
+    rq4_contrast,
     rq4_curves,
     run_differences,
+    tested_clusters,
 )
 from analysis.records import CheckpointRec, FrameworkRec, ReferenceRec, Study
 from analysis.registry_io import load_rows
@@ -24,11 +28,13 @@ from analysis.stats import (
     BOOTSTRAP_SEED,
     DELTA,
     FAILURE_S,
+    FAILURE_SENSITIVITIES,
     G,
     HOLM_FAMILY,
     Comparison,
     b7_reading,
     compare,
+    failure_value,
     holm,
     reading_text,
     sign_flip_p,
@@ -104,17 +110,15 @@ def _comparison(name: str, study: Study, index: ScoreIndex, left: str, right: st
     d_by_cluster, by_run, fold_of = run_differences(study, index, left, right)
     return Comparison(
         name=name,
-        clusters=all_clusters(study.groups),
+        clusters=tested_clusters(study),
         d_by_cluster=d_by_cluster,
         by_run=by_run,
         fold_of=fold_of,
     )
 
 
-def analyse(root: Path) -> dict:
-    study = load_study(root)
-    index = ScoreIndex(study)
-    j0, performance = j0_and_p(study, index)
+def _tests(study: Study, index: ScoreIndex) -> tuple[dict, dict]:
+    """RQ1 and the secondary comparison, with the B.7 (1) readings of methodology D-5."""
     primary_comparison = _comparison("l0_vs_independent", study, index, "l0", "independent")
     secondary_comparison = _comparison("l0_vs_no_feedback", study, index, "l0", "no_feedback")
     secondary_raw, _ = sign_flip_p(
@@ -123,15 +127,36 @@ def analyse(root: Path) -> dict:
     holm_p = holm([secondary_raw])[0]
     primary = compare(primary_comparison)
     secondary = compare(secondary_comparison, adjust=holm_p)
-    primary["reading"] = b7_reading(primary["sign_flip_rejects"], primary["upper95"])
     primary["reading_text"] = reading_text(primary["reading"], "independent sampling")
-    secondary["reading"] = b7_reading(secondary["sign_flip_rejects"], secondary["upper95"])
     secondary["reading_text"] = reading_text(secondary["reading"], "no-feedback")
     secondary["in_holm_family"] = True
     primary["in_holm_family"] = False
-    # The settled flag is the RQ1 rule. It is not a second claim about no-feedback.
-    secondary["settled"] = None
-    overstatement = b7_overstatement(study, index, primary["mean"])
+    return primary, secondary
+
+
+def analyse(root: Path) -> dict:
+    study = load_study(root)
+    return analyse_study(study)
+
+
+def analyse_study(study: Study) -> dict:
+    index = ScoreIndex(study)
+    folds = active_folds(study)
+    if folds not in ([1, 2, 3], [1, 2]):
+        raise ValueError(f"the analysis runs on folds 1-3, or 1-2 under the D-7 fallback; found {folds}")
+    j0, performance = j0_and_p(study, index)
+    primary, secondary = _tests(study, index)
+    overstatement = b7_overstatement(study, index, {"l0_vs_independent": primary["D"],
+                                                    "l0_vs_no_feedback": secondary["D"]})
+    sensitivities = {}
+    for value in FAILURE_SENSITIVITIES:
+        with failure_value(value):
+            p_sens, s_sens = _tests(study, ScoreIndex(study))
+        sensitivities[f"{value:.6f}"] = {
+            name: {key: result[key] for key in ("mean", "sign_flip_p", "settled", "upper95",
+                                                "upper95_two_level", "reading")}
+            for name, result in (("l0_vs_independent", p_sens), ("l0_vs_no_feedback", s_sens))
+        }
     return {
         "constants": {
             "alpha": ALPHA,
@@ -139,8 +164,12 @@ def analyse(root: Path) -> dict:
             "bootstrap_seed": BOOTSTRAP_SEED,
             "delta": DELTA,
             "failure_s": FAILURE_S,
-            "g": G,
-            "sign_flips": 2**G,
+            "failure_sensitivities": list(FAILURE_SENSITIVITIES),
+            "g": primary["n_clusters"],
+            "g_planned": G,
+            "folds": folds,
+            "d7_fold3_dropped": folds == [1, 2],
+            "sign_flips": primary["sign_flips"],
         },
         "j0": j0,
         "p": performance,
@@ -149,27 +178,28 @@ def analyse(root: Path) -> dict:
         "holm_family": list(HOLM_FAMILY),
         "rq1_settled": primary["settled"],
         "rq4": rq4_curves(study, index),
+        "rq4_contrast": rq4_contrast(study, index),
         "rq2": rq2(study, index),
         "rq3": rq3(study, index),
         "b7": {
             "delta": DELTA,
             "l0_vs_independent": {
-                "mean": primary["mean"],
-                "upper95": primary["upper95"],
-                "reading": primary["reading"],
-                "reading_text": primary["reading_text"],
+                key: primary[key] for key in ("mean", "upper95", "upper95_two_level", "smallest_gain_ruled_out",
+                                              "smallest_gain_ruled_out_two_level", "settled", "reading",
+                                              "reading_text", "sign_flip_passes_but_not_settled")
             },
             "l0_vs_no_feedback": {
-                "mean": secondary["mean"],
-                "upper95": secondary["upper95"],
-                "reading": secondary["reading"],
-                "reading_text": secondary["reading_text"],
+                key: secondary[key] for key in ("mean", "upper95", "upper95_two_level", "smallest_gain_ruled_out",
+                                                "smallest_gain_ruled_out_two_level", "settled", "reading",
+                                                "reading_text", "sign_flip_passes_but_not_settled")
             },
             **overstatement,
         },
+        "failure_sensitivity": sensitivities,
+        "handover": handover_diagnostics(study),
         "diversity": diversity(study),
         "log_gap": log_gap(study, index),
-        "gbm_s_d0": {task: study.references[task].s_d0 for task in all_clusters(study.groups)},
+        "gbm_s_d0": {task: study.references[task].s_d0 for task in tested_clusters(study)},
     }
 
 
@@ -187,6 +217,9 @@ def gate_summary(report: dict) -> dict:
         "primary_folds_agree": primary["folds_agree_in_sign"],
         "rq1_settled": report["rq1_settled"],
         "primary_reading": primary["reading"],
+        "primary_upper95": primary["upper95"],
+        "primary_upper95_two_level": primary["upper95_two_level"],
+        "n_clusters": primary["n_clusters"],
         "secondary_mean": secondary["mean"],
         "secondary_sign_flip_p": secondary["sign_flip_p"],
         "secondary_holm_p": secondary["holm_p"],
