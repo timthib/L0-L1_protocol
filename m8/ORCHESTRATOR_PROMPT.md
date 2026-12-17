@@ -100,9 +100,9 @@ Sub-agents never edit `COORDINATION.md`.
 
    Push, then update the rows and section 7.
 2. **C5, integration.** It needs Grok's G1, G3, G4, G4b, G4c and G5, and C3.
-   - **Check what's there.** Fetch, and read section 7 and the `grok/*` branches. If anything is missing, append one precise line per missing item to section 7, tell Tim, and stop. Do not wait in a loop.
+   - **Check what's there.** Fetch, and read section 7, the `grok/*` branches, and `SERVER_LOG.md` on them (Grok's append-only log; copy its lines into section 7 when you merge). If anything is missing, append one precise line per missing item to section 7, tell Tim, and stop. Do not wait in a loop.
    - **When everything is present:**
-     1. **Merge Grok's branches.** These are `grok/prelaunch` (from `m8/server_prelaunch.sh`) and `grok/cutoff-probe`, or the per-task `grok/*` branches if Grok used those. First check that each touches only its own files: `experiment_design/arf_env.lock`, `pilot/pilot_summary.json`, `m8/cutoff_probe_result.json`.
+     1. **Merge Grok's branches.** These are `grok/prelaunch` (from `m8/server_prelaunch.sh`) and `grok/cutoff-probe`, or the per-task `grok/*` branches if Grok used those. First check that each touches only its own files: `experiment_design/arf_env.lock`, `pilot/pilot_summary.json`, `m8/cutoff_probe_result.json`, `SERVER_LOG.md`.
      2. **Check the egress probe and the drift check.** G4 must read `RESULT sandbox_checks=PASS`. G4b must show no drift. If either fails, stop and tell Tim.
      3. **Cutoff probe.**
         - Review every answer in `m8/cutoff_probe_result.json` graded "incorrect" or "unknown" against its key. Correct only clear grading errors, such as a correct name the matcher missed, and list each correction.

@@ -18,7 +18,7 @@
 | `experiment/` (runner) | Claude edits until the launch lock (A6). After it, only Grok, and only as a logged deviation. Claude never touches it after launch. |
 | `m8/` tooling vs `m8/test_plan.md` and `m8/test_plan.lock.json` | Claude owns the tooling and the template. Grok produces the rendered plan and the lock on the server (A5), and nobody edits them afterwards. |
 | `testphase/` (M11) | Claude writes and tests it on synthetic data. Grok runs the rehearsals and the real runs. Claude never runs anything real. |
-| `COORDINATION.md` | Claude owns the task table. Both append to section 7 (messages); neither edits the other's lines. |
+| `COORDINATION.md` and `SERVER_LOG.md` | Claude owns `COORDINATION.md`. Grok never edits it: Grok writes its numbers and results in `SERVER_LOG.md` (append only, owned by Grok) on its `grok/*` branches, and Claude copies them into section 7 when it merges. |
 | `data/` | Nobody. Never run `data/tests/test_snapshot.py`; if `data/spec/windows.json` or `data/data_report.md` show as modified, `git checkout --` them. |
 
 ## 2. Branches: one integration line, no parallel edits of the same file
@@ -91,3 +91,4 @@ The 14 Nov record (`experiment_design/contamination_rule_v4_ee79.md`, §5) is a 
 - 18 Dec, Claude: the 14 Nov probe is a memorisation probe, not a cutoff probe; see section 6 for Tim's choice. Added G4b: drift checks pre-registered in contamination rule v4 §4 (before launch, during, after), now also in plan section 5. `m8/server_prelaunch.sh` does G1, G3, G4 and G5 in one pass (G2 is done).
 - 18 Dec, Claude: Option B chosen by Tim. Added `m8/cutoff_probe.py` and `m8/cutoff_probe_questions.json` (tests pass offline), and tasks T1 (key check) and G4c (run).
 - 18 Dec, Tim: all 18 keys in `m8/cutoff_probe_questions.json` checked, none changed; keys frozen. Grok: run G4c now.
+- 18 Dec, Claude: Grok's messages now go to `SERVER_LOG.md` on its `grok/*` branches (Grok owns that file). This avoids merge conflicts on this file.
