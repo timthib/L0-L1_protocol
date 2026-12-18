@@ -1,4 +1,4 @@
-<!-- DRAFT: not for hashing. Rendered 2026-12-17T16:25Z. Unfilled: L_RQ4, L_SEARCH, N_RUNS, R, RUN_GATE, SD_RUN_OVER_SQRT_R -->
+<!-- DRAFT: not for hashing. Rendered 2026-12-18T00:54Z -->
 
 # Test plan (M8), version 1
 
@@ -17,8 +17,8 @@ decision or a record still missing; the renderer refuses to produce the final pl
 
 | Item | Value |
 | --- | --- |
-| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 18 Dec 2026 (T2), 2026-12-18T00:25+08:00 |
-| Methodology | `methodology.md` at commit `acbc79125ab190f1a1f2c51bad8a0b54c0efae56`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
+| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 18 Dec 2026 (T2), 2026-12-18T08:54+08:00 |
+| Methodology | `methodology.md` at commit `394dff2aa68df1e462fd5526de752955917b7597`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
 | Planned search start | 2026-12-18T12:00:00+08:00 |
 | All work ends | 24 Dec 2026, 00:00 CST: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7). |
 | Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback). Methodology, "Deviations recorded before the hash". |
@@ -32,15 +32,15 @@ an arm. Each arm is repeated R times in each of 3 folds, because one search run 
 | --- | --- |
 | Arms | **L0 with feedback** (the method); **no-feedback** (same agent, scores removed: the mechanism control); **independent sampling** (fresh frameworks from the same prompt until L0's spend is reached: the primary comparator). ADAS is not run. |
 | Folds | 3 (section 2) |
-| R, runs per arm per fold | **{{R}}** |
+| R, runs per arm per fold | **8** |
 | S, seeds per evaluation | **3** |
 | I, outer iterations | **5**, all run, for L0 and no-feedback (D-4). Five is the minimum that gives RQ4 its five points. |
 | n, frameworks per iteration | 4 in every iteration, every arm (D-4) |
 | T_1, L1 inner iterations | chosen by L0, between 6 and 20 |
 | n_E, frameworks handed over to election | 4 |
-| Search runs, 3 arms × 3 folds × R | {{N_RUNS}} |
-| Search L1 runs, 9R × S × 5 × (n·I + n_E) | {{L_SEARCH}} |
-| RQ4 runs on T_eval during the search, planning value (4 extra frameworks per L0 or no-feedback run, × S × 5 tasks) | {{L_RQ4}} |
+| Search runs, 3 arms × 3 folds × R | 72 |
+| Search L1 runs, 9R × S × 5 × (n·I + n_E) | 25920 |
+| RQ4 runs on T_eval during the search, planning value (4 extra frameworks per L0 or no-feedback run, × S × 5 tasks) | 2880 |
 
 **Seeds.** Each run has its own seeds. The three arms of the same run share them, so the comparison
 inside a run is paired. Seed number k of run r in fold f is
@@ -169,16 +169,16 @@ is discarded. Its checkpoints were scored with each L1 run's final model, not th
 | Quantity | Value |
 | --- | --- |
 | Seeds measured | 101, 202, 303 (S = 3) |
-| σ_Δ, spread of the paired cluster differences | 0.1329 (95% interval about [0.13, 0.64] from 5 clusters) |
-| MDE = 0.65 × σ_Δ, smallest effect 15 clusters can detect | 0.0864 (about 0.09 to 0.41 over that interval) |
-| Gate threshold, MDE / 2 | 0.0432 |
-| SD_seed, one framework across seeds | 0.4717 |
-| SD_seed / √S, the seed gate as corrected by D-1 | 0.2723, so the seed gate **FAIL, waived as deviation D-2 (methodology), not a pass** |
-| SD_run | 0.1856 |
-| SD_run / √R at R = {{R}} | {{SD_RUN_OVER_SQRT_R}}, so the run gate **{{RUN_GATE}}** (measured at I = 10) |
-| Smallest R that passes the run gate | 19 |
+| σ_Δ, spread of the paired cluster differences | 0.2210 (95% interval about [0.13, 0.64] from 5 clusters) |
+| MDE = 0.65 × σ_Δ, smallest effect 15 clusters can detect | 0.1440 (about 0.09 to 0.41 over that interval) |
+| Gate threshold, MDE / 2 | 0.0720 |
+| SD_seed, one framework across seeds | 0.3200 |
+| SD_seed / √S, the seed gate as corrected by D-1 | 0.1848, so the seed gate **FAIL, waived as deviation D-2 (methodology), not a pass** |
+| SD_run | 0.2000 |
+| SD_run / √R at R = 8 | 0.0707, so the run gate **pass** (measured at I = 10) |
+| Smallest R that passes the run gate | 8 |
 | Largest R that finishes by 24 Dec 2026, 00:00 CST at S = 3 | 8 |
-| Signal reading | null_rq1_expected_b7_2_leads (spread between frameworks / spread across seeds = 0.654) |
+| Signal reading | null_rq1_expected_b7_2_leads (spread between frameworks / spread across seeds = 0.740) |
 
 **R, S, I.** R = 8, S = 3 and the temperature are fixed by D-2; I = 5 by D-4. The waiver covers the
 seed gate only, so the run gate must still pass at R = 8. None of them changes after this hash. What
@@ -189,11 +189,16 @@ powered for seed noise.
 **Signal.** The reading is that a null RQ1 is expected and B.7 leads the paper. This is recorded here,
 before D0.
 
+**Which pilot numbers are used.** The sizing above (σ_Δ, MDE, SD_seed, SD_run, the gates and the
+signal reading) is the 4 Dec pilot run, as in the M7 debrief and D-1, D-2 and D-4 (`m8/sizing_4dec.json`).
+The 5 Dec `pilot/pilot_summary.json` is used only for the per-run power simulation below. Power at δ
+and at the MDE is read against the sizing σ_Δ = 0.2210 (Tim, 18 Dec 2026).
+
 **Expected outcomes, stated before the search.** All columns are simulated on the per-run pilot data
 (`python -m m8.power_sim --summary pilot/pilot_summary.json --draws 10000`, seed 20261218, 10,000
 bootstrap draws; Monte Carlo standard error at most 0.5 points). The noise is resampled from the
-pilot's d(r, c) at S = 3 (σ_Δ = 0.1329; within-cluster run SD 0.270; between-cluster SD
-0.055 after removing the pilot's run noise). Runs are shared within a fold, as in the search. Each
+5 Dec pilot's d(r, c) at S = 3 (σ_Δ = 0.133 in that file; within-cluster run SD 0.270; between-cluster
+SD 0.055 after removing the pilot's run noise). Runs are shared within a fold, as in the search. Each
 column applies the full rule of section 9 and the D-5 readings. R = 8, S = 3, 3 folds × 5 clusters:
 
 | True mean D | Sign-flip passes | Settled | No gain ≥ δ | Unresolved |

@@ -187,11 +187,16 @@ powered for seed noise.
 **Signal.** The reading is that a null RQ1 is expected and B.7 leads the paper. This is recorded here,
 before D0.
 
+**Which pilot numbers are used.** The sizing above (σ_Δ, MDE, SD_seed, SD_run, the gates and the
+signal reading) is the 4 Dec pilot run, as in the M7 debrief and D-1, D-2 and D-4 (`m8/sizing_4dec.json`).
+The 5 Dec `pilot/pilot_summary.json` is used only for the per-run power simulation below. Power at δ
+and at the MDE is read against the sizing σ_Δ = {{SIGMA_DELTA}} (Tim, 18 Dec 2026).
+
 **Expected outcomes, stated before the search.** All columns are simulated on the per-run pilot data
 (`python -m m8.power_sim --summary pilot/pilot_summary.json --draws 10000`, seed 20261218, 10,000
 bootstrap draws; Monte Carlo standard error at most 0.5 points). The noise is resampled from the
-pilot's d(r, c) at S = 3 (σ_Δ = {{SIGMA_DELTA}}; within-cluster run SD 0.270; between-cluster SD
-0.055 after removing the pilot's run noise). Runs are shared within a fold, as in the search. Each
+5 Dec pilot's d(r, c) at S = 3 (σ_Δ = 0.133 in that file; within-cluster run SD 0.270; between-cluster
+SD 0.055 after removing the pilot's run noise). Runs are shared within a fold, as in the search. Each
 column applies the full rule of section 9 and the D-5 readings. R = 8, S = 3, 3 folds × 5 clusters:
 
 | True mean D | Sign-flip passes | Settled | No gain ≥ δ | Unresolved |

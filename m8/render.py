@@ -78,6 +78,29 @@ def _fmt(x: float, nd: int = 4) -> str:
     return f"{x:.{nd}f}"
 
 
+SIZING_KEYS = ("sigma_delta", "mde", "mde_half", "sd_seed", "sd_run", "sd_run_over_sqrt_r", "signal")
+
+
+def apply_sizing(summary: dict, sizing: dict) -> dict:
+    """Return a copy of `summary` whose sizing statistics come from `sizing` (a committed file).
+
+    The sizing file must name the same S and seeds as the summary. Only the keys in SIZING_KEYS
+    are replaced; per-run data are left as they are.
+    """
+    import copy
+    if sizing.get("s") != summary_s(summary) or list(sizing.get("seeds") or []) != list(summary_seeds(summary)):
+        raise RenderError("the sizing file's S and seeds differ from the summary's")
+    st = sizing.get("statistics") or {}
+    missing = [k for k in SIZING_KEYS if k not in st]
+    if missing:
+        raise RenderError(f"the sizing file lacks {missing}")
+    out = copy.deepcopy(summary)
+    for k in SIZING_KEYS:
+        out["statistics"][k] = copy.deepcopy(st[k])
+    out["statistics"].pop("gates", None)
+    return out
+
+
 def build_values(
     summary: dict,
     *,
@@ -287,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--draft", action="store_true")
     p.add_argument("--waiver", help="a waiver declared in methodology.md, e.g. D-2")
     p.add_argument("--out", type=Path)
+    p.add_argument("--sizing", type=Path,
+                   help="committed JSON whose sizing statistics replace the summary's (m8/sizing_4dec.json)")
     args = p.parse_args(argv)
 
     if args.preview:
@@ -303,6 +328,10 @@ def main(argv: list[str] | None = None) -> int:
         start = start.replace(tzinfo=CST)
     summary = json.loads(args.summary.read_text(encoding="utf-8"))
     try:
+        if args.sizing:
+            if not args.draft and git_uncommitted(str(args.sizing.resolve().relative_to(REPO)), REPO):
+                raise RenderError(f"{args.sizing} is modified or untracked; commit it before rendering")
+            summary = apply_sizing(summary, json.loads(args.sizing.read_text(encoding="utf-8")))
         values = build_values(
             summary, s_confirmed=args.s, confirmed_by=args.confirmed_by,
             confirmed_at=args.confirmed_at, search_start=start, r=args.r,

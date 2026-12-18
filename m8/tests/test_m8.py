@@ -553,3 +553,17 @@ def test_env_lock_write_once_and_check(tmp_path):
     assert env_lock.main(["check", *drift]) == 2
     assert env_lock.main(["write", *drift]) == 2  # never overwritten silently
     assert out.read_text() == text
+
+
+def test_sizing_file_replaces_the_summary_sizing():
+    import json as _json
+    sizing = _json.loads((render.REPO / "m8" / "sizing_4dec.json").read_text())
+    summary = passing(s=3, sd_run=0.3, mde=0.08)
+    summary["statistics"]["per_run_diffs"] = [[0.1]]
+    out = render.apply_sizing(summary, sizing)
+    assert out["statistics"]["sigma_delta"] == 0.221 and out["statistics"]["sd_run"] == 0.200
+    assert out["statistics"]["per_run_diffs"] == [[0.1]]
+    assert summary["statistics"]["sd_run"] == 0.3  # the input is not changed
+    bad = dict(sizing, seeds=[1, 2, 3])
+    with pytest.raises(render.RenderError):
+        render.apply_sizing(summary, bad)
