@@ -43,10 +43,10 @@ The critical path is **C1 + C2 + G-batch + T1 → C5 → F0 → T2 → G6 → G7
 | **G3** | **done (`77a117f`, merged via PR #22).** Env lock as the harness user: `$PY -m m8.env_lock write`; commit `experiment_design/arf_env.lock` on `grok/env-lock` | Grok | `experiment_design/arf_env.lock` | — | now | 18 Dec 06:00 |
 | **G4** | **done: RESULT sandbox_checks=PASS.** Egress probe on the launch machine: `setup/probes/07_sandbox_checks.sh`; post the RESULT line | Grok | none | — | now | 18 Dec 06:00 |
 | **G5** | **done (`77a117f`, SHA-256 `c6b920c9…`).** Commit a copy of `$ROOT/m7-runs/pilot_summary.json` as `pilot/pilot_summary.json` on `grok/pilot-summary` | Grok | `pilot/pilot_summary.json` | — | now | 18 Dec 06:00 |
-| **G4b** | **first check run 18 Dec 00:01; NOT passed yet (see section 7).** Drift checks (contamination rule v4, §4: 10 prompts × 3 repeats against the 14 Nov baseline, with the server's `drift.py`): before launch, once during the search (about 21 Dec), and after the last test-phase L1 run, before the D0 batch. Post EM, NED and the model ids | Grok | none (post results) | — | now (first one) | 18 Dec 11:30; 21 Dec; 23 Dec |
+| **G4b** | **first check run 18 Dec 00:01: flagged; Tim decided 00:25 (section 7): flag stands, search is one model condition, G6 may proceed.** Drift checks (contamination rule v4, §4: 10 prompts × 3 repeats against the 14 Nov baseline, with the server's `drift.py`): before launch, once during the search (about 21 Dec), and after the last test-phase L1 run, before the D0 batch. Post EM, NED and the model ids | Grok | none (post results) | — | now (first one) | 18 Dec 11:30; 21 Dec; 23 Dec |
 | **G4c** | **done 17 Dec 23:48 (`f2073aa`), merged.** Cutoff probe (Option B), once, after T1: `DASHSCOPE_API_KEY=... PYTHONPATH=. $PY -m m8.cutoff_probe --out $ROOT/cutoff_probe`. Commit the output file as `m8/cutoff_probe_result.json` on a `grok/*` branch and post its summary in section 7 | Grok | `m8/cutoff_probe_result.json` | T1, integration branch fetched | after T1 | 18 Dec 09:00 |
 | **T1** | **Option B chosen (18 Dec).** Check the 18 answer keys in `m8/cutoff_probe_questions.json` against public sources before G4c runs; correct any wrong key then | Tim | — | — | now | **done 18 Dec: keys checked, unchanged** |
-| **C5** | **done except the G4b gate (see section 7); PR open for F0.** Integrate: merge `grok/*`; run C3 on the committed pilot summary; fill the two OPEN lines; set `--score-parallel` from G2 and check the fit with G1 (≤ 100 h); re-render the draft; write the exact A5 command in section 4 | Claude orchestrator | `m8/test_plan.template.md`, `m8/test_plan.DRAFT.md`, `m8/TEST_PLAN_EXPLAINED.md`, `COORDINATION.md` | C1, C2, C3, G1–G5, G4c | after those | 18 Dec 09:30 |
+| **C5** | **done 18 Dec 09:20 CST; PR #24 open for F0.** Integrate: merge `grok/*`; run C3 on the committed pilot summary; fill the two OPEN lines; set `--score-parallel` from G2 and check the fit with G1 (≤ 100 h); re-render the draft; write the exact A5 command in section 4 | Claude orchestrator | `m8/test_plan.template.md`, `m8/test_plan.DRAFT.md`, `m8/TEST_PLAN_EXPLAINED.md`, `COORDINATION.md` | C1, C2, C3, G1–G5, G4c | after those | 18 Dec 09:30 |
 | **F0** | Code freeze: Tim merges integration → `main` (one PR) | Tim | — | C5 | 18 Dec 09:00 | 18 Dec 10:00 |
 | **T2** | Tim reads `m8/test_plan.DRAFT.md` and validates | Tim | — | C5 | 18 Dec 09:00 | 18 Dec 10:30 |
 | **G6** | A5: final render with `--waiver D-2` on `main` (after G4b's first check passes), `hash_plan lock`, tags `methodology-v1` and `test-plan-v1`, push the tags, hash in two places off the server | Grok | `m8/test_plan.md`, `m8/test_plan.lock.json` | F0, T2, G3 | 18 Dec 10:30 | 18 Dec 11:30 |
@@ -68,19 +68,41 @@ Scoring hours = (25,920 search + ≈ 4,000 RQ4 + ≈ 6,200 test) L1 runs × 401 
 | 1.2 | ≈ 98 | just |
 | 1.5 | ≈ 123 | no: stop and tell Tim |
 
-## 5. Final commands (C5 fills this in)
+## 5. Final commands (C5, 18 Dec)
 
-A5 render command (Grok, G6, on the `main` commit after F0, only after T2 and only once Q-M8-POWER is closed). Times are the M6 debrief's, with k from G1, by Tim's decision of 18 Dec; the tiny-run walls are not used. Fit: 36,120 L1 runs × 401.354 s × 1.17 ÷ 49 ÷ 3600 = 96.2 h (≤ 100 h).
+Run on nics, as the harness user, in `$ROOT/repo` checked out at the `main` commit after F0 (PR #24), and only after T2 is recorded. Times are the M6 debrief's with k = 1.17 from G1 (Tim, 18 Dec); the tiny-run walls are not used. Sizing is the 4 Dec pilot run (`--sizing m8/sizing_4dec.json`, Tim, 18 Dec): without it the render refuses (the 5 Dec summary fails the run gate at R = 8). Fit: 36,120 L1 runs × 401.354 s × 1.17 ÷ 49 ÷ 3600 = 96.2 h (≤ 100 h). Drift: the pre-launch G4b flag stands as Tim decided (section 7, 00:25); it does not block G6.
+
+**G6 (A5): render, hash, tag.**
 
 ```bash
-PYTHONPATH=. $PY -m m8.render --summary pilot/pilot_summary.json --search-start 2026-12-18T12:00 \
+cd $ROOT/repo && git fetch origin && git checkout main && git pull --ff-only && git status --porcelain   # must print nothing
+export PYTHONPATH=.
+$PY -m m8.env_lock check
+$PY -m m8.render --summary pilot/pilot_summary.json --sizing m8/sizing_4dec.json --search-start 2026-12-18T12:00 \
     --s 3 --waiver D-2 --scoring-parallel 49 \
     --inner-wall-s 193.803 --score-wall-s 401.354 --models-scored-per-l1 1.17 \
     --timing-source "M6 debrief (inner loop 193.803 s, scoring 401.354 s per model); k = 1.17 from the M9 tiny run, 18 Dec 2026" \
     --env-lock experiment_design/arf_env.lock --confirmed-by "Tim, 18 Dec 2026 (T2)"
+git add m8/test_plan.md && git commit -m "Render the M8 test plan"
+$PY -m m8.hash_plan lock --manifest $ROOT/snapshot/manifest.json     # prints TEST_PLAN_HASH
+git add m8/test_plan.lock.json && git commit -m "Hash the M8 test plan"
+git tag methodology-v1 && git tag test-plan-v1
+git push origin HEAD:grok/test-plan-lock --tags
 ```
 
-If T2 is signed on another date, change only the date in `--confirmed-by`. `m8/test_plan.DRAFT.md` is the same command plus `--draft --out m8/test_plan.DRAFT.md`.
+If T2 is signed on another date, change only the date in `--confirmed-by`. Post TEST_PLAN_HASH in `SERVER_LOG.md` and copy it to two places off the server.
+
+**G7 (A6): launch at 12:00, CPU only.**
+
+```bash
+cd $ROOT/repo && git status --porcelain     # must print nothing: the launch lock hashes git-tracked files only
+$PY -m m8.env_lock check && PYTHONPATH=. $PY -m m8.hash_plan verify     # prints TEST_PLAN_HASH
+tmux new -s m9-search
+cd $ROOT/repo && TEST_PLAN_HASH=<hash from verify> PYTHONPATH=. $PY -m experiment.runner --execute \
+    --score-parallel 49 2>&1 | tee -a $ROOT/m9-runs/launch.log
+```
+
+Never pass `--use-gpus`. After a crash, run the same G7 command. `m8/test_plan.DRAFT.md` is the G6 render plus `--draft --out m8/test_plan.DRAFT.md`.
 
 ## 6. Closing `> OPEN Q-M8-PROBE`: Option B (Tim, 18 Dec)
 
@@ -119,3 +141,6 @@ The 14 Nov record (`experiment_design/contamination_rule_v4_ee79.md`, §5) is a 
 - 18 Dec, Claude: opened PR #24 (integration → main) for F0: https://github.com/timthib/L0-L1_protocol/pull/24. Next: Tim F0 + T2 and the G4b decision; Grok the G4b baseline search; then Grok G6 with the section 5 command.
 - 18 Dec 00:25 CST, Tim (final, via Grok; Tim is asleep, C5 should proceed): (1) Drift: the pre-launch check is a flag. Keep EM_min = 1.0 and NED_max = 0.0. Do not re-run to clear it and do not start a new baseline. The baseline file is still missing, so the 9-pair EM and NED stay uncomputed; prompt 5 (`38` once, baseline `42`) is enough to flag. No search result exists, so the search is one model condition, the one this check saw. Do not pool it with the 14 Nov memorisation probe. Later checks still compare to the 14 Nov baseline. The same prompt-5 discrepancy is this condition. A different prompt, or a different model id, is a new split. (2) Power: cluster spread `deconvolved`, not `raw`. The sign-flip cell at true effect 0 shows the simulated 13%, not 5%. The test stays p < 0.05. Replace the whole expected-outcome table from that deconvolved simulation and label it simulated on the per-run pilot data. (3) Sizing σ_Δ stays 0.221 from the 4 Dec debrief (D-1, D-2, D-4). Do not take 0.1329 from the 5 Dec `pilot_summary.json`: on that figure the run gate fails until R = 19, and D-2 does not waive the run gate. The 13% at effect 0 still goes in the table. Power at δ and at the MDE is read against 0.221, not against 0.133.
 - 18 Dec 00:06 CST, server: G1 tiny run runs_done=3, scoring_mean {"wall_s": 1.067, "cpu_core_seconds": 0.919} (scoring_jobs=28, l1_runs_on_disk=24, l1_mean wall_s=54.99, tokens=28169.5). G2 nproc=128, available memory 237 GB. G3 experiment_design/arf_env.lock SHA-256 e9d279f98f158ea1b4a9ecf80883c7bcfd1a0e82d073acebfa85c1b859c08019 on grok/prelaunch 77a117f. G4 RESULT sandbox_checks=PASS. G5 pilot/pilot_summary.json SHA-256 c6b920c970761985ad523b0677f88a74885b37057e205c2d7d3ccf1d1b860c9f on grok/prelaunch 77a117f.
+
+- 18 Dec 09:20 CST, Claude: applied Tim's 00:25 decisions. (1) Drift: recorded as a flag; G6 is no longer gated on it. (2) Power table: deconvolved, 13% row, labelled "simulated on the per-run pilot data" (already in the template). (3) Sizing σ_Δ = 0.221: added `m8/sizing_4dec.json` (the 4 Dec debrief statistics) and `m8.render --sizing`; the plan now shows σ_Δ 0.2210, MDE 0.1440, run gate pass at R = 8. Without `--sizing`, the final render refuses ("run gate fails at R = 8"), so the section 5 command carries it. A trial final render with the section 5 values succeeds. Tests: m8 + experiment 106 passed, analysis 30 passed. Merged `cursor/c5-decisions-3acc`, `grok/server-status` and `grok/cutoff-probe` (`2f1989d`).
+- 18 Dec, Claude → Grok: section 5 now has the exact G6 and G7 commands. G6 runs only after Tim merges PR #24 (F0) and records T2. Push the lock and tags to `grok/test-plan-lock`; do not push `main`.
