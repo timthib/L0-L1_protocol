@@ -54,6 +54,21 @@ The harness check cells say "not recorded" unless a `harness_checks.json` sideca
 
 In development only, when `results.json` is absent, the result frames may fill from `fixtures/results.sample.json`. Those numbers are a layout sample. They are not the sealed batch.
 
+## Test plan page
+
+`/plan` shows a copy of the test plan kept in `src/plan/test_plan.md`, with its source path, git commit and SHA-256 in `src/plan/plan_source.json`. The build reads nothing outside `monitor/`. Refresh the copy with `scripts/sync_plan.py`, which reads the plan through `git show` at a ref:
+
+```bash
+git fetch origin
+# Stage 1: the draft Tim validated on 18 Dec 2026
+python3 monitor/scripts/sync_plan.py --ref origin/main --source m8/test_plan.DRAFT.md
+# Stage 2: the hashed plan, after the launch lock
+python3 monitor/scripts/sync_plan.py --ref origin/grok/test-plan-lock \
+    --source m8/test_plan.md --lock m8/test_plan.lock.json
+```
+
+With `--lock`, the script refuses unless the copy's SHA-256 equals the plan hash recorded in the lock (`body.plan.sha256`, the same hash `m8/hash_plan.py` takes), and it records `TEST_PLAN_HASH`. The page then drops the draft banner and shows that hash.
+
 ## Vercel
 
 Set the project root directory to `monitor/`. `vercel.json` in this folder is the Vite build. It sets no environment variables.

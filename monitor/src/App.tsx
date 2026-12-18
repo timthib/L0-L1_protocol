@@ -1,6 +1,7 @@
 import { NavLink, Route, Routes } from "react-router-dom";
 import { ExplainerPage } from "./pages/ExplainerPage";
 import { LivePage } from "./pages/LivePage";
+import { PlanPage } from "./pages/PlanPage";
 import { ResultsPage } from "./pages/ResultsPage";
 
 export function App() {
@@ -15,6 +16,7 @@ export function App() {
           <NavLink to="/" end>
             Explainer
           </NavLink>
+          <NavLink to="/plan">Test plan</NavLink>
           <NavLink to="/live">Live run</NavLink>
           <NavLink to="/results">Results</NavLink>
         </nav>
@@ -22,6 +24,7 @@ export function App() {
       <main>
         <Routes>
           <Route path="/" element={<ExplainerPage />} />
+          <Route path="/plan" element={<PlanPage />} />
           <Route path="/live" element={<LivePage />} />
           <Route path="/results" element={<ResultsPage />} />
         </Routes>

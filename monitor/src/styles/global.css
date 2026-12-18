@@ -1235,3 +1235,189 @@ pre {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Explainer additions */
+.fact p + p,
+.fact .table-wrap + p,
+.fact p + .table-wrap {
+  margin-top: 0.4rem;
+}
+
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.expect,
+.plan-text table {
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  background: var(--panel-2);
+}
+
+.expect th,
+.expect td,
+.plan-text th,
+.plan-text td {
+  border: 1px solid var(--line);
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.expect th,
+.plan-text th {
+  font-weight: 650;
+  background: var(--panel);
+}
+
+.expect td:not(:first-child) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Test plan page */
+.plan-banner {
+  background: #f3e4c4;
+  border: 1px solid var(--running);
+  border-left-width: 4px;
+  padding: 0.5rem 0.7rem;
+  margin-bottom: 0.5rem;
+}
+
+.plan-banner.hashed {
+  background: #dcebe0;
+  border-color: var(--finished);
+}
+
+.plan-banner p {
+  margin: 0 0 0.35rem;
+}
+
+.plan-source {
+  margin: 0;
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.84rem;
+}
+
+.plan-source div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+
+.plan-source dt {
+  color: var(--muted);
+}
+
+.plan-source dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.plan-source .hash {
+  overflow-wrap: anywhere;
+}
+
+.plan-layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: start;
+}
+
+.plan-toc {
+  position: sticky;
+  top: 3.2rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0.45rem 0.6rem;
+  font-size: 0.84rem;
+}
+
+.plan-toc ol {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.plan-toc li + li {
+  margin-top: 0.2rem;
+}
+
+.plan-text {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0.6rem 1rem 1rem;
+  max-width: 62rem;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.plan-text h1 {
+  font-size: 1.3rem;
+  margin: 0.2rem 0 0.6rem;
+}
+
+.plan-text h2 {
+  font-size: 1.08rem;
+  margin: 1.3rem 0 0.45rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 3.5rem;
+}
+
+.plan-text h3 {
+  font-size: 0.98rem;
+  margin: 1rem 0 0.35rem;
+}
+
+.plan-text p,
+.plan-text li {
+  max-width: 52rem;
+}
+
+.plan-text pre {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  padding: 0.45rem 0.6rem;
+  overflow-x: auto;
+}
+
+.plan-text .table-wrap {
+  margin: 0.5rem 0 0.8rem;
+}
+
+@media (max-width: 900px) {
+  .plan-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-toc {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .top {
+    flex-wrap: wrap;
+  }
+
+  .nav {
+    flex-wrap: wrap;
+  }
+
+  .plan-text {
+    padding: 0.5rem 0.6rem 0.8rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .plan-text table {
+    width: 100%;
+  }
+
+  .plan-text th,
+  .plan-text td {
+    overflow-wrap: anywhere;
+  }
+}
