@@ -1,13 +1,18 @@
 """J_0, P, D(g), and the pre-registered checks.
 
 J_0 is the mean over checkpoints. P is the last checkpoint only. A failed
-checkpoint scores -log 2. The sign-flip enumerates all 2^G flips. The
-two-level bootstrap resamples the runs inside each fold, then the clusters.
-Holm is applied only to the secondary family.
+checkpoint scores -log 2 (sensitivities: -log 1.5 and -log 4, see
+`failure_value`). The sign-flip enumerates all 2^G flips. The two-level
+bootstrap resamples the runs inside each fold, then the clusters. Holm is
+applied only to the secondary family.
+
+G is 15. Under the fold-3 fallback of methodology D-7 a whole fold is dropped
+and G is 10; no other size is accepted. The B.7 (1) readings follow D-5.
 """
 
 from __future__ import annotations
 
+import contextlib
 import math
 import random
 import statistics
@@ -22,6 +27,28 @@ BOOTSTRAP_DRAWS = 10_000
 BOOTSTRAP_SEED = 20261130
 DELTA = math.log(1.05)
 G = 15
+# Methodology D-7: if fold 3's search cannot finish in time it is dropped whole, leaving 10 clusters.
+G_ALLOWED = (15, 10)
+# The appendix repeats the analysis with these failure values (step 4): -log 1.5 and -log 4.
+FAILURE_SENSITIVITIES = (-math.log(1.5), -math.log(4.0))
+
+_failure_value = FAILURE_S
+
+
+@contextlib.contextmanager
+def failure_value(value: float):
+    """Score failed checkpoints with `value` inside the block (the failure sensitivities).
+
+    Only the scores read in the analysis change: J_0, P, D(g) and the diagnostics. Selection on
+    D1_sel, the hand-over and the election used the scores of the run and are kept as they were.
+    """
+    global _failure_value
+    previous = _failure_value
+    _failure_value = float(value)
+    try:
+        yield
+    finally:
+        _failure_value = previous
 
 # L0 against no-feedback. The primary comparison is not in this family.
 # ADAS is not in the experiment, so the family has this one comparison.
@@ -50,9 +77,9 @@ def percentile(sorted_values: list[float], p: float) -> float:
 
 
 def checkpoint_score(failed: bool, stored: float | None) -> float:
-    """A failed checkpoint scores -log 2. A missing score is a failure too."""
+    """A failed checkpoint scores -log 2 (or the sensitivity value). A missing score is a failure too."""
     if failed or stored is None:
-        return FAILURE_S
+        return _failure_value
     return float(stored)
 
 
@@ -138,6 +165,20 @@ def upper_95(sorted_means: list[float]) -> float:
     return percentile(sorted_means, 0.95)
 
 
+def check_g(size: int) -> None:
+    if size not in G_ALLOWED:
+        raise ValueError(f"D(g) is computed on G = 15 clusters (10 under the D-7 fallback), not {size}")
+
+
+def cluster_summary(values: dict[str, float]) -> dict:
+    """Mean of per-cluster values and its cluster-bootstrap 95% interval. A measurement, not a test."""
+    ordered = [values[key] for key in sorted(values)]
+    draws = cluster_bootstrap(ordered, random.Random(BOOTSTRAP_SEED))
+    low, high = interval_95(draws)
+    return {"mean": mean(ordered), "ci95": [low, high], "n_clusters": len(ordered),
+            "excludes_0": not (low <= 0.0 <= high), "by_cluster": dict(values)}
+
+
 def two_level_means(
     fold_runs: dict[int, list[dict[str, float]]],
     rng: random.Random,
@@ -160,9 +201,8 @@ def two_level_means(
             for cluster in runs[0]:
                 rebuilt[cluster] = mean([item[cluster] for item in drawn])
         keys = list(rebuilt)
-        if len(keys) != G:
-            raise ValueError("the two-level bootstrap is defined at G = 15")
-        sampled = [rebuilt[keys[rng.randrange(G)]] for _ in range(G)]
+        check_g(len(keys))
+        sampled = [rebuilt[keys[rng.randrange(len(keys))]] for _ in range(len(keys))]
         means.append(mean(sampled))
     means.sort()
     return means
@@ -183,18 +223,22 @@ def holm(p_values: list[float]) -> list[float]:
     return adjusted
 
 
-def b7_reading(sign_flip_passes: bool, upper: float, delta: float = DELTA) -> str:
-    """The three readings in B.7 (1). The first match is the reading."""
-    if sign_flip_passes:
+def b7_reading(settled: bool, upper: float, upper_two_level: float, delta: float = DELTA) -> str:
+    """The three readings in B.7 (1), as tightened by methodology D-5. The first match is the reading.
+
+    "claim" needs RQ1 settled (sign-flip, two-level interval excluding 0, all folds positive), not the
+    sign-flip alone. "rules_out_delta" needs both one-sided 95% upper bounds below delta.
+    """
+    if settled:
         return "claim"
-    if upper < delta:
+    if upper < delta and upper_two_level < delta:
         return "rules_out_delta"
     return "unresolved"
 
 
 def reading_text(reading: str, comparator: str) -> str:
     if reading == "claim":
-        return f"L0 is more efficient than {comparator}"
+        return f"L0 is more efficient than {comparator} (settled)"
     if reading == "rules_out_delta":
         return (
             f"guided search does not beat {comparator} by delta or more, "
@@ -220,11 +264,10 @@ def compare(comparison: Comparison, *, adjust: float | None = None) -> dict:
     `adjust` is the Holm p-value when this comparison is in the secondary
     family. The primary comparison passes None and is not adjusted.
     """
-    ordered = [comparison.d_by_cluster[cluster] for cluster in comparison.clusters]
-    if len(ordered) != G:
-        raise ValueError("D(g) is computed on G = 15 clusters")
     if any(cluster not in comparison.d_by_cluster for cluster in comparison.clusters):
         raise ValueError("a cluster is missing from D(g)")
+    ordered = [comparison.d_by_cluster[cluster] for cluster in comparison.clusters]
+    check_g(len(ordered))
     estimate = mean(ordered)
     rng = random.Random(BOOTSTRAP_SEED)
     cluster_draws = cluster_bootstrap(ordered, rng)
@@ -232,7 +275,7 @@ def compare(comparison: Comparison, *, adjust: float | None = None) -> dict:
     ci = interval_95(cluster_draws)
     level = interval_95(level_draws)
     raw_p, flips = sign_flip_p(ordered)
-    if flips != 2**G:
+    if flips != 2 ** len(ordered):
         raise ValueError("the sign-flip enumerates 2^G flips")
     fold_means = {}
     for fold, runs in sorted(comparison.by_run.items()):
@@ -245,10 +288,19 @@ def compare(comparison: Comparison, *, adjust: float | None = None) -> dict:
     includes_0 = level[0] <= 0.0 <= level[1]
     settled = bool(passes and not includes_0 and folds_agree and signs[0] == 1)
     above = sum(1 for value in ordered if value > 0)
+    upper = upper_95(cluster_draws)
+    upper_two_level = upper_95(level_draws)
+    reading = b7_reading(settled, upper, upper_two_level)
     return {
         "mean": estimate,
         "ci95": [ci[0], ci[1]],
-        "upper95": upper_95(cluster_draws),
+        "upper95": upper,
+        "upper95_two_level": upper_two_level,
+        # B.7 (1): the smallest gain the design rules out, as a MASE ratio change (e^U - 1).
+        "smallest_gain_ruled_out": math.exp(upper) - 1.0,
+        "smallest_gain_ruled_out_two_level": math.exp(upper_two_level) - 1.0,
+        "reading": reading,
+        "sign_flip_passes_but_not_settled": bool(passes and not settled),
         "n_clusters_above_0": above,
         "n_clusters": len(ordered),
         "zeros_kept": sum(1 for value in ordered if value == 0),
@@ -262,5 +314,6 @@ def compare(comparison: Comparison, *, adjust: float | None = None) -> dict:
         "folds_agree_in_sign": folds_agree,
         "pooled_is_a_result": folds_agree,
         "settled": settled,
+        "n_folds": len(fold_means),
         "D": {cluster: comparison.d_by_cluster[cluster] for cluster in comparison.clusters},
     }

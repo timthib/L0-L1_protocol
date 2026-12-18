@@ -20,10 +20,24 @@ from analysis.stats import (
     BOOTSTRAP_DRAWS,
     BOOTSTRAP_SEED,
     cluster_bootstrap,
+    cluster_summary,
     interval_95,
     j_sel_from_rows,
     mean,
 )
+
+ARMS = ("l0", "no_feedback", "independent")
+
+
+def active_folds(study: Study) -> list[int]:
+    """Folds in which every arm has runs. All three, unless the D-7 fallback dropped fold 3."""
+    return [fold for fold in (1, 2, 3) if all(study.runs(arm, fold) for arm in ARMS)]
+
+
+def tested_clusters(study: Study) -> list[str]:
+    """Clusters whose T_test fold is active: 15, or 10 under the D-7 fallback."""
+    folds = set(active_folds(study))
+    return [c for c in all_clusters(study.groups) if fold_where(study.groups, c, "T_test") in folds]
 
 
 FAMILIES = (
@@ -294,7 +308,7 @@ def j0_and_p(study: Study, index: ScoreIndex) -> tuple[dict, dict]:
     for arm in ("l0", "no_feedback", "independent"):
         j0[arm] = {}
         performance[arm] = {}
-        for cluster in all_clusters(study.groups):
+        for cluster in tested_clusters(study):
             fold = fold_where(study.groups, cluster, "T_test")
             j_values = []
             p_values = []
@@ -331,6 +345,7 @@ def run_differences(study: Study, index: ScoreIndex, left: str, right: str) -> t
                 differences[task] = left_j - right_j
                 fold_of[task] = fold
             by_run[fold].append(differences)
+    by_run = {fold: runs for fold, runs in by_run.items() if runs}  # D-7: a dropped fold has no runs
     d_by_cluster = {}
     for cluster, fold in fold_of.items():
         d_by_cluster[cluster] = mean([item[cluster] for item in by_run[fold]])
@@ -383,14 +398,22 @@ def _optimism(models: list[CheckpointRec]) -> float | None:
 
 
 def rq2(study: Study, index: ScoreIndex) -> dict:
-    """Model election, optimism, and the framework-election gap. Not tests."""
+    """Model election, optimism, and the framework-election gap. Not tests.
+
+    Each is reported as a mean with a cluster-bootstrap 95% interval over the tested clusters. The
+    election gap G is also kept per run, as in B.5; the paired comparison G(IS) - G(L0) is taken per
+    cluster (mean over runs of the paired difference) so it has a cluster interval too.
+    """
     report = {}
+    g_cluster: dict[str, dict[str, float]] = {}
     g_by_arm: dict[str, list[float]] = {}
-    for arm in ("l0", "no_feedback", "independent"):
-        pi_values: list[float] = []
-        optimism_by_cluster: dict[str, list[float]] = {cluster: [] for cluster in all_clusters(study.groups)}
+    clusters = tested_clusters(study)
+    for arm in ARMS:
+        pi_by_cluster: dict[str, list[float]] = {cluster: [] for cluster in clusters}
+        optimism_by_cluster: dict[str, list[float]] = {cluster: [] for cluster in clusters}
         g_runs: list[float] = []
-        for fold in (1, 2, 3):
+        g_per_cluster: dict[str, list[float]] = {cluster: [] for cluster in clusters}
+        for fold in active_folds(study):
             test_tasks = clusters_in_role(study.groups, fold, "T_test")
             for run_index in study.runs(arm, fold):
                 winner = _elected(study, arm, fold, run_index)
@@ -398,73 +421,86 @@ def rq2(study: Study, index: ScoreIndex) -> dict:
                 j0_test = cluster_score(index, arm, fold, run_index, winner.name, test_tasks, "D0", "mean")
                 g_runs.append(j_eval - j0_test)
                 for task in test_tasks:
+                    g_per_cluster[task].append(
+                        j_eval - index.task_score(arm, fold, run_index, winner.name, task, "D0", "mean"))
                     models = _last_models(index.rows(arm, fold, run_index, winner.name, task))
                     for seed_models in models.values():
                         pi_value = _pi(seed_models)
                         if pi_value is not None:
-                            pi_values.append(pi_value)
+                            pi_by_cluster[task].append(pi_value)
                         optimism = _optimism(seed_models)
                         if optimism is not None:
                             optimism_by_cluster[task].append(optimism)
-        cluster_optimism = [mean(optimism_by_cluster[cluster]) for cluster in all_clusters(study.groups)]
+        pi_cluster = {c: mean(v) for c, v in pi_by_cluster.items() if v}
+        cluster_optimism = [mean(optimism_by_cluster[cluster]) for cluster in clusters]
         draws = cluster_bootstrap(cluster_optimism, random.Random(BOOTSTRAP_SEED), BOOTSTRAP_DRAWS)
         report[arm] = {
-            "pi_mean": mean(pi_values) if pi_values else None,
-            "pi_defined": len(pi_values),
+            "pi_mean": mean([v for vals in pi_by_cluster.values() for v in vals]) if pi_cluster else None,
+            "pi_defined": sum(len(v) for v in pi_by_cluster.values()),
+            "pi_cluster": cluster_summary(pi_cluster) if pi_cluster else None,
             "optimism_mean": mean(cluster_optimism),
-            "optimism_spread": statistics.stdev(cluster_optimism),
+            "optimism_spread": statistics.stdev(cluster_optimism) if len(cluster_optimism) > 1 else 0.0,
             "optimism_ci95": list(interval_95(draws)),
             "g_by_run": g_runs,
             "g_mean": mean(g_runs),
         }
         g_by_arm[arm] = g_runs
+        g_cluster[arm] = {c: mean(v) for c, v in g_per_cluster.items()}
     paired = [g_by_arm["independent"][i] - g_by_arm["l0"][i] for i in range(len(g_by_arm["l0"]))]
     report["g_independent_minus_l0"] = paired
     report["g_independent_minus_l0_mean"] = mean(paired)
+    report["g_independent_minus_l0_cluster"] = cluster_summary(
+        {c: g_cluster["independent"][c] - g_cluster["l0"][c] for c in clusters})
     report["tested"] = False
     return report
 
 
 def rq3(study: Study, index: ScoreIndex) -> dict:
-    """Overfit by the fold rotation, and the feedback gap. Not tests."""
+    """Overfit by the fold rotation, and the feedback gap. Not tests.
+
+    A cluster enters a gap only when both folds the gap needs are active (all of them, unless the D-7
+    fallback dropped a fold). The feedback gap is read as L0 minus no-feedback: each arm's gap alone
+    mixes overfit with the change from T_train to T_eval tasks, which is common to both arms.
+    """
     report: dict = {"tested": False, "arms": {}}
-    for arm in ("l0", "no_feedback", "independent"):
-        train_gap = {}
-        eval_gap = {}
+    folds = set(active_folds(study))
+    for arm in ARMS:
+        gaps = {"overfit_train": {}, "overfit_eval": {}}
         for cluster in all_clusters(study.groups):
-            by_role = {}
-            for role in ("T_train", "T_eval", "T_test"):
+            test_fold = fold_where(study.groups, cluster, "T_test")
+            if test_fold not in folds:
+                continue
+            j_test = _role_j0(study, index, arm, cluster, test_fold)
+            for key, role in (("overfit_train", "T_train"), ("overfit_eval", "T_eval")):
                 fold = fold_where(study.groups, cluster, role)
-                values = []
-                for run_index in study.runs(arm, fold):
-                    winner = _elected(study, arm, fold, run_index)
-                    values.append(
-                        index.task_score(arm, fold, run_index, winner.name, cluster, "D0", "mean")
-                    )
-                by_role[role] = mean(values)
-            train_gap[cluster] = by_role["T_train"] - by_role["T_test"]
-            eval_gap[cluster] = by_role["T_eval"] - by_role["T_test"]
-        train_values = [train_gap[cluster] for cluster in all_clusters(study.groups)]
-        eval_values = [eval_gap[cluster] for cluster in all_clusters(study.groups)]
-        train_ci = interval_95(cluster_bootstrap(train_values, random.Random(BOOTSTRAP_SEED)))
-        eval_ci = interval_95(cluster_bootstrap(eval_values, random.Random(BOOTSTRAP_SEED)))
-        feedback = _feedback_gap(study, arm) if arm in ("l0", "no_feedback") else None
-        report["arms"][arm] = {
-            "overfit_train": train_gap,
-            "overfit_train_mean": mean(train_values),
-            "overfit_train_ci95": list(train_ci),
-            "overfit_eval": eval_gap,
-            "overfit_eval_mean": mean(eval_values),
-            "overfit_eval_ci95": list(eval_ci),
-            "feedback_gap": feedback,
-        }
+                if fold in folds:
+                    gaps[key][cluster] = _role_j0(study, index, arm, cluster, fold) - j_test
+        arm_report = {}
+        for key, values in gaps.items():
+            ordered = [values[c] for c in all_clusters(study.groups) if c in values]
+            ci = interval_95(cluster_bootstrap(ordered, random.Random(BOOTSTRAP_SEED))) if ordered else (None, None)
+            arm_report[key] = values
+            arm_report[f"{key}_mean"] = mean(ordered) if ordered else None
+            arm_report[f"{key}_ci95"] = list(ci)
+        arm_report["feedback_gap"] = _feedback_gap(study, arm) if arm in ("l0", "no_feedback") else None
+        report["arms"][arm] = arm_report
+    l0_gap, nf_gap = report["arms"]["l0"]["feedback_gap"], report["arms"]["no_feedback"]["feedback_gap"]
+    report["feedback_gap_l0_minus_no_feedback"] = [a - b for a, b in zip(l0_gap, nf_gap)]
     return report
+
+
+def _role_j0(study: Study, index: ScoreIndex, arm: str, cluster: str, fold: int) -> float:
+    values = []
+    for run_index in study.runs(arm, fold):
+        winner = _elected(study, arm, fold, run_index)
+        values.append(index.task_score(arm, fold, run_index, winner.name, cluster, "D0", "mean"))
+    return mean(values)
 
 
 def _feedback_gap(study: Study, arm: str) -> list[float]:
     """Mean over runs of J_sel(T_train) - J_sel(T_eval) at each RQ4 point."""
     slots: dict[int, list[float]] = {}
-    for fold in (1, 2, 3):
+    for fold in active_folds(study):
         for run_index in study.runs(arm, fold):
             frameworks = study.frameworks_of(arm, fold, run_index)
             points = checkpoint_iterations(frameworks[0].outer_completed)
@@ -512,52 +548,84 @@ def diversity(study: Study) -> dict:
     return report
 
 
-def b7_overstatement(study: Study, index: ScoreIndex, sealed_mean: float) -> dict:
-    """How far a naive evaluation sits from the sealed one. Not a test."""
-    by_arm: dict[str, dict] = {}
-    naive_by_run: list[float] = []
-    naive_cluster_values: dict[str, list[float]] = {cluster: [] for cluster in all_clusters(study.groups)}
-    for fold in (1, 2, 3):
-        eval_tasks = clusters_in_role(study.groups, fold, "T_eval")
-        test_tasks = clusters_in_role(study.groups, fold, "T_test")
+def b7_overstatement(study: Study, index: ScoreIndex, sealed: dict[str, dict[str, float]]) -> dict:
+    """How far a naive evaluation sits from the sealed one (B.7 (2)). Measurements, not tests.
+
+    `sealed` maps a comparison ("l0_vs_independent", "l0_vs_no_feedback") to its D(g) by cluster.
+    Every quantity is a per-cluster value, averaged over runs, with a cluster-bootstrap interval:
+
+    - from the tasks, per arm: J_sel(L1*; T_eval) - J_0(L1*; g) on each test cluster g, and the same
+      with the search score J_sel(L1*; T_train);
+    - of the arm gap: the naive gap N(g), J_sel on cluster g in its T_eval role of L0's elected framework
+      minus the other arm's, next to the sealed D(g) of g's T_test role, and the difference N(g) - D(g);
+    - from the period: see `_period_gap`.
+    """
+    folds = active_folds(study)
+    clusters = tested_clusters(study)
+    elected: dict[tuple[int, int], dict[str, FrameworkRec]] = {}
+    for fold in folds:
         for run_index in study.runs("l0", fold):
-            elected = {
-                arm: _elected(study, arm, fold, run_index)
-                for arm in ("l0", "no_feedback", "independent")
-            }
-            naive_by_run.append(
-                j_sel_from_rows(elected["l0"].eval_rows) - j_sel_from_rows(elected["independent"].eval_rows)
-            )
-            for task in eval_tasks:
-                left = _task_j_sel(elected["l0"].eval_rows, task)
-                right = _task_j_sel(elected["independent"].eval_rows, task)
-                naive_cluster_values[task].append(left - right)
-            for arm, winner in elected.items():
-                j_eval = j_sel_from_rows(winner.eval_rows)
-                j_train = j_sel_from_rows(winner.train_rows)
-                j0_test = cluster_score(index, arm, fold, run_index, winner.name, test_tasks, "D0", "mean")
-                slot = by_arm.setdefault(
-                    arm, {"eval_minus_sealed_by_run": [], "train_minus_sealed_by_run": []}
-                )
-                slot["eval_minus_sealed_by_run"].append(j_eval - j0_test)
-                slot["train_minus_sealed_by_run"].append(j_train - j0_test)
-    for arm, slot in by_arm.items():
-        slot["eval_minus_sealed_mean"] = mean(slot["eval_minus_sealed_by_run"])
-        slot["train_minus_sealed_mean"] = mean(slot["train_minus_sealed_by_run"])
-    naive_clusters = {
-        cluster: mean(naive_cluster_values[cluster]) for cluster in all_clusters(study.groups)
-    }
-    naive_list = [naive_clusters[cluster] for cluster in all_clusters(study.groups)]
-    naive_ci = interval_95(cluster_bootstrap(naive_list, random.Random(BOOTSTRAP_SEED)))
+            elected[(fold, run_index)] = {arm: _elected(study, arm, fold, run_index) for arm in ARMS}
+
+    by_arm: dict[str, dict] = {}
+    for arm in ARMS:
+        eval_minus = {c: [] for c in clusters}
+        train_minus = {c: [] for c in clusters}
+        eval_by_run: list[float] = []
+        train_by_run: list[float] = []
+        for (fold, run_index), winners in elected.items():
+            winner = winners[arm]
+            j_eval = j_sel_from_rows(winner.eval_rows)
+            j_train = j_sel_from_rows(winner.train_rows)
+            test_tasks = clusters_in_role(study.groups, fold, "T_test")
+            j0_test = cluster_score(index, arm, fold, run_index, winner.name, test_tasks, "D0", "mean")
+            eval_by_run.append(j_eval - j0_test)
+            train_by_run.append(j_train - j0_test)
+            for task in test_tasks:
+                j0 = index.task_score(arm, fold, run_index, winner.name, task, "D0", "mean")
+                eval_minus[task].append(j_eval - j0)
+                train_minus[task].append(j_train - j0)
+        by_arm[arm] = {
+            "eval_minus_sealed_by_run": eval_by_run,
+            "train_minus_sealed_by_run": train_by_run,
+            "eval_minus_sealed_mean": mean(eval_by_run),
+            "train_minus_sealed_mean": mean(train_by_run),
+            "eval_minus_sealed": cluster_summary({c: mean(v) for c, v in eval_minus.items()}),
+            "train_minus_sealed": cluster_summary({c: mean(v) for c, v in train_minus.items()}),
+        }
+
+    gaps = {}
+    for name, right in (("l0_vs_independent", "independent"), ("l0_vs_no_feedback", "no_feedback")):
+        naive_values: dict[str, list[float]] = {}
+        naive_by_run: list[float] = []
+        for (fold, run_index), winners in elected.items():
+            naive_by_run.append(j_sel_from_rows(winners["l0"].eval_rows) - j_sel_from_rows(winners[right].eval_rows))
+            for task in clusters_in_role(study.groups, fold, "T_eval"):
+                left = _task_j_sel(winners["l0"].eval_rows, task)
+                other = _task_j_sel(winners[right].eval_rows, task)
+                naive_values.setdefault(task, []).append(left - other)
+        naive = {c: mean(v) for c, v in naive_values.items()}
+        d_sealed = sealed[name]
+        both = [c for c in all_clusters(study.groups) if c in naive and c in d_sealed]
+        gaps[name] = {
+            "naive_gap_by_run": naive_by_run,
+            "naive_gap_mean": mean(naive_by_run),
+            "naive_cluster": cluster_summary(naive),
+            "sealed_cluster_mean": mean(list(d_sealed.values())),
+            "naive_minus_sealed": cluster_summary({c: naive[c] - d_sealed[c] for c in both}) if both else None,
+        }
+    primary = gaps["l0_vs_independent"]
     period = _period_gap(study, index)
     return {
         "by_arm": by_arm,
-        "naive_gap_by_run": naive_by_run,
-        "naive_gap_mean": mean(naive_by_run),
-        "naive_cluster": naive_clusters,
-        "naive_cluster_mean": mean(naive_list),
-        "naive_cluster_ci95": list(naive_ci),
-        "sealed_gap_mean": sealed_mean,
+        "arm_gap": gaps,
+        # Kept under their earlier names for the L0 - independent sampling gap.
+        "naive_gap_by_run": primary["naive_gap_by_run"],
+        "naive_gap_mean": primary["naive_gap_mean"],
+        "naive_cluster": primary["naive_cluster"]["by_cluster"],
+        "naive_cluster_mean": primary["naive_cluster"]["mean"],
+        "naive_cluster_ci95": primary["naive_cluster"]["ci95"],
+        "sealed_gap_mean": primary["sealed_cluster_mean"],
         "period": period,
         "tested": False,
     }
@@ -580,9 +648,9 @@ def _task_j_sel(rows: list[dict], task: str) -> float:
 def _period_gap(study: Study, index: ScoreIndex) -> dict:
     """Δ_time per arm: framework period gap minus the gradient-boosting period gap."""
     report = {}
-    for arm in ("l0", "no_feedback", "independent"):
+    for arm in ARMS:
         by_cluster = {}
-        for cluster in all_clusters(study.groups):
+        for cluster in tested_clusters(study):
             reference = study.references[cluster]
             tree_gap = reference.s_d1_score - reference.s_d0
             fold = fold_where(study.groups, cluster, "T_test")
@@ -595,7 +663,7 @@ def _period_gap(study: Study, index: ScoreIndex) -> dict:
                 j0 = index.task_score(arm, fold, run_index, winner.name, cluster, "D0", "mean")
                 gaps.append((j_score - j0) - tree_gap)
             by_cluster[cluster] = mean(gaps)
-        values = [by_cluster[cluster] for cluster in all_clusters(study.groups)]
+        values = [by_cluster[cluster] for cluster in tested_clusters(study)]
         ci = interval_95(cluster_bootstrap(values, random.Random(BOOTSTRAP_SEED)))
         report[arm] = {"by_cluster": by_cluster, "mean": mean(values), "ci95": list(ci)}
     return report
@@ -607,7 +675,7 @@ def log_gap(study: Study, index: ScoreIndex) -> dict:
     for arm in ("l0", "no_feedback", "independent"):
         ratios = []
         left_out = 0
-        for cluster in all_clusters(study.groups):
+        for cluster in tested_clusters(study):
             tree = study.references[cluster].s_d0
             if tree < GBM_MASE_CUTOFF:
                 left_out += 1
@@ -626,3 +694,78 @@ def log_gap(study: Study, index: ScoreIndex) -> dict:
             "tested": False,
         }
     return report
+
+
+def rq4_contrast(study: Study, index: ScoreIndex) -> dict:
+    """The pre-registered RQ4 contrast: [L0(last) - L0(first)] - [NF(last) - NF(first)].
+
+    Per tested cluster, mean over runs, on J_0 of the framework elected at the first and the last outer
+    checkpoint; cluster-bootstrap 95% interval. Described, not tested.
+    """
+    per_arm: dict[str, dict[str, float]] = {}
+    for arm in ("l0", "no_feedback"):
+        rise: dict[str, list[float]] = {}
+        for fold in active_folds(study):
+            test_tasks = clusters_in_role(study.groups, fold, "T_test")
+            for run_index in study.runs(arm, fold):
+                frameworks = study.frameworks_of(arm, fold, run_index)
+                points = checkpoint_iterations(frameworks[0].outer_completed)
+                n_e = frameworks[0].n_e
+                first = elect_framework(frameworks, points[0], n_e)
+                last = elect_framework(frameworks, points[-1], n_e)
+                for task in test_tasks:
+                    j_first = index.task_score(arm, fold, run_index, first.name, task, "D0", "mean")
+                    j_last = index.task_score(arm, fold, run_index, last.name, task, "D0", "mean")
+                    rise.setdefault(task, []).append(j_last - j_first)
+        per_arm[arm] = {c: mean(v) for c, v in rise.items()}
+    clusters = [c for c in tested_clusters(study) if c in per_arm["l0"] and c in per_arm["no_feedback"]]
+    summary = cluster_summary({c: per_arm["l0"][c] - per_arm["no_feedback"][c] for c in clusters})
+    summary.update({"l0_rise_mean": mean([per_arm["l0"][c] for c in clusters]),
+                    "no_feedback_rise_mean": mean([per_arm["no_feedback"][c] for c in clusters]),
+                    "tested": False})
+    return summary
+
+
+def handover_diagnostics(study: Study) -> dict:
+    """The hand-over, described per arm: where the handed-over frameworks came from, and their drop.
+
+    For each run: the outer iteration of each of the n_E handed-over frameworks, and the mean over them of
+    J_sel(T_train) - J_sel(T_eval). The drop mixes winner's bias with the change of tasks, so it is read
+    only as a comparison between arms (paired by fold and run). Not tests.
+    """
+    report: dict = {"tested": False, "arms": {}}
+    drops: dict[str, dict[tuple[int, int], float]] = {}
+    for arm in ARMS:
+        origins: list[int] = []
+        drop_by_run: dict[tuple[int, int], float] = {}
+        for fold in active_folds(study):
+            for run_index in study.runs(arm, fold):
+                frameworks = frameworks_by_name(study.frameworks_of(arm, fold, run_index))
+                n_e = frameworks[0].n_e
+                candidates = [
+                    Candidate(id=item.name, score=j_sel_from_rows(item.train_rows), cost=item.cost,
+                              iteration=item.outer_iteration, position=item.position)
+                    for item in frameworks
+                ]
+                handed = handover(candidates, n_e)
+                by_name = {item.name: item for item in frameworks}
+                origins.extend(item.iteration for item in handed)
+                drop_by_run[(fold, run_index)] = mean([
+                    j_sel_from_rows(by_name[item.id].train_rows) - j_sel_from_rows(by_name[item.id].eval_rows)
+                    for item in handed
+                ])
+        counts: dict[int, int] = {}
+        for value in origins:
+            counts[value] = counts.get(value, 0) + 1
+        report["arms"][arm] = {
+            "origin_iteration_mean": mean([float(v) for v in origins]),
+            "origin_iteration_counts": {str(k): counts[k] for k in sorted(counts)},
+            "drop_mean": mean(list(drop_by_run.values())),
+            "drop_spread": statistics.stdev(list(drop_by_run.values())) if len(drop_by_run) > 1 else 0.0,
+        }
+        drops[arm] = drop_by_run
+    for other in ("independent", "no_feedback"):
+        keys = [k for k in drops["l0"] if k in drops[other]]
+        report[f"drop_l0_minus_{other}"] = mean([drops["l0"][k] - drops[other][k] for k in keys]) if keys else None
+    return report
+

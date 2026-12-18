@@ -305,18 +305,18 @@ M11 produces J₀ and opens D0 once. It exists only as prose today.
 - ☐ List which passages of the methodology are superseded: the 19 Dec end date, "largest R is 6", and the 4 Dec seed plan.
 - ☐ Close `> OPEN Q-M8-N` and `> OPEN Q-M8-SCORING` in the template.
 
-**Analysis code (pinned by the hash)**
-- ☐ "Claim" only if RQ1 is settled; "rules out δ" requires both bounds below δ.
-- ☐ B.7 (2): intervals for O per arm, the difference N − D̄, and no-feedback's naive gap.
-- ☐ Intervals for π and for G(IS) − G(L0).
-- ☐ The RQ4 contrast with its interval.
-- ☐ Failure sensitivities at −log 1.5 and −log 4, substituted at the checkpoint level, with selection unchanged.
-- ☐ The hand-over diagnostics (iteration of origin; the T_train → T_eval drop).
+**Analysis code (pinned by the hash)**, done 17 Dec (A2)
+- ☑ "Claim" only if RQ1 is settled; "rules out δ" requires both bounds below δ.
+- ☑ B.7 (2): intervals for O per arm, the difference N − D̄, and no-feedback's naive gap.
+- ☑ Intervals for π and for G(IS) − G(L0).
+- ☑ The RQ4 contrast with its interval.
+- ☑ Failure sensitivities at −log 1.5 and −log 4, substituted at the checkpoint level, with selection unchanged.
+- ☑ The hand-over diagnostics (iteration of origin; the T_train → T_eval drop).
 
 **Runner (launch lock)**
 - ☐ `experiment/config.py`: `I_FIXED` set to the chosen I, and B_run recomputed from it. Check the RQ4 points.
 - ☐ D-7: schedule fold by fold. Start each frozen fold's test-phase L1 runs early, and keep the D0 scoring for one sealed batch.
-- ☐ `analysis/`: accept G = 10 for the fold-3 fallback (2¹⁰ sign-flip patterns).
+- ☑ `analysis/`: accept G = 10 for the fold-3 fallback (2¹⁰ sign-flip patterns). Done in A2.
 - ☐ D-6: launch with no GPUs visible and the GPU cap at 0. Check that torch runs on CPU inside the 2-core allotment.
 - ☐ Log it if the 60-batch IS guard ever binds.
 - ☐ L0 runs scheduled first.

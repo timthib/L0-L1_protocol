@@ -25,8 +25,17 @@ from analysis.synthetic import (
 from analysis.stats import mean
 
 
-EFFECT = Path("/share/timotheethibault-local/l0l1/m5-synthetic/effect")
-NULL = Path("/share/timotheethibault-local/l0l1/m5-synthetic/null")
+import os
+import tempfile
+
+# On the server the planted registries live on the private disk. Elsewhere (a laptop or a cloud
+# session) they are built in a temporary directory. L0L1_SYNTHETIC_ROOT overrides both.
+_SERVER_ROOT = Path("/share/timotheethibault-local/l0l1/m5-synthetic")
+SYNTHETIC_ROOT = Path(os.environ.get("L0L1_SYNTHETIC_ROOT", "")) if os.environ.get("L0L1_SYNTHETIC_ROOT") else (
+    _SERVER_ROOT if _SERVER_ROOT.parent.exists() else Path(tempfile.gettempdir()) / "l0l1-m5-synthetic"
+)
+EFFECT = SYNTHETIC_ROOT / "effect"
+NULL = SYNTHETIC_ROOT / "null"
 
 
 def _ensure(root: Path, scenario: str) -> None:
@@ -45,7 +54,8 @@ def _ensure(root: Path, scenario: str) -> None:
 class PlantedRegistryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        free = shutil.disk_usage("/share/timotheethibault-local").free
+        SYNTHETIC_ROOT.mkdir(parents=True, exist_ok=True)
+        free = shutil.disk_usage(SYNTHETIC_ROOT).free
         if free < 2 * 1024**3:
             raise unittest.SkipTest("private disk has under 2 GiB free")
         _ensure(EFFECT, "effect")
@@ -136,6 +146,44 @@ class PlantedRegistryTests(unittest.TestCase):
         self.assertGreater(self.effect["diversity"]["arms"]["l0"]["distance_mean"], 0.0)
         self.assertIn("distance_by_iteration", self.effect["diversity"]["arms"]["l0"])
         self.assertFalse(self.effect["diversity"]["tested"])
+
+    def test_a5_outputs_on_the_planted_effect(self):
+        # D-5 readings with both upper bounds; the smallest gain ruled out is reported.
+        b7 = self.effect["b7"]
+        self.assertEqual(b7["l0_vs_independent"]["reading"], "claim")
+        self.assertTrue(b7["l0_vs_independent"]["settled"])
+        self.assertEqual(b7["l0_vs_no_feedback"]["reading"], "rules_out_delta")
+        self.assertLess(b7["l0_vs_no_feedback"]["upper95_two_level"], self.effect["constants"]["delta"])
+        # B.7 (2): per-cluster intervals, and naive minus sealed for both comparisons.
+        for arm in ("l0", "no_feedback", "independent"):
+            self.assertEqual(len(b7["by_arm"][arm]["eval_minus_sealed"]["ci95"]), 2)
+        for name in ("l0_vs_independent", "l0_vs_no_feedback"):
+            self.assertIsNotNone(b7["arm_gap"][name]["naive_minus_sealed"])
+        # RQ4 contrast: L0 rises from 0.125 to 0.5, no-feedback is flat.
+        self.assertAlmostEqual(self.effect["rq4_contrast"]["mean"], 0.375)
+        self.assertFalse(self.effect["rq4_contrast"]["tested"])
+        # Intervals for pi and for G(IS) - G(L0).
+        self.assertEqual(len(self.effect["rq2"]["l0"]["pi_cluster"]["ci95"]), 2)
+        self.assertEqual(len(self.effect["rq2"]["g_independent_minus_l0_cluster"]["ci95"]), 2)
+        # Hand-over, described per arm; feedback gap read as L0 minus no-feedback.
+        self.assertIn("origin_iteration_mean", self.effect["handover"]["arms"]["l0"])
+        self.assertEqual(len(self.effect["rq3"]["feedback_gap_l0_minus_no_feedback"]), 5)
+        # Failure sensitivities at -log 1.5 and -log 4.
+        self.assertEqual(len(self.effect["failure_sensitivity"]), 2)
+        self.assertFalse(self.effect["constants"]["d7_fold3_dropped"])
+
+    def test_fold3_fallback_runs_on_ten_clusters(self):
+        from analysis.study import analyse_study, load_study
+
+        study = load_study(EFFECT)
+        study.frameworks = [item for item in study.frameworks if item.fold != 3]
+        study.checkpoints = [item for item in study.checkpoints if item.fold != 3]
+        report = analyse_study(study)
+        self.assertTrue(report["constants"]["d7_fold3_dropped"])
+        self.assertEqual(report["primary"]["n_clusters"], 10)
+        self.assertEqual(report["primary"]["sign_flips"], 1024)
+        self.assertEqual(report["primary"]["reading"], "claim")
+        self.assertEqual(len(report["j0"]["l0"]), 10)
 
     def test_null_diff_covers_every_cluster(self):
         self.assertEqual(set(NULL_DIFF), set(all_clusters(load_groups())))

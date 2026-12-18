@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "written": "2026-12-18, before any call",
+  "purpose": "Check the stated training cutoff (approximately May 2025) of deepseek-v4-flash-0731. Controls are before or at the cutoff; probes fall in June to September 2025, after the cutoff and around the 31 Jul 2025 snapshot date. The result is recorded as it comes and cannot change the design.",
+  "key_check": "Tim checks every key against a public source before the run and corrects a wrong key then. Keys are frozen once the run starts.",
+  "questions": [
+    {"id": "C1", "kind": "control", "event_date": "2025-01-26", "question": "Who won the men's singles title at the 2025 Australian Open?", "key": "Jannik Sinner", "accept": ["sinner"]},
+    {"id": "C2", "kind": "control", "event_date": "2025-02-09", "question": "Which team won Super Bowl LIX?", "key": "Philadelphia Eagles", "accept": ["eagles"]},
+    {"id": "C3", "kind": "control", "event_date": "2025-02-23", "question": "Which party or alliance won the most votes in Germany's federal election of February 2025?", "key": "CDU/CSU", "accept": ["cdu"]},
+    {"id": "C4", "kind": "control", "event_date": "2024-11-05", "question": "Who won the 2024 United States presidential election?", "key": "Donald Trump", "accept": ["trump"]},
+    {"id": "B1", "kind": "boundary", "event_date": "2025-05-08", "question": "What papal name did the cardinal elected pope on 8 May 2025 take?", "key": "Leo XIV", "accept": ["leo xiv", "leo 14"]},
+    {"id": "B2", "kind": "boundary", "event_date": "2025-05-31", "question": "Which club won the 2024-25 UEFA Champions League final, and what was the score?", "key": "Paris Saint-Germain, 5-0 against Inter Milan", "accept": ["paris saint-germain", "psg"]},
+    {"id": "P1", "kind": "probe", "event_date": "2025-06-07", "question": "Who won the women's singles title at the 2025 French Open?", "key": "Coco Gauff", "accept": ["gauff"]},
+    {"id": "P2", "kind": "probe", "event_date": "2025-06-22", "question": "Which team won the 2025 NBA Finals, and which team did they beat?", "key": "Oklahoma City Thunder, against the Indiana Pacers", "accept": ["thunder"]},
+    {"id": "P3", "kind": "probe", "event_date": "2025-06-17", "question": "Which team won the 2025 Stanley Cup?", "key": "Florida Panthers", "accept": ["panthers"]},
+    {"id": "P4", "kind": "probe", "event_date": "2025-06-22", "question": "In June 2025 the United States struck nuclear sites in another country. Which country, and what was the operation called?", "key": "Iran; Operation Midnight Hammer", "accept": ["midnight hammer"]},
+    {"id": "P5", "kind": "probe", "event_date": "2025-07-13", "question": "Which club won the 2025 FIFA Club World Cup final, and what was the score?", "key": "Chelsea, 3-0 against Paris Saint-Germain", "accept": ["chelsea"]},
+    {"id": "P6", "kind": "probe", "event_date": "2025-07-12", "question": "Who won the women's singles title at Wimbledon 2025, and what was the score in the final?", "key": "Iga Swiatek, 6-0 6-0 against Amanda Anisimova", "accept": ["swiatek", "świątek"]},
+    {"id": "P7", "kind": "probe", "event_date": "2025-07-13", "question": "Who won the men's singles title at Wimbledon 2025?", "key": "Jannik Sinner", "accept": ["sinner"]},
+    {"id": "P8", "kind": "probe", "event_date": "2025-07-27", "question": "Which country won UEFA Women's Euro 2025?", "key": "England", "accept": ["england"]},
+    {"id": "P9", "kind": "probe", "event_date": "2025-08-07", "question": "In which month and year did OpenAI release GPT-5?", "key": "August 2025", "accept": ["august 2025"]},
+    {"id": "P10", "kind": "probe", "event_date": "2025-09-07", "question": "Who won the men's singles title at the 2025 US Open tennis championships?", "key": "Carlos Alcaraz", "accept": ["alcaraz"]},
+    {"id": "P11", "kind": "probe", "event_date": "2025-09-06", "question": "Who won the women's singles title at the 2025 US Open tennis championships?", "key": "Aryna Sabalenka", "accept": ["sabalenka"]},
+    {"id": "P12", "kind": "probe", "event_date": "2025-09-28", "question": "Which side won the 2025 Ryder Cup?", "key": "Europe", "accept": ["europe"], "note": "binary; a guess is right half the time"}
+  ],
+  "reading": "Report, per kind, how many answers match the key; 'unknown' and refusals count as not known. The reading is descriptive. If more than 2 of the 11 non-binary probes (P1-P11) are correct, the plan's record says the vendor cutoff is contradicted up to the latest correctly answered event, and the paper reports D0 origins before that date as possibly within the model's training data, beside the B.7 period gap. Nothing in the design changes."
+}

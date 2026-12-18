@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 
 import pytest
 
@@ -117,6 +118,10 @@ def test_launch_lock_pins_search_code(hashed, tmp_path):
     for rel in ("smoke/agent_entry.py", "setup/gateway/llm_gateway.py"):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text("y = 1\n")
+    # Tree hashes cover git-tracked files only (C1), so track the new files.
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t",
+                    "commit", "-qm", "code"], check=True, capture_output=True)
     params = runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
     path = tmp_path / "m9-runs" / "launch.lock.json"  # under the run root, not in experiment/
     first = runner.launch_lock(params, path, repo)

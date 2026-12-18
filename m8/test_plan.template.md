@@ -129,8 +129,13 @@ I = {{OUTER_I}} and S = {{S}} that is {{L1_PER_RUN}} L1 runs, so B_run = {{B_RUN
   approximate. The snapshot id ends in `0731`; if that is a release date (31 Jul 2025), the release
   postdates D0's start, so the seal rests on the stated training cutoff, checked by the probe below.
 
-> OPEN Q-M8-PROBE (Tim): cite the cutoff probe already run: its date, what it asked, its result, and the file where it is recorded. Replace this line with that sentence.
+Cutoff probe, run on 17 Dec 2026 (`m8/cutoff_probe_result.json`, questions `m8/cutoff_probe_questions.json`, SHA-256 `38983ae5833c14e84bb246ef4ac904c3b928f68d5d406ba7b43ef42903b585a9`): the model answered 3 of 4 controls, 0 of 2 boundary events (May 2025) and 0 of 11 non-binary events from June to September 2025 correctly; consistent with the stated cutoff. Four answers graded "incorrect" by the automatic key-term match (P2, P3, P8, P12) said the event had not happened yet; on review they are counted as "unknown", which changes none of the counts above. Memorisation of the series was probed separately on 14 Nov 2026 (`experiment_design/contamination_rule_v4_ee79.md`, §5).
 
+- **Drift checks (pre-registered in `experiment_design/contamination_rule_v4_ee79.md`, §4).** The 10
+  fixed prompts × 3 repeats are run against the 14 Nov baseline before the launch, at least once during
+  the search, and after the test phase's last L1 run, before the D0 batch. Drift is flagged under that
+  rule's thresholds, or if any call returns a model other than `deepseek-v4-flash-0731`. If drift is
+  flagged, results after the last passing check are a separate model condition and are not pooled.
 - No browsing and no search tools. The agent user's only network route is the Model Studio endpoint
   (M1: `firewall_apply_ok uid=999`, `sandbox_checks=PASS`). The M1 sandbox probe is re-run on the
   launch machine before the search, and its output is kept with the launch lock.
@@ -182,22 +187,35 @@ powered for seed noise.
 **Signal.** The reading is that a null RQ1 is expected and B.7 leads the paper. This is recorded here,
 before D0.
 
-**Expected outcomes, stated before the search.** At σ_Δ = {{SIGMA_DELTA}}. The sign-flip and "no gain"
-columns use a normal approximation (standard error ≈ 0.057). "Settled" is the full RQ1 rule of
-section 9, from a simulation with normal noise.
+**Which pilot numbers are used.** The sizing above (σ_Δ, MDE, SD_seed, SD_run, the gates and the
+signal reading) is the 4 Dec pilot run, as in the M7 debrief and D-1, D-2 and D-4 (`m8/sizing_4dec.json`).
+The 5 Dec `pilot/pilot_summary.json` is used only for the per-run power simulation below. Power at δ
+and at the MDE is read against the sizing σ_Δ = {{SIGMA_DELTA}} (Tim, 18 Dec 2026).
+
+**Expected outcomes, stated before the search.** All columns are simulated on the per-run pilot data
+(`python -m m8.power_sim --summary pilot/pilot_summary.json --draws 10000`, seed 20261218, 10,000
+bootstrap draws; Monte Carlo standard error at most 0.5 points). The noise is resampled from the
+5 Dec pilot's d(r, c) at S = 3 (σ_Δ = 0.133 in that file; within-cluster run SD 0.270; between-cluster
+SD 0.055 after removing the pilot's run noise). Runs are shared within a fold, as in the search. Each
+column applies the full rule of section 9 and the D-5 readings. R = 8, S = 3, 3 folds × 5 clusters:
 
 | True mean D | Sign-flip passes | Settled | No gain ≥ δ | Unresolved |
 | --- | --- | --- | --- | --- |
-| 0 | 5% | below 5% | 18–28% | about 70–75% |
-| δ = 0.049 | about 21% | lower | about 5% | about 75% |
-| 0.144 (the MDE) | about 80% | about 65% | about 0 | about 35% |
-| about 0.17 | | about 80% | about 0 | |
+| 0 | 13% | 1% | 23% | 76% |
+| δ = 0.049 | 54% | 12% | 3% | 85% |
+| 0.144 (the MDE) | 98% | 85% | < 1% | 15% |
+| 0.170 | 99% | 93% | 0% | 7% |
+
+Under the fallback (2 folds × 5 clusters, G = 10): settled 1%, 11%, 71% and 83% at the same four
+effects; sign-flip 14%, 46%, 94% and 97%.
+
+At a true mean of 0 the sign-flip alone passes 13% of the time, not 5%: the runs are shared across a
+fold's clusters, so those clusters are correlated. The full "settled" rule (sign-flip, two-level
+interval and all fold means positive) passes 1% of the time at 0. The test itself is unchanged.
 
 The one-sided 95% upper bound U is expected to sit about 0.094 above the observed mean. With a mean
 near 0, the design rules out gains above about 10% in MASE, not 5%. Raising R from 8 to 12 would add
 about 5 points of power: the limit is the 15 clusters.
-
-> OPEN Q-M8-POWER (Claude, before the hash): re-run the "settled" simulation on the per-run pilot data in the pilot summary on the server, and replace the "Settled" column with its result and the sentence "simulated on the per-run pilot data".
 
 **Schedule (D-7).**
 - **Order.** The search runs fold by fold: fold 1's L0 and no-feedback runs first, each independent

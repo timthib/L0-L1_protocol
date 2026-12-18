@@ -22,6 +22,8 @@ never loaded here; they belong to M11.
 from __future__ import annotations
 
 import argparse
+import heapq
+import itertools
 import json
 import os
 import re
@@ -29,7 +31,7 @@ import sys
 import threading
 import time
 import traceback
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -237,11 +239,91 @@ def estimate(cfg: C.StudyConfig) -> dict:
     }
 
 
+# --- fold-priority run pool (methodology D-7) ----------------------------------------------------
+
+ARM_RANK = {"l0": 0, "no_feedback": 0, "independent": 1}
+
+
+def run_priority(fold: int, arm: str, run_index: int) -> tuple:
+    """Order in which queued runs start (D-7: folds finish in order).
+
+    Fold first; within a fold, L0 and no-feedback before independent sampling; then run index.
+    An independent run of fold f therefore starts before any not-yet-started run of fold f + 1,
+    even though it is queued later (it waits for its paired L0 run's search spend). The arm name
+    is the last key only so that the order is total (l0 before no_feedback, as planned)."""
+    return (fold, ARM_RANK[arm], run_index, C.ARMS.index(arm) if arm in C.ARMS else len(C.ARMS))
+
+
+class PriorityRunPool:
+    """A fixed set of worker threads that start the queued run with the smallest priority key,
+    instead of the first one queued. `submit` returns a concurrent.futures.Future."""
+
+    def __init__(self, max_workers: int, thread_name_prefix: str = "run") -> None:
+        if max_workers < 1:
+            raise ValueError("max_workers must be at least 1")
+        self._heap: list = []
+        self._seq = itertools.count()
+        self._cond = threading.Condition()
+        self._closed = False
+        self._threads = [threading.Thread(target=self._worker, name=f"{thread_name_prefix}_{i}", daemon=False)
+                         for i in range(max_workers)]
+        for t in self._threads:
+            t.start()
+
+    def submit(self, key: tuple, fn, *args, **kwargs) -> Future:
+        fut: Future = Future()
+        with self._cond:
+            if self._closed:
+                raise RuntimeError("cannot submit to a closed pool")
+            heapq.heappush(self._heap, (key, next(self._seq), fut, fn, args, kwargs))
+            self._cond.notify()
+        return fut
+
+    def _worker(self) -> None:
+        while True:
+            with self._cond:
+                while not self._heap and not self._closed:
+                    self._cond.wait()
+                if not self._heap:
+                    return
+                _, _, fut, fn, args, kwargs = heapq.heappop(self._heap)
+            if not fut.set_running_or_notify_cancel():
+                continue
+            try:
+                result = fn(*args, **kwargs)
+            except BaseException as exc:  # noqa: BLE001 - handed to the caller through the future
+                fut.set_exception(exc)
+            else:
+                fut.set_result(result)
+
+    def shutdown(self, wait: bool = True) -> None:
+        """Run everything already queued, then stop the workers."""
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()
+        if wait:
+            for t in self._threads:
+                t.join()
+
+    def __enter__(self) -> "PriorityRunPool":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.shutdown(wait=True)
+
+
+def fold_marker_path(root: Path, fold: int) -> Path:
+    """`fold_<f>.done` in the run root: written once every run of fold f has its result.json."""
+    return root / f"fold_{fold}.done"
+
+
 # --- the launcher -------------------------------------------------------------------------------
 
 class Launcher:
-    """Runs every planned search. L0 and no-feedback runs start at once; each independent run
-    starts when its paired L0 run has finished its search phase (it needs that run's spend)."""
+    """Runs every planned search. L0 and no-feedback runs are queued at once; each independent run
+    is queued when its paired L0 run has finished its search phase (it needs that run's spend).
+    Queued runs start in fold-priority order (`run_priority`, D-7), and `fold_<f>.done` is written
+    in the run root when every run of fold f has finished."""
 
     def __init__(self, cfg: C.StudyConfig, backend, code_info: dict, sleep=None,
                  groups: dict[str, tuple[str, ...]] | None = None) -> None:
@@ -253,6 +335,7 @@ class Launcher:
         self.status: dict[str, dict] = {}
         self._lock = threading.Lock()
         self._futures: list = []
+        self.schedule_log: list[tuple[str, str]] = []  # ("queued" | "started", run_id), in order
 
     def _spec(self, job: RunJob) -> RunSpec:
         return RunSpec(fold=job.fold, arm=job.arm, run_index=job.run_index, run_id=job.run_id, seeds=job.seeds,
@@ -263,8 +346,17 @@ class Launcher:
             self.status.setdefault(run_id, {}).update(fields, updated_utc=now_utc())
             atomic_write_json(self.cfg.root / "status.json", self.status)
 
+    def _submit(self, run: SearchRun) -> None:
+        spec = run.spec
+        with self._lock:
+            self.schedule_log.append(("queued", spec.run_id))
+            self._futures.append(self.run_pool.submit(run_priority(spec.fold, spec.arm, spec.run_index),
+                                                      self._execute, run))
+
     def _execute(self, run: SearchRun) -> dict | None:
         rid = run.spec.run_id
+        with self._lock:
+            self.schedule_log.append(("started", rid))
         self._set(rid, state="running", arm=run.spec.arm, fold=run.spec.fold, run_index=run.spec.run_index)
         try:
             result = run.execute()
@@ -282,7 +374,27 @@ class Launcher:
         self._set(rid, state="done", elected=result["elected"],
                   elected_framework_hash=result["elected_framework_hash"],
                   outer_iterations=result["outer_iterations_completed"])
+        self._mark_fold_if_done(run.spec.fold)
         return result
+
+    def _mark_fold_if_done(self, fold: int) -> bool:
+        """Write `fold_<f>.done` once every planned run of the fold is done. An existing marker is
+        kept as it is (a resume over a finished fold re-reads the runs and leaves it in place)."""
+        rids = [j.run_id for j in self.jobs if j.fold == fold]
+        with self._lock:
+            if not rids or any(self.status.get(r, {}).get("state") != "done" for r in rids):
+                return False
+            path = fold_marker_path(self.cfg.root, fold)
+            if path.exists():
+                return True
+            runs = {}
+            for r in rids:
+                res = self.cfg.root / "runs" / r / "result.json"
+                runs[r] = {"result_sha256": file_sha256(res),
+                           "elected_framework_hash": self.status[r].get("elected_framework_hash")}
+            atomic_write_json(path, {"fold": fold, "mode": self.cfg.mode, "runs": runs,
+                                     "written_utc": now_utc(), "code": self.code_info})
+            return True
 
     def _log_failure(self, rid: str, exc: BaseException) -> None:
         path = self.cfg.root / "failures.jsonl"
@@ -301,9 +413,7 @@ class Launcher:
                 return
             self._submitted.add(job.run_id)
         paired = ResourceSpend(**search["spend"])
-        ind = SearchRun(self._spec(job), self.shared, paired_spend=paired)
-        with self._lock:
-            self._futures.append(self.run_pool.submit(self._execute, ind))
+        self._submit(SearchRun(self._spec(job), self.shared, paired_spend=paired))
 
     def run(self) -> dict:
         cfg = self.cfg
@@ -314,7 +424,7 @@ class Launcher:
         started = now_utc()
         with ThreadPoolExecutor(max_workers=cfg.parallel_gate + 8, thread_name_prefix="l1") as l1_pool, \
                 ThreadPoolExecutor(max_workers=cfg.score_parallel, thread_name_prefix="score") as score_pool, \
-                ThreadPoolExecutor(max_workers=cfg.max_concurrent_runs, thread_name_prefix="run") as run_pool:
+                PriorityRunPool(cfg.max_concurrent_runs, thread_name_prefix="run") as run_pool:
             self.run_pool = run_pool
             self.shared = Shared(cfg=cfg, backend=self.backend, l1_pool=l1_pool, score_pool=score_pool,
                                  llm_slots=slots, llm_gate=gate, code_info=self.code_info, sleep=self.sleep)
@@ -323,10 +433,8 @@ class Launcher:
             for job in self.jobs:
                 if job.arm == "independent":
                     continue
-                run = SearchRun(self._spec(job), self.shared,
-                                on_search_done=self._on_search_done if job.arm == "l0" else None)
-                with self._lock:
-                    self._futures.append(run_pool.submit(self._execute, run))
+                self._submit(SearchRun(self._spec(job), self.shared,
+                                       on_search_done=self._on_search_done if job.arm == "l0" else None))
             while True:
                 with self._lock:
                     pending = [f for f in self._futures if not f.done()]
@@ -343,6 +451,8 @@ class Launcher:
         for job in self.jobs:
             if job.arm == "independent" and job.run_id not in self._submitted:
                 self._set(job.run_id, state="blocked", error=f"paired run {job.paired_with} did not finish its search")
+        for fold in cfg.folds:
+            self._mark_fold_if_done(fold)
         summary = self._summary(started)
         atomic_write_json(cfg.root / ("tiny_summary.json" if cfg.mode == "tiny" else "m9_summary.json"), summary)
         return summary
@@ -369,6 +479,7 @@ class Launcher:
             "abort_reason": self.shared.abort_reason,
             "runs_planned": len(self.jobs),
             "runs_done": len(done),
+            "folds_done": [f for f in self.cfg.folds if fold_marker_path(root, f).exists()],
             "runs_not_done": {rid: s for rid, s in self.status.items() if s.get("state") != "done"},
             "elected": {rid: s.get("elected") for rid, s in done.items()},
             "l1_runs_on_disk": len(l1),
