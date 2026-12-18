@@ -291,6 +291,7 @@ def main() -> int:
                 "log": args.log,
                 "stub": args.stub,
                 "model": PINNED_MODEL,
+                "upstream": args.upstream,
                 "key_set": bool(os.environ.get("DASHSCOPE_API_KEY")),
             }
         ),

@@ -1,5 +1,7 @@
 # Contamination rule v4 (supersedes v3 §7 only; §1–§6 = v3 unchanged)
 
+> **Endpoint for the pilot and the search, 3 Dec 2026.** Calls use Singapore, `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`. A China (Beijing) key is held until that account finishes identity verification. The model id is still `deepseek-v4-flash-0731`.
+
 > **v4 note.** Copied from contamination_rule_v3.md (sha256 c13aef24…b453). §1–§6 below are v3 verbatim (frozen). v3 §7 is replaced by the v4 §7 below; v3 §8 is adapted as v4 §8; §9 (screening stopping rule) and §10 (fold rule) are new. User approval 2026-11-14 ~20:58 UTC+8 (owner messages: "Draft rule v4 replacing §7 with a frequency-appropriate reference set chosen by principle … hash it before running").
 
 Status: DRAFT. Written 2026-11-14, about 16:45 (Asia/Shanghai). This was **before any chat call to the probe model and before any score**. Only `GET /models` on the Singapore endpoint had been called, at about 16:40 UTC+8 (logged in `probe_logs/dashscope_intl_models_20261114.json`).

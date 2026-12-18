@@ -1,0 +1,12 @@
+---
+description: Singapore DashScope endpoint until China identity verification finishes
+alwaysApply: true
+---
+
+# DashScope region
+
+Use Singapore for the pilot and the search. The model id stays `deepseek-v4-flash-0731`.
+
+`DASHSCOPE_API_KEY` and `DASHSCOPE_BASE_URL` in `/share/timotheethibault-local/l0l1/.env` are the Singapore key and `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`. `DASHSCOPE_API_KEY_CHINA` is held until Beijing finishes identity verification. A key works only on its own host.
+
+Source the whole file before starting the gateway. No spaces around `=`. Do not print a key. Restart a gateway already listening on port 8787. Off-peak hours, context cache, and the billing holds are in `AGENT_GPU_GUIDE.md` section 2a.
