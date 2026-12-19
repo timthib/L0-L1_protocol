@@ -14,6 +14,9 @@ type PlanSource = {
   lock_created_utc?: string | null;
 };
 
+/** From the launch record in SERVER_LOG.md on grok/test-plan-lock. The plan text keeps its planned start. */
+const SEARCH_STARTED = "19 Dec 2026, 10:38 CST";
+
 const meta = source as PlanSource;
 
 function slug(text: string): string {
@@ -66,7 +69,8 @@ export function PlanPage() {
         {hashed ? (
           <p>
             <strong>Hashed plan.</strong> This is the text the test plan hash pins. Nothing in it
-            changes after the hash; a later change is logged as a deviation.
+            changes after the hash; a later change is logged as a deviation. The search started on{" "}
+            {SEARCH_STARTED}; the plan's "planned search start" is left as hashed.
           </p>
         ) : (
           <p>
@@ -79,6 +83,11 @@ export function PlanPage() {
             <dt>Source</dt>
             <dd>
               <code>{meta.source_path}</code> at commit <code>{meta.git_commit.slice(0, 12)}</code>
+              {hashed ? (
+                <>
+                  , tag <code>{meta.git_ref}</code>
+                </>
+              ) : null}
             </dd>
           </div>
           <div>

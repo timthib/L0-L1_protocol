@@ -63,7 +63,7 @@ git fetch origin
 # Stage 1: the draft Tim validated on 18 Dec 2026
 python3 monitor/scripts/sync_plan.py --ref origin/main --source m8/test_plan.DRAFT.md
 # Stage 2: the hashed plan, after the launch lock
-python3 monitor/scripts/sync_plan.py --ref origin/grok/test-plan-lock \
+python3 monitor/scripts/sync_plan.py --ref test-plan-v1 \
     --source m8/test_plan.md --lock m8/test_plan.lock.json
 ```
 

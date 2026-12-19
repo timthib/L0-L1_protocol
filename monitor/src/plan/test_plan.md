@@ -1,5 +1,3 @@
-<!-- DRAFT: not for hashing. Rendered 2026-12-18T00:54Z -->
-
 # Test plan (M8), version 1
 
 **What this file is.** The list of every choice that can touch the final test, written down before the
@@ -17,8 +15,8 @@ decision or a record still missing; the renderer refuses to produce the final pl
 
 | Item | Value |
 | --- | --- |
-| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 18 Dec 2026 (T2), 2026-12-18T08:54+08:00 |
-| Methodology | `methodology.md` at commit `394dff2aa68df1e462fd5526de752955917b7597`, SHA-256 `f12cd81551a3367fbf8f9bdcbb6a6dbc902cd48c70c2b201a84fa1e3f38564aa` |
+| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 18 Dec 2026 (T2), 2026-12-18T12:24+08:00 |
+| Methodology | `methodology.md` at commit `1eb4d519dbd58b4711a9d1180600be9cd790ad3b`, SHA-256 `11742f3179893a278e04c9fc49bcdac0a73a1baa40f5db871c249ef3034637d3` |
 | Planned search start | 2026-12-18T12:00:00+08:00 |
 | All work ends | 24 Dec 2026, 00:00 CST: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7). |
 | Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback). Methodology, "Deviations recorded before the hash". |

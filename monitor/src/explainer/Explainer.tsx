@@ -241,7 +241,8 @@ export function Explainer() {
         <article className="fact span-2">
           <h2>Schedule</h2>
           <p>
-            Planned search start: 18 Dec 2026, 12:00 CST. The search runs fold by fold (D-7). Each
+            The search started on 19 Dec 2026 at 10:38 CST, after the plan was hashed (the plan's
+            planned start was 18 Dec, 12:00 CST). It runs fold by fold (D-7). Each
             fold is frozen when its runs end, and its test-phase L1 runs, which see only D1_train
             and D1_eval, start then. All D0 scoring happens in one batch, after the last fold. All
             work, the copy off the server included, ends by 24 Dec 2026, 00:00 CST.
@@ -366,8 +367,8 @@ export function Explainer() {
           <h2>Test plan</h2>
           <p>
             Every value on this page comes from the test plan. The full text is on the{" "}
-            <Link to="/plan">Test plan</Link> page: the draft Tim validated on 18 Dec 2026, replaced
-            by the hashed plan after the launch lock.
+            <Link to="/plan">Test plan</Link> page: the hashed plan (tag <code>test-plan-v1</code>),
+            with its TEST_PLAN_HASH.
           </p>
         </article>
       </section>

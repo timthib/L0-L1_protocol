@@ -1,7 +1,12 @@
 {
-  "git_commit": "1eb4d519dbd58b4711a9d1180600be9cd790ad3b",
-  "git_ref": "origin/main",
-  "sha256": "d783ed2cd6d3650d7a9b7945dec07c4a72cf9ec357168303517854c526eb5281",
-  "source_path": "m8/test_plan.DRAFT.md",
-  "stage": "draft"
+  "git_commit": "74e624082f778b30f436e314318116c70aad5e97",
+  "git_ref": "test-plan-v1",
+  "lock_created_utc": "2026-12-19T02:29:13Z",
+  "lock_git_commit": "99049f85e51c717ea1096935e58d9f9e75969cd8",
+  "lock_path": "m8/test_plan.lock.json",
+  "lock_plan_sha256": "c4062d097679b5d9816f6a5a303fd533286d0bc57451689aa4808ce13a3386b7",
+  "sha256": "c4062d097679b5d9816f6a5a303fd533286d0bc57451689aa4808ce13a3386b7",
+  "source_path": "m8/test_plan.md",
+  "stage": "hashed",
+  "test_plan_hash": "caee57efdad771574069570d11283f8b85412a779f1806a1ea5d013bc922bd5b"
 }
