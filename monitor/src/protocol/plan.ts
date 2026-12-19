@@ -13,8 +13,8 @@ export const GROUPS: Record<GroupId, readonly string[]> = {
 
 export const FOLDS: readonly { id: FoldId; train: GroupId; eval: GroupId; test: GroupId }[] = [
   { id: 1, train: "A", eval: "B", test: "C" },
-  { id: 2, train: "C", eval: "A", test: "B" },
-  { id: 3, train: "B", eval: "C", test: "A" },
+  { id: 2, train: "B", eval: "C", test: "A" },
+  { id: 3, train: "C", eval: "A", test: "B" },
 ];
 
 export const ARMS: readonly {
@@ -43,13 +43,14 @@ export const ARMS: readonly {
   },
 ];
 
+/** Values from the test plan (m8/test_plan.DRAFT.md, validated 18 Dec 2026) and D-2, D-4. */
 export const PLAN = {
   metaRuns: 8,
-  outerIterations: 10,
+  outerIterations: 5,
   seeds: 3,
   handover: 4,
   clusters: 5,
-  frameworks: { low: 2, high: 6 },
+  frameworksPerIteration: 4,
   inner: { low: 6, high: 20 },
 } as const;
 
