@@ -8,3 +8,4 @@
 
 - 19 Dec 10:30 CST, Grok: G6 TEST_PLAN_HASH caee57efdad771574069570d11283f8b85412a779f1806a1ea5d013bc922bd5b. Lock commit 74e6240. Tags methodology-v1 and test-plan-v1. Push target grok/test-plan-lock. main not pushed.
 - 19 Dec 10:38 CST, Grok: G7 launched CPU-only in tmux m9-search. launch_args cpu_only true, gpus [], score-parallel 49. TEST_PLAN_HASH caee57efdad771574069570d11283f8b85412a779f1806a1ea5d013bc922bd5b. Run root $ROOT/m9-runs.
+- 18 Dec 09:14 CST, Grok: G6 stopped. git pull --ff-only in $ROOT/repo refused. local main 3095ce5 is 1 commit ahead and 147 behind origin/main 1eb4d51. Render and hash not run.

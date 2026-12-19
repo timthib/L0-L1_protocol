@@ -345,8 +345,8 @@ function Machine({ slot }: { slot: SlotPaint | null }) {
         </div>
         <p className="caption">
           {slot && slot.steps.length > 0
-            ? `Recorded step ids ${slot.steps.join(", ")}. They are not painted onto I1–I10.`
-            : "I1–I10 stay not started. The feed does not name an outer iteration."}
+            ? `Recorded step ids ${slot.steps.join(", ")}. They are not painted onto I1–I${PLAN.outerIterations}.`
+            : `I1–I${PLAN.outerIterations} stay not started. The feed does not name an outer iteration.`}
         </p>
         <div className="loop-back" aria-hidden="true">
           <span>back to L0</span>
@@ -398,7 +398,9 @@ function Machine({ slot }: { slot: SlotPaint | null }) {
       </div>
       <aside className="inside">
         <h3>Each outer iteration</h3>
-        <RangeTrack label="n" low={PLAN.frameworks.low} high={PLAN.frameworks.high} note="frameworks" ticks={[]} />
+        <p className="range-note">
+          n = {PLAN.frameworksPerIteration} frameworks in every outer iteration, every arm (D-4).
+        </p>
         <div className="fw-row">
           {slot && slot.frameworks.length > 0 ? (
             slot.frameworks.map((item) => (

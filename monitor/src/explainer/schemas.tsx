@@ -35,7 +35,7 @@ function ProtocolSchema() {
         </text>
         <rect x="196" y="74" width="116" height="24" className="slot-box" />
         <text x="254" y="90" textAnchor="middle" className="slot-text">
-          n ∈ 2..6
+          n = 4 · I = 5
         </text>
 
         <rect x="356" y="18" width="176" height="92" className="box box-loop" />
@@ -116,7 +116,8 @@ function ProtocolSchema() {
         </text>
       </svg>
       <figcaption>
-        <strong>Seven steps.</strong> The report loops back to L0. After the last round, four
+        <strong>Seven steps.</strong> L0 writes four frameworks in each of five outer rounds, and
+        every round runs. The report loops back to L0. After the last round, four
         frameworks go to T_eval, and one L1* is elected. A difference smaller than one millionth
         is a tie, then the cheaper evaluation, then the earlier framework. L0 does not see that
         election.
@@ -199,16 +200,16 @@ function WindowsSchema() {
           next fifth
         </text>
         <text x="611" y="172" textAnchor="middle" className="axis-note">
-          two remaining slices
+          15 % · 15 %
         </text>
         <text x="826" y="172" textAnchor="middle" className="axis-note">
           1 July 2025 – 30 June 2026
         </text>
       </svg>
       <figcaption>
-        <strong>Five windows, one timeline.</strong> D1_sel, D1_score, and D0 are harness-only or
-        nobody. D0 is sealed. The last two pre-test slices are drawn the same width; their ratio
-        is not fixed.
+        <strong>Five windows, one timeline.</strong> D1 is cut in time order into 50, 20, 15 and
+        15 %, with a gap of one horizon between windows. D1_sel, D1_score, and D0 are harness-only
+        or nobody. D0 is sealed: twelve monthly origins, scored once, in one batch.
       </figcaption>
     </figure>
   );
@@ -275,8 +276,9 @@ function FoldsSchema() {
         </div>
       </div>
       <figcaption>
-        <strong>Three folds.</strong> Fold 1 trains on A, fold 2 on C, fold 3 on B. A group of five
-        stays together. Nothing is carried across folds. T_test is locked.
+        <strong>Three folds.</strong> Fold 1 searches on A, fold 2 on B, fold 3 on C. A group of
+        five stays together, and every cluster is a test cluster exactly once. Nothing is carried
+        across folds. T_test is locked. The folds run one after another (D-7).
       </figcaption>
     </figure>
   );
