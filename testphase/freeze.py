@@ -75,6 +75,28 @@ class RunView:
         return read_json(self.saved_dir(name) / "object.json")
 
 
+def object_owner(obj: dict, run_id: str, name: str, by_name: dict) -> str | None:
+    """The framework name `obj` (a saved object.json) was written for, if it may stand for `name`.
+
+    The search keys saved objects by framework hash, so two frameworks of the same run with
+    identical files share one saved object, written under the first name. That object stands for
+    `name` when it is of the same run and its framework hash equals both the search record's hash
+    for `name` and for the name it records. Anything else returns None.
+    """
+    if obj.get("run_id") != run_id:
+        return None
+    owner = obj.get("name")
+    if owner == name:
+        return name
+    mine, theirs = by_name.get(name), by_name.get(owner)
+    if mine is None or theirs is None:
+        return None
+    digest = obj.get("framework_hash")
+    if digest and digest == mine.get("framework_hash") == theirs.get("framework_hash"):
+        return str(owner)
+    return None
+
+
 def load_run(run_dir: Path, search_root: Path) -> RunView:
     result = read_json(run_dir / "result.json")
     view = RunView(dir=run_dir, search_root=search_root, result=result,
@@ -191,6 +213,7 @@ def check_run(run: RunView, s_expected: int | None) -> tuple[dict, list[str], di
         need.add(pt["elected"])
         need.update(pt["top_n_e"])
     saved_index = {}
+    aliases: dict[str, str] = {}
     for name in sorted(need):
         entry = res.get("saved_objects", {}).get(name)
         if entry is None:
@@ -212,8 +235,11 @@ def check_run(run: RunView, s_expected: int | None) -> tuple[dict, list[str], di
             miss(f"saved object {name}: framework files missing or changed")
         if name in run.by_name and obj.get("framework_hash") != run.by_name[name]["framework_hash"]:
             miss(f"saved object {name}: hash differs from the search record")
-        if obj.get("run_id") != rid or obj.get("name") != name:
+        owner = object_owner(obj, rid, name, run.by_name)
+        if owner is None:
             miss(f"saved object {name}: belongs to another run or framework")
+        elif owner != name:
+            aliases[name] = owner
         saved_index[name] = digest
 
     # the registry, loaded fresh, looked up by run / step / framework / task / seed / checkpoint
@@ -323,7 +349,7 @@ def check_run(run: RunView, s_expected: int | None) -> tuple[dict, list[str], di
         "result_sha256": file_sha("result.json"), "election_sha256": file_sha("election.json"),
         "search_done_sha256": file_sha("search_done.json"), "run_meta_sha256": file_sha("run_meta.json"),
         "final_report_sha256": res.get("final_report_sha256"),
-        "elected": res["elected"], "saved_objects": saved_index,
+        "elected": res["elected"], "saved_objects": saved_index, "saved_object_aliases": aliases,
         "frameworks": {f["name"]: f["framework_hash"] for f in run.search["frameworks"]},
         "registry_sha256": _registry_digest(reg),
     }

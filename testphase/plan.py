@@ -60,12 +60,15 @@ def role_tasks(fold: int, role: str, limit: int | None = None) -> tuple[str, ...
 
 def _units_for(run: RunView, name: str, role: str, tasks: tuple[str, ...], purpose: str) -> list[Unit]:
     obj = run.saved_object(name)
+    # Iteration and position come from the search record for this name: a saved object shared by
+    # two frameworks with identical files records the first name's place (see freeze.object_owner).
+    rec = run.by_name.get(name, obj)
     out = []
     for task in tasks:
         for seed in run.seeds:
             out.append(Unit(fold=run.fold, arm=run.arm, run_index=run.run_index, run_id=run.run_id, name=name,
-                            framework_hash=str(obj["framework_hash"]), iteration=int(obj["iteration"]),
-                            position=int(obj["position"]), t_1=int(obj["t_1"]),
+                            framework_hash=str(obj["framework_hash"]), iteration=int(rec["iteration"]),
+                            position=int(rec["position"]), t_1=int(obj["t_1"]),
                             saved_path=str(run.result["saved_objects"][name]["path"]), role=role, task=task,
                             seed=int(seed), purposes=(purpose,), rq2=False))
     return out

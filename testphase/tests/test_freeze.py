@@ -98,3 +98,17 @@ def test_a_changed_search_after_freeze_is_recorded(cfg):
 def test_unfrozen_fold_refuses(cfg):
     with pytest.raises(FreezeError):
         verify_freeze(cfg, 3)
+
+
+def test_a_shared_saved_object_stands_for_an_identical_framework():
+    from testphase.freeze import object_owner
+
+    by_name = {"gamma": {"framework_hash": "h1"}, "gamma-2": {"framework_hash": "h1"},
+               "theta": {"framework_hash": "h2"}}
+    obj = {"run_id": "r", "name": "gamma", "framework_hash": "h1"}
+    assert object_owner(obj, "r", "gamma", by_name) == "gamma"
+    assert object_owner(obj, "r", "gamma-2", by_name) == "gamma"  # identical files, same run
+    assert object_owner(obj, "r", "theta", by_name) is None  # different files
+    assert object_owner(obj, "other", "gamma-2", by_name) is None  # another run
+    assert object_owner(dict(obj, framework_hash="h9"), "r", "gamma-2", by_name) is None
+    assert object_owner(dict(obj, name="nobody"), "r", "gamma-2", by_name) is None
