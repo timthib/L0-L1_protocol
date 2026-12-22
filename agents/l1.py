@@ -109,6 +109,17 @@ def _scan(code: str) -> list[str]:
     return [str(reason) for reason in scan(code)]
 
 
+def _guarded_builtins() -> dict:
+    """WS3: getattr, setattr, hasattr and delattr that refuse frame and interpreter names at run
+    time, where a computed name escapes the static scan. Plain builtins until harness.codescan
+    is merged; gate G0 refuses a launch without it."""
+    try:
+        from harness.codescan import GUARDED_BUILTINS
+    except ImportError:
+        return {}
+    return dict(GUARDED_BUILTINS)
+
+
 def error_label(exc: BaseException) -> str:
     """Harness v2 feedback: the class name, plus the missing module or name for ImportError and
     NameError. Those are identifiers from the submitted code, never series values; every other
@@ -180,6 +191,7 @@ def load_submitted(code: str, *, v2: bool = False) -> SubmittedModel:
     if v2:
         safe["__import__"] = _v2_import
         safe.update(V2_BUILTINS)
+        safe.update(_guarded_builtins())
         namespace["__name__"] = "submitted_model"
     exec(code, namespace)  # noqa: S102  the source is the submitted model
     fit = namespace.get("fit")

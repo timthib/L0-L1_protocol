@@ -124,6 +124,14 @@ SYSTEM_V2 = (
     "print output is discarded.\n"
     "Reply with one python code block holding the code."
 )
+try:  # WS3: what the static scan refuses, so L1 can avoid it.
+    from harness.codescan import REFUSED_FOR_PROMPT as _REFUSED
+
+    SYSTEM_V2 = SYSTEM_V2.replace(
+        "\nReply with one python code block", "\n" + str(_REFUSED).strip() + "\nReply with one python code block"
+    )
+except ImportError:
+    pass
 
 # Harness v2: what each check label means, told back to L1 with the label.
 V2_HINTS = {
