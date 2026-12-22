@@ -39,6 +39,11 @@ LLM_TOKEN_CAP = 62_000
 GPU_SECOND_CAP = 72.0
 CPU_SECOND_CAP = 1306.0
 HANG_GUARD_S = 380.218
+# Rerun (audit 22 Dec, F1/F4): one L1 harness for check, sel and score. The M9 search ran v1.
+HARNESS_V2 = True
+# One fit plus every predict of the D1_eval check under v2 is V2_CHECK_TIMEOUT_S (agents/l1.py).
+# Scoring refits about five times inside HANG_GUARD_S, so a model must fit well under a fifth of
+# it; L1 is told this number.
 L0_TOKENS_IN_B_RUN = 100_000
 TOK_L1 = 30_904
 PARALLEL_GATE = 35

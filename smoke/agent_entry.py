@@ -16,7 +16,8 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-from agents.l1 import FIT_TIMEOUT_S, TOOL_CALL_LIMIT, _series_payload, _window_payload
+from agents.l1 import (FIT_TIMEOUT_S, PROMPT_CHAR_LIMIT, TOOL_CALL_LIMIT, V2_CHECK_TIMEOUT_S,
+                       _series_payload, _window_payload)
 from agents.llm import PINNED_MODEL, TEMPERATURE
 from harness.series import Origin, Series, Window
 
@@ -98,18 +99,67 @@ def _complete(messages: list[dict], seed: int, max_tokens: int, run_id: str) -> 
     return content, total, model, latency
 
 
-# Harness v2 (opt-in, 22 Dec replay): the L1 interface as it really is.
+# Harness v2 (rerun, audit 22 Dec): the L1 interface as it really is, with its limits.
 SYSTEM_V2 = (
-    "You write fit(history) and predict(history, origin) for one series. "
-    "Only these imports work: numpy, pandas, scipy, scikit-learn, statsmodels, lightgbm, torch, "
+    "You write fit(history) and predict(history, origin) for one time series. Helper functions "
+    "and classes are fine.\n"
+    "Imports that work: numpy, pandas, scipy, scikit-learn (sklearn), statsmodels, lightgbm, torch, "
     "and the standard modules math, cmath, statistics, random, collections, itertools, functools, "
     "operator, heapq, bisect, copy, numbers, decimal, fractions, datetime, warnings, typing, "
-    "dataclasses, enum, abc. No other module, no files, no network. "
-    "history.values() is the past as a list of floats; missing values in it are None. "
-    "history.frame() is a pandas DataFrame with a value column (NaN where missing). "
-    "history.horizon is H. origin is the integer index of the forecast origin. "
-    "predict returns H finite floats. Return only the two functions."
+    "dataclasses, enum, abc. No other module, no files, no network, no subprocesses, and no "
+    "access to stack frames or interpreter internals (such code is refused before it runs).\n"
+    "The history object:\n"
+    "- history.values(): list of past values, oldest first. Missing steps are None.\n"
+    "- history.frame(): pandas DataFrame, one row per past step, column 'value' (NaN where "
+    "missing) plus calendar columns when known.\n"
+    "- history.timestamps(): timestamps of the past steps. In predict it has one more entry than "
+    "values(): the last one is the origin's own timestamp.\n"
+    "- len(history), history.horizon (H), history.m (seasonal period), history.frequency.\n"
+    "predict(history, origin): origin is the integer index of the first step to forecast; it "
+    "equals len(history). Return exactly H finite floats for steps origin to origin+H-1, at every "
+    "origin, even when the past has gaps.\n"
+    f"Limits: fit plus all predictions of the check must finish within {V2_CHECK_TIMEOUT_S} s on "
+    "2 CPU cores and 4 GB of memory. The harness seeds random, numpy and torch; scoring fits the "
+    "model twice and both fits must agree within 5 %, so avoid unseeded randomness. "
+    "print output is discarded.\n"
+    "Reply with one python code block holding the code."
 )
+
+# Harness v2: what each check label means, told back to L1 with the label.
+V2_HINTS = {
+    "invalid_output": "predict must return exactly H finite floats at every origin",
+    "timeout": f"fit plus predictions took longer than {V2_CHECK_TIMEOUT_S} s",
+    "check_failed": "the model process crashed or ran out of its 4 GB of memory",
+    "no_code": "no python block with def fit and def predict was found",
+}
+
+
+def _v2_feedback(label: str) -> str:
+    if label.startswith("Rejected:"):
+        return f"{label}: the code uses something the harness refuses"
+    hint = V2_HINTS.get(label)
+    return f"{label}: {hint}" if hint else label
+
+
+def _fmt(value: float) -> str:
+    return f"{value:.4g}"
+
+
+def _data_summary(series: Series, window: Window) -> str:
+    """Harness v2 (design choice C1): a short summary of the values the check fits on. Counts and
+    three statistics of D1 training data the model receives anyway; no raw values."""
+    past = series.values[: window.fit_end + 1]
+    present = [float(v) for v in past if v is not None]
+    if not past:
+        return "Fit data: empty."
+    missing = 100.0 * (len(past) - len(present)) / len(past)
+    if not present:
+        return f"Fit data: n={len(past)}, all missing."
+    mean = sum(present) / len(present)
+    return (
+        f"Fit data: n={len(past)}, missing={missing:.1f}%, min={_fmt(min(present))}, "
+        f"mean={_fmt(mean)}, max={_fmt(max(present))}."
+    )
 
 
 def _check(
@@ -123,6 +173,7 @@ def _check(
     series_payload: dict | None = None,
     window_payload: dict | None = None,
     harness_v2: bool = False,
+    details: list | None = None,
 ) -> tuple[str, str]:
     """The fit limit is the harness limit. The child returns pass or fail, never a series."""
     job = {
@@ -143,7 +194,9 @@ def _check(
         text=True,
     )
     try:
-        stdout, _stderr = proc.communicate(json.dumps(job), timeout=FIT_TIMEOUT_S)
+        stdout, _stderr = proc.communicate(
+            json.dumps(job), timeout=V2_CHECK_TIMEOUT_S if harness_v2 else FIT_TIMEOUT_S
+        )
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.communicate()
@@ -159,6 +212,8 @@ def _check(
     if status == "pass":
         return "pass", ""
     reason = payload.get("error") if isinstance(payload, dict) else None
+    if details is not None and isinstance(payload, dict) and payload.get("detail"):
+        details.append(str(payload["detail"]))
     return "fail", str(reason or "invalid_output")
 
 
@@ -181,7 +236,7 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
     if t_1 < 6 or t_1 > 20:
         raise RuntimeError("T_1 is between 6 and 20")
     spec = job["task_spec"]
-    prompts = str(job.get("prompts") or "")[:1500]
+    prompts = str(job.get("prompts") or "")[:PROMPT_CHAR_LIMIT]
     run_id = str(job["run_id"])
     seed = int(job["seed"])
     cap = int(job["token_cap"])
@@ -225,7 +280,8 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
                 f"task={spec['task']} frequency={spec['frequency']} H={spec['H']} "
                 f"m={spec['m']} seed={seed} train_n={job['train_n']} eval_n={job['eval_n']} "
                 f"T_1={t_1}\n"
-                f"Framework prompt:\n{prompts}"
+                + (_data_summary(series, window) + "\n" if v2 else "")
+                + f"Framework prompt:\n{prompts}"
             ),
         },
     ]
@@ -244,13 +300,18 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
         iter_tokens = 0
         passed_code = ""
         failed_code = ""
+        details: list[str] = []
+        api_error = ""
         while attempts < 2 and status != "pass" and spent < cap and _use_tool(used):
             try:
                 content, tokens, model, latency = _complete(
                     messages, seed + calls, L1_COMPLETION_TOKENS, run_id
                 )
             except Exception as exc:
-                check_error = type(exc).__name__
+                # Audit F15: an API failure, marked at its source so the search retries it as an
+                # outage and never takes a model's own OSError or TimeoutError for one.
+                check_error = f"api:{type(exc).__name__}"
+                api_error = type(exc).__name__
                 break
             calls += 1
             attempts += 1
@@ -288,6 +349,7 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
                     series_payload=series_body,
                     window_payload=window_body,
                     harness_v2=v2,
+                    details=details,
                 )
                 if code
                 else ("fail", "no_code")
@@ -311,7 +373,11 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
                     "role": "user",
                     "content": (
                         f"Iteration {iteration} of {t_1} finished the check with {status}"
-                        + (f" ({check_error})." if status != "pass" and check_error else ".")
+                        + (
+                            f" ({_v2_feedback(check_error) if v2 else check_error})."
+                            if status != "pass" and check_error
+                            else "."
+                        )
                         + " Submit fit and predict. predict returns H finite floats."
                     ),
                 }
@@ -325,6 +391,8 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
             "check": status,
             "check_error": check_error,
         }
+        if api_error:
+            record["api_error"] = api_error
         # Opt-in: the model this iteration built, so the harness can select best so far per
         # checkpoint (methodology step 4). Off for the M7 pilot, whose scoring is unchanged.
         if job.get("record_iteration_code"):
@@ -332,6 +400,7 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
         # Opt-in (replay diagnostics): the last code that failed the check in this iteration.
         if job.get("record_failed_code"):
             record["failed_code"] = failed_code
+            record["check_detail"] = details[-1] if details else ""
         iterations.append(record)
         _write_progress()
     return _iteration_result(saved, spent, calls, tool_calls, t_1, iterations, returned=True)
@@ -354,7 +423,7 @@ def _iteration_result(saved, spent, calls, tool_calls, t_1, iterations, *, retur
 
 def _l1_short(job: dict, series: Series, window: Window) -> dict:
     spec = job["task_spec"]
-    prompts = str(job.get("prompts") or "")[:1500]
+    prompts = str(job.get("prompts") or "")[:PROMPT_CHAR_LIMIT]
     run_id = str(job["run_id"])
     seed = int(job["seed"])
     cap = int(job["token_cap"])
@@ -383,7 +452,8 @@ def _l1_short(job: dict, series: Series, window: Window) -> dict:
             "content": (
                 f"task={spec['task']} frequency={spec['frequency']} H={spec['H']} "
                 f"m={spec['m']} seed={seed} train_n={job['train_n']} eval_n={job['eval_n']}\n"
-                f"Framework prompt:\n{prompts}"
+                + (_data_summary(series, window) + "\n" if v2 else "")
+                + f"Framework prompt:\n{prompts}"
             ),
         },
     ]
@@ -409,7 +479,15 @@ def _l1_short(job: dict, series: Series, window: Window) -> dict:
         code = _extract_code(content)
         spec = job["task_spec"]
         status, check_error = (
-            _check(code, series, window, int(job["horizon"]), spec.get("m"), spec.get("frequency"))
+            _check(
+                code,
+                series,
+                window,
+                int(job["horizon"]),
+                spec.get("m"),
+                spec.get("frequency"),
+                harness_v2=v2,
+            )
             if code
             else ("fail", "no_code")
         )
@@ -422,7 +500,12 @@ def _l1_short(job: dict, series: Series, window: Window) -> dict:
         messages.append(
             {
                 "role": "user",
-                "content": "That submission failed the check. Return H finite floats. numpy or torch only.",
+                "content": (
+                    f"That submission failed the check ({_v2_feedback(check_error)}). "
+                    "Return H finite floats."
+                    if v2
+                    else "That submission failed the check. Return H finite floats. numpy or torch only."
+                ),
             }
         )
     return {
@@ -463,7 +546,15 @@ def _run(job: dict) -> dict:
                 def run_l1(self, budget, seed):
                     del budget
                     called = dict(job)
-                    called["seed"] = int(seed)
+                    if job.get("harness_v2"):
+                        # Audit F12: each call would start a fresh token cap, and the framework
+                        # could collapse the S seeds into one. One L1 run per job, on its seed;
+                        # a second call gets the first call's result again and spends nothing.
+                        if called_l1["ok"]:
+                            return dict(called_l1["outcome"])
+                        called["seed"] = int(job["seed"])
+                    else:
+                        called["seed"] = int(seed)
                     res = _l1(called, series, window)
                     called_l1["ok"] = True
                     called_l1["outcome"] = res

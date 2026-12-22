@@ -73,7 +73,14 @@ def build_model(spec: dict, m: int, frequency: str):
         from agents.l1 import load_submitted
         from testphase.config import HARNESS_V2
 
-        return load_submitted(str(spec["code"]), v2=HARNESS_V2)
+        model = load_submitted(str(spec["code"]), v2=HARNESS_V2)
+        if HARNESS_V2:
+            # Seeded exactly as the search scores it (agents/modelproc.py), so a model elected
+            # under v2 is scored the same way on the test windows.
+            from agents.modelproc import _Seeded
+
+            return _Seeded(model, 0)
+        return model
     kind = spec.get("builtin")
     if kind == "gbm":
         from harness.gbm import GRID, DirectLightGBM

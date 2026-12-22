@@ -23,7 +23,8 @@ from agents.llm import GatewayClient
 from agents.modelproc import ARF_PYTHON
 from harness.budget import LlmGate, RunBudget, user_scope_argv
 from harness.scoring import FAILURE_S
-from experiment.config import CPU_SECOND_CAP, GPU_COUNT, GPU_SECOND_CAP, HANG_GUARD_S, LLM_TOKEN_CAP
+from experiment.config import (CPU_SECOND_CAP, GPU_COUNT, GPU_SECOND_CAP, HANG_GUARD_S, HARNESS_V2,
+                               LLM_TOKEN_CAP)
 from experiment.search import InfraError
 
 REPO = Path(__file__).resolve().parents[1]
@@ -139,6 +140,10 @@ class ServerBackend:
         job.update({"framework_py": req["framework_py"], "prompts": req["prompts"], "seed": int(req["seed"]),
                     "t_1": int(req["t_1"]), "token_cap": int(req["token_cap"]), "run_id": req["run_id"],
                     "progress_path": str(progress), "record_iteration_code": True})
+        # One harness for the L1 check and for scoring (audit F1). A template may set it (the test
+        # phase does); otherwise the search default. Failed code is kept for diagnosis (F16).
+        job.setdefault("harness_v2", HARNESS_V2)
+        job.setdefault("record_failed_code", bool(job["harness_v2"]))
         out, err = self._scope("smoke.agent_entry", json.dumps(job), f"m9-{req['unit_tag']}", gpu, cpus, seq)
         if err is not None:
             shutil.rmtree(work, ignore_errors=True)
@@ -191,6 +196,7 @@ class ServerBackend:
         job = dict(tmpl.score_job_base[task])
         job["op"] = op
         job["code"] = code
+        job.setdefault("harness_v2", HARNESS_V2)
         seq, gpu, cpus = self._slot()
         out, err = self._scope("agents.modelproc", json.dumps(job), f"m9-sc-{op}", gpu, cpus, seq)
         if err is not None:
