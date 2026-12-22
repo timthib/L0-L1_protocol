@@ -24,7 +24,7 @@ and it was not acted on.
 
 - The search is **not** re-run (cost). Its frameworks, elections and hand-overs stand as run.
 - Every test-phase L1 run and scoring job uses **harness v2** (`agents/l1.py`, `smoke/agent_entry.py`,
-  `testphase/config.HARNESS_V2`): faults 1-5 fixed, failed code recorded. Fault 6 (L1 never sees its
+  `testphase/config.HARNESS_V2`): faults 1-4 fixed; for fault 5, L1's latest answer is kept whole and older ones are still cut to 500 characters (whole answers throughout would about double a run's tokens and hit the 62k cap); failed code recorded. Fault 6 (L1 never sees its
   data) and the content of L0's report are unchanged.
 - v1 stays the default everywhere else, so the search code paths are unchanged.
 
@@ -46,7 +46,7 @@ and it was not acted on.
 > 2026, after the M9 search and before any D0 score. The search's L1 loop passed missing values as
 > None without saying so, refused standard-library imports and common builtins without saying so,
 > returned only the exception class as feedback, and showed L1 only the first 500 characters of its
-> previous answer. 63.5 % of search L1 runs produced no valid model (about 50 % on gap-free tasks,
+> previous answer. The test phase keeps L1's latest answer whole. 63.5 % of search L1 runs produced no valid model (about 50 % on gap-free tasks,
 > 9-17 % on tasks with gaps). The test phase fixes these five faults (harness v2) for every arm
 > alike. The search is not re-run, for cost. Consequences fixed now: (1) RQ1 and RQ4 compare arms
 > elected under v1 and tested under v2, identically; (2) B.7 (2) and RQ2 (c) use the test-phase

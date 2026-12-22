@@ -116,3 +116,23 @@ def test_loop_v2_prompt_flag_and_full_answer(monkeypatch):
     res, msgs, flags = _run_loop(monkeypatch, v2=True)
     assert all(flags) and "missing values in it are None" in msgs[0][0]["content"]
     assert res["status"] == "pass"
+
+
+def test_loop_v2_keeps_only_the_latest_answer_whole(monkeypatch):
+    import smoke.agent_entry as ae
+    from agents.llm import PINNED_MODEL
+
+    seen = []
+    answer = "```python\n" + "# pad\n" * 200 + "def fit(h): pass\ndef predict(h, o): return [1.0]*h.horizon\n```"
+
+    def fake_complete(messages, seed, max_tokens, run_id):
+        seen.append([m["content"] for m in messages if m["role"] == "assistant"])
+        return answer, 100, PINNED_MODEL, 0.0
+
+    monkeypatch.setattr(ae, "_complete", fake_complete)
+    monkeypatch.setattr(ae, "_check", lambda *a, **k: ("fail", "TypeError"))
+    job = {"t_1": 6, "task_spec": {"task": "X", "frequency": "daily", "H": H, "m": 7}, "train_n": 1, "eval_n": 1,
+           "prompts": "p", "run_id": "r", "seed": 1, "token_cap": 10**6, "horizon": H, "harness_v2": True}
+    ae._l1_iterations(job, Series(CLEAN), WINDOW)
+    third = seen[2]
+    assert [len(c) for c in third] == [500, len(answer)]

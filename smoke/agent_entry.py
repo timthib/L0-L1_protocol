@@ -297,7 +297,14 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
                 passed_code = code
             elif code:
                 failed_code = code
-            # v1 shows L1 only the first 500 characters of its own answer; v2 shows all of it.
+            # v1 shows L1 only the first 500 characters of each of its answers. v2 keeps the latest
+            # answer whole, so L1 can repair the code it just wrote, and cuts the older ones to 500
+            # characters as v1 does: whole answers throughout would roughly double the tokens of a
+            # run and hit the 62k cap after about 11 calls.
+            if v2:
+                for old_msg in messages:
+                    if old_msg["role"] == "assistant":
+                        old_msg["content"] = old_msg["content"][:500]
             messages.append({"role": "assistant", "content": content if v2 else content[:500]})
             messages.append(
                 {
