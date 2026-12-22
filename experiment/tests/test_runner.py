@@ -83,9 +83,11 @@ def test_full_launch_refuses_other_r_or_s(hashed):
     runner.check_fixed_params(runner.PlanParams(r=8, s=3, test_plan_hash=digest))
 
 
-def test_main_execute_refuses_without_hash(capsys):
-    assert runner.main(["--execute", "--lock", "/nonexistent/lock.json"]) == 2
-    assert "refused" in capsys.readouterr().err
+def test_main_execute_refuses_without_hash(capsys, tmp_path):
+    gate = tmp_path / "gate.log"
+    gate.write_text("LAUNCH_GATE=PASS\n")
+    assert runner.main(["--execute", "--launch-gate", str(gate), "--lock", "/nonexistent/lock.json"]) == 2
+    assert "M8 hash" in capsys.readouterr().err
 
 
 def test_dry_run_prints_plan_without_api(capsys):
@@ -112,10 +114,11 @@ def test_handover_and_election_follow_protocol():
 
 def test_launch_lock_pins_search_code(hashed, tmp_path):
     repo, plan, lock, digest = hashed
-    for rel in ("agents", "arms", "experiment", "pilot", "data/sources"):
+    # agents/ and smoke/ are in the M8 hash itself (F20), so they are already in the mini repo.
+    for rel in ("arms", "experiment", "pilot", "data/sources"):
         (repo / rel).mkdir(parents=True, exist_ok=True)
         (repo / rel / "x.py").write_text("x = 1\n")
-    for rel in ("smoke/agent_entry.py", "setup/gateway/llm_gateway.py"):
+    for rel in ("setup/gateway/llm_gateway.py", "m12/gate.py"):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text("y = 1\n")
     # Tree hashes cover git-tracked files only (C1), so track the new files.
@@ -129,3 +132,109 @@ def test_launch_lock_pins_search_code(hashed, tmp_path):
     (repo / "arms" / "x.py").write_text("x = 2\n")
     with pytest.raises(runner.GuardError, match="arms"):
         runner.launch_lock(params, path, repo)
+
+
+def test_summary_reports_the_valid_model_rate_per_task_and_arm(tmp_path):
+    """F5: the runner summary carries the valid-model rate, by the gate's own definition."""
+    from experiment.tests.fakes import FakeBackend
+    from experiment.tests.test_search import launch, small_cfg
+    from m12.gate import iter_records, valid_rates
+
+    cfg = small_cfg(tmp_path / "root", s=1, outer_i=1, tasks_per_bank=1)
+    _, summary = launch(cfg, FakeBackend())
+    rates = summary["l1_valid_model"]
+    assert rates["total"]["n"] == summary["l1_runs_on_disk"] > 0
+    assert set(rates["by_arm"]) <= {"l0", "no_feedback", "independent"}
+    assert rates == valid_rates(iter_records(cfg.root))
+    for row in rates["by_task"].values():
+        assert 0.0 <= row["rate"] <= 1.0
+
+
+@pytest.mark.parametrize("rel", ["agents/l1.py", "smoke/agent_entry.py"])
+def test_an_l1_code_change_after_the_m8_hash_breaks_the_guard(hashed, rel):
+    """F20: the L1 loop and model loader are in TEST_PLAN_HASH, not only in the launch lock."""
+    repo, plan, lock, digest = hashed
+    runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
+    with (repo / rel).open("a", encoding="utf-8") as handle:
+        handle.write("\n# changed after the hash\n")
+    with pytest.raises(runner.GuardError, match=rel.split("/")[0]):
+        runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
+
+
+def test_gate_only_runs_exactly_run_1_of_each_arm_in_fold_1(tmp_path):
+    """Saving S1: G1 is the real launch stopped after run 1 of each arm in fold 1."""
+    from experiment import config as C
+    from experiment.runner import Launcher, code_info, fold_marker_path, gate_job_ids, plan_jobs
+    from experiment.tests.fakes import FakeBackend
+
+    full = C.full_config(root=tmp_path / "plan")
+    ids = gate_job_ids(plan_jobs(full))
+    assert ids == {full.run_id(1, arm, 1) for arm in ("l0", "no_feedback", "independent")}
+
+    from experiment.tests.test_search import small_cfg
+
+    cfg = small_cfg(tmp_path / "root", folds=(1, 2), r=2, s=1, outer_i=1, tasks_per_bank=1)
+    only = gate_job_ids(plan_jobs(cfg))
+    assert len(only) == 3
+    first = FakeBackend()
+    launcher = Launcher(cfg, first, code_info("t" * 64, None, None), sleep=lambda s: None, only=only)
+    summary = launcher.run()
+    started = {rid for event, rid in launcher.schedule_log if event == "started"}
+    assert started == only
+    assert summary["runs_done"] == 3 and summary["runs_not_done"] == {} and summary["gate_only"] == sorted(only)
+    assert (cfg.root / "g1_summary.json").exists() and not (cfg.root / "m9_summary.json").exists()
+    assert not fold_marker_path(cfg.root, 1).exists()  # fold 1 still has run 2 to go
+    assert summary["l1_valid_model"]["total"]["n"] > 0
+
+    # a plain launch on the same root resumes: the three gate runs are not redone
+    second = FakeBackend()
+    second.fw_counter = first.fw_counter
+    relaunch = Launcher(cfg, second, code_info("t" * 64, None, None), sleep=lambda s: None)
+    s2 = relaunch.run()
+    assert s2["runs_done"] == 12, s2["runs_not_done"]
+    assert not set(first.l1_calls) & set(second.l1_calls)
+    assert fold_marker_path(cfg.root, 1).exists()
+
+
+def test_gate_report_is_written_from_the_gate_runs(tmp_path):
+    from experiment.runner import Launcher, code_info, gate_job_ids, plan_jobs, write_gate_report
+    from experiment.tests.fakes import FakeBackend
+    from experiment.tests.test_search import small_cfg
+
+    cfg = small_cfg(tmp_path / "root", s=1, outer_i=1, tasks_per_bank=1)
+    Launcher(cfg, FakeBackend(), code_info(None, None, None), sleep=lambda s: None,
+             only=gate_job_ids(plan_jobs(cfg))).run()
+    doc = write_gate_report(cfg.root)
+    assert (cfg.root / "g1_report.json").exists()
+    assert doc["verdict"] in {"pass", "fail", "incomplete"} and doc["l1_runs"] > 0
+
+
+def test_gate_only_needs_execute(capsys):
+    assert runner.main(["--gate-only"]) == 2
+    assert "--gate-only goes with --execute" in capsys.readouterr().err
+
+
+def test_full_launch_needs_a_fresh_passing_launch_gate_log(tmp_path):
+    """F21: the sandbox and firewall gate (setup/launch_gate.sh) must have passed in the last 24 h."""
+    import os
+    import time
+
+    with pytest.raises(runner.GuardError, match="--launch-gate is required"):
+        runner.check_launch_gate(None)
+    log = tmp_path / "gate.log"
+    with pytest.raises(runner.GuardError, match="missing"):
+        runner.check_launch_gate(log)
+    log.write_text("CHECK firewall FAIL\nLAUNCH_GATE=FAIL\n")
+    with pytest.raises(runner.GuardError, match="LAUNCH_GATE=PASS"):
+        runner.check_launch_gate(log)
+    log.write_text("CHECK firewall ok\nLAUNCH_GATE=PASS\n")
+    assert len(runner.check_launch_gate(log)) == 64
+    old = time.time() - 25 * 3600
+    os.utime(log, (old, old))
+    with pytest.raises(runner.GuardError, match="old"):
+        runner.check_launch_gate(log)
+
+
+def test_execute_refuses_without_the_launch_gate(capsys):
+    assert runner.main(["--execute"]) == 2
+    assert "--launch-gate is required" in capsys.readouterr().err

@@ -256,6 +256,8 @@ about 5 points of power: the limit is the 15 clusters.
   rule applies to every arm. Election: the best of those 4 by J_sel on T_eval, after full L1 runs on
   T_eval with S seeds.
 - Harness code: `harness/`, SHA-256 `{{HARNESS_TREE_SHA256}}`.
+- Agent code (L0 and L1 loops, model loader, sandbox): `agents/`, SHA-256 `{{AGENTS_TREE_SHA256}}`.
+- L1 entry point and its helpers: `smoke/`, SHA-256 `{{SMOKE_TREE_SHA256}}`.
 
 ## 8. Reference points (descriptive, not tests)
 
