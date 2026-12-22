@@ -44,3 +44,183 @@
 - 21 Dec 17:16 CST, Grok: drift check "after the search, before the test phase". 10 prompts x 3 repeats, same settings as 18 Dec: temperature 0, enable_thinking false, max_tokens 600, system "Answer factually and concisely.", via the loopback gateway to the Singapore endpoint. 30 responses, every returned model id deepseek-v4-flash-0731. Within-check mean EM 0.933, mean NED 0.067, EM min 0.9, NED max 0.1. Pairs (1,2) EM 1.0 NED 0.0; (1,3) EM 0.9 NED 0.1; (2,3) EM 0.9 NED 0.1. Prompt 5 texts 42, 42, 38. Against the 18 Dec check, 9-pair mean EM 0.956, mean NED 0.044. drift.py and probe_logs/drift_baseline_20261114T164034.json are still not on eva3, so the 14 Nov 9-pair comparison was not scored. Drift flagged on the 14 Nov thresholds EM_min 1.0 and NED_max 0.0, the same within-check shape as 18 Dec. Not re-run. Raw file $ROOT/drift_after_search/drift_20261221T091643Z.json.
 - 21 Dec 17:29 CST, Grok: C rehearsal and lock in $ROOT/wt-testphase, detached at main 995aa08. $ROOT/repo and $ROOT/m9-runs not written. rehearse-teval --frameworks /share/timotheethibault-local/l0l1/m7-runs/archive/frameworks: status pass, l1_runs 30, standin_models_compared 86, registry_records 224, problems [], tree_sha256 c91180b1029cf07fe1551ba93fc0545407495468488340d0497bba6b3756ab41, exit 0. git status --short testphase/ printed nothing. python -m testphase lock wrote lock_sha256 854fc1202293ba3e3ae5064a4dc74b5d19b710fccac88ef74c711d7b4f0731cc, test_plan_hash caee57efdad771574069570d11283f8b85412a779f1806a1ea5d013bc922bd5b. Lock file copied off the server.
 - 21 Dec 17:32 CST, Grok: D stopped. python -m testphase freeze --fold 1 wrote $ROOT/m11/freeze/fold1.failed.json. status fail, n_problems 6, checked_utc 2026-12-21T09:32:31Z. Counts: frameworks 444, l1_records 9390, lookups 75369, registry_records 75369, saved_objects 182. Problems: m9-f1-l0-r7: saved object val_anchor: belongs to another run or framework; m9-f1-no_feedback-r3: saved object alpha: belongs to another run or framework; m9-f1-no_feedback-r3: saved object delta: belongs to another run or framework; m9-f1-no_feedback-r3: saved object gamma: belongs to another run or framework; m9-f1-no_feedback-r3: saved object gamma-2: belongs to another run or framework; m9-f1-no_feedback-r3: saved object theta: belongs to another run or framework. Freeze of folds 2 and 3 was not started. No testphase run was started. No d0-batch. Waiting.
+- 22 Dec 00:15 CST, Grok: read-only diagnostic before any freeze rerun. $ROOT/m9-runs and $ROOT/repo not written. $ROOT/wt-testphase not checked out. Lock not moved. No rehearse, no lock, no freeze.
+- 22 Dec 00:15 CST, Grok: scores.errors, 15 most frequent messages over 27105 L1 json files, 31 distinct messages: check:TypeError 11870; check:ImportError 10386; check:no_code 10034; check:NameError 7714; check:AttributeError 7429; check:KeyError 4303; check:ValueError 3908; check:invalid_output 2848; check:SyntaxError 1498; check:IndentationError 438; score:ScoreTimeout 344; check:IndexError 285; check:UFuncTypeError 143; l1:hang_guard 108; check:UnboundLocalError 96.
+- 22 Dec 00:15 CST, Grok: l1.status != pass on 17215 files, all status fail. Messages, as status / error / stop: fail / null / null 13384; fail / null / tokens 3427; fail / null / hang_guard 236; fail / hang_guard / hang_guard 108; fail / AttributeError / null 60.
+- 22 Dec 00:15 CST, Grok: one failed fold 1 L1 file, pasted as-is. Path $ROOT/m9-runs/runs/m9-f1-independent-r1/l1/T_train/7d01b4e8edd12735-robust_adaptive/GIOS-s1102.json. No D0 field.
+```
+{
+ "bank": "T_train",
+ "finished_utc": "2026-12-19T09:13:22Z",
+ "framework": "robust_adaptive",
+ "framework_hash": "7d01b4e8edd1273545d9389a83abecfe393e76ecfedc7bfaed0218a8789715b3",
+ "iteration": 1,
+ "l1": {
+  "cpu_core_seconds": 8.9433,
+  "error": null,
+  "gpu_seconds": 0.0,
+  "iterations": [
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 1,
+    "llm_calls": 2,
+    "tokens": 3962,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 2,
+    "llm_calls": 2,
+    "tokens": 1941,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 3,
+    "llm_calls": 2,
+    "tokens": 2556,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 4,
+    "llm_calls": 2,
+    "tokens": 3186,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 5,
+    "llm_calls": 2,
+    "tokens": 3872,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "invalid_output",
+    "code": "",
+    "iteration": 6,
+    "llm_calls": 2,
+    "tokens": 4470,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 7,
+    "llm_calls": 2,
+    "tokens": 5129,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 8,
+    "llm_calls": 2,
+    "tokens": 5811,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 9,
+    "llm_calls": 2,
+    "tokens": 6308,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 10,
+    "llm_calls": 2,
+    "tokens": 7046,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 11,
+    "llm_calls": 2,
+    "tokens": 7575,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 12,
+    "llm_calls": 2,
+    "tokens": 8124,
+    "tool_calls": 5
+   }
+  ],
+  "iterations_completed": 12,
+  "llm_calls": 24,
+  "returned": true,
+  "run_l1_called": true,
+  "sandbox_uid": 999,
+  "status": "fail",
+  "stop": null,
+  "t_1": 12,
+  "tokens": 59980,
+  "tool_calls": 60,
+  "wall_s": 59.1145
+ },
+ "position": 0,
+ "scores": {
+  "bit_identical": false,
+  "checkpoint_indices": [
+   1,
+   4,
+   7,
+   9,
+   12
+  ],
+  "checkpoint_mean": -0.6931471805599453,
+  "checkpoints": [
+   -0.6931471805599453,
+   -0.6931471805599453,
+   -0.6931471805599453,
+   -0.6931471805599453,
+   -0.6931471805599453
+  ],
+  "errors": [
+   "check:TypeError",
+   "check:invalid_output"
+  ],
+  "models": [],
+  "s_eval": -0.6931471805599453,
+  "s_score": -0.6931471805599453,
+  "s_sel": -0.6931471805599453,
+  "selected_iterations": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "seed": 1102,
+ "task": "GIOS"
+}
+```
+- 22 Dec 00:15 CST, Grok: launch.log l1_tokens_total 1042110270. Gateway usage from python pilot/summarize_gateway_usage.py $ROOT/m4-runs/gateway/usage.jsonl. Days are the +0800 date in ts. HTTP 200 only; non-200 rows counted as errors 13306 and excluded from token totals. Total calls 729204, prompt_tokens 1271948223, completion_tokens 433163299, total_tokens 1705111522, cached_tokens 1054300928. By day, calls / prompt / completion / total / cached: 2026-11-30 44 / 15730 / 34660 / 50390 / 4352; 2026-12-01 12 / 13880 / 5600 / 19480 / 10240; 2026-12-03 62376 / 113467509 / 44727359 / 158194868 / 94728960; 2026-12-04 47024 / 78746221 / 27796182 / 106542403 / 64957952; 2026-12-05 172678 / 290707655 / 97659438 / 388367093 / 239252992; 2026-12-18 332 / 486856 / 199537 / 686393 / 387072; 2026-12-19 319222 / 558366168 / 189901745 / 748267913 / 462745344; 2026-12-20 127071 / 229500365 / 72632397 / 302132762 / 191694592; 2026-12-21 445 / 643839 / 206381 / 850220 / 519424. Waiting.
+- 22 Dec 18:56 CST, Grok: M12 replay only. $ROOT/wt-testphase detached at 43edb4681b2a340d57261dabd90f02dcd2ff4674. Loopback gateway answered HTTP 200, model deepseek-v4-flash-0731. Plan: 150 units, versions v1 and v2, gappy 75, clean 75, 25 per group and arm, folds 1, 2, 3. Execute exit 0. Results v1 150, v2 150. errors.json absent. $ROOT/m9-runs and $ROOT/repo not written. Lock not moved. No lock, freeze, run, or d0-batch. No search rerun.
+- 22 Dec 18:56 CST, Grok: replay summary.json. Valid rate: v1 clean 24/75 = 0.32, v1 gappy 11/75 = 0.147, v2 clean 60/75 = 0.8, v2 gappy 50/75 = 0.667. By arm: v1 independent 10/50 = 0.2, v1 l0 8/50 = 0.16, v1 no_feedback 17/50 = 0.34; v2 independent 39/50 = 0.78, v2 l0 36/50 = 0.72, v2 no_feedback 35/50 = 0.7. Top errors, failed checks: v1 clean TypeError 121, no_code 111, ImportError 97, AttributeError 77, ValueError 43, KeyError 43, NameError 42, invalid_output 12, SyntaxError 7, IndentationError 2. v1 gappy TypeError 146, no_code 96, ImportError 83, NameError 69, ValueError 69, KeyError 46, AttributeError 44, invalid_output 23, SyntaxError 12, UFuncTypeError 2, IndentationError 2, UnboundLocalError 1. v2 clean KeyError 55, AttributeError 41, TypeError 39, ValueError 11, invalid_output 8, IndexError 5, NameError:np 2, IndentationError 2, NameError:H 1, NameError:submit_model 1, UnboundLocalError 1. v2 gappy TypeError 75, KeyError 25, AttributeError 23, ValueError 18, IndexError 9, no_code 8, invalid_output 4, SyntaxError 2, NameError:history 2, NameError:submit_model 1, NameError:datetime 1, NameError:m 1. Tokens: v1 clean 3053845, v1 gappy 3041624, v2 clean 3459990, v2 gappy 3019854, total 12575313 over 300 results. Sum of l1.wall_s 38584.013. Execute elapsed 1745 s, from execute.log birth 18:25:51 CST to summary 18:54:56 CST. Waiting. No full search rerun.
+- 23 Dec 05:28 CST, Grok: G1 full rerun stopped at step 1. Preconditions: PR 37 merged 23 Dec 00:35 CST (merge 3cda6e0), PR 35 merged 23 Dec 00:35 CST (merge ac0c87f), PR 36 merged 23 Dec 00:35 CST (merge 9304381). $ROOT/m12-replay/summary.json is present. Gateway 127.0.0.1:8787 /health HTTP 200, ok true, stub false, model deepseek-v4-flash-0731. $ROOT/repo fetched and fast-forwarded to main. git status --porcelain printed nothing. HEAD 93043812e56267f1ba6528dcb0698ce98f298aa1. Commands ran as timotheethibault uid 1455. sudo -n -u l0l1harness printed: sudo: a password is required.
+- 23 Dec 05:28 CST, Grok: G1 pytest on that HEAD, PYTHONPATH=., packages m8 m12 experiment agents harness smoke testphase analysis. Exit 1. Summary: 1 failed, 294 passed, 1 warning, 29 subtests passed in 17430.56s (4:50:30). FAILED harness/tests/test_leakage.py::TestScan::test_no_library_route_to_a_handle. AssertionError: {'posixpath': 'torch.utils._osp'} != {}. Warning: harness/codescan.py:362 FutureWarning torch.distributed.reduce_op is deprecated. Steps 2 to 6 were not started. Firewall unit not installed. launch_gate not run. Canary not run. Test plan v2 not rendered or hashed. $ROOT/m12 and $ROOT/m9b-runs were not created. $ROOT/m9-runs, $ROOT/m11, m8/test_plan.md and m8/test_plan.lock.json were not touched. Nothing deleted. $ROOT/repo left on main at 9304381 with empty porcelain. No full search.
