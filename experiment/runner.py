@@ -460,10 +460,13 @@ class Launcher:
     def _summary(self, started: str) -> dict:
         root = self.cfg.root
         done = {rid: s for rid, s in self.status.items() if s.get("state") == "done"}
-        l1 = []
+        from m12.gate import record_arm, valid_rates  # G1/G3 definition, shared with the gate and monitor
+
+        l1, l1_docs = [], []
         for path in root.glob("runs/*/l1/*/*/*.json"):
             doc = json.loads(path.read_text(encoding="utf-8"))
             l1.append(doc["l1"])
+            l1_docs.append((record_arm(path, root), doc))
         scores = []
         for path in root.glob("scores/*/*/*.json"):
             scores.append(json.loads(path.read_text(encoding="utf-8")))
@@ -483,6 +486,9 @@ class Launcher:
             "runs_not_done": {rid: s for rid, s in self.status.items() if s.get("state") != "done"},
             "elected": {rid: s.get("elected") for rid, s in done.items()},
             "l1_runs_on_disk": len(l1),
+            # Share of L1 runs whose last checkpoint scores a real model, per task and arm (F5).
+            # No gate looked at this before M9; m12/gate.py turns it into pass or fail.
+            "l1_valid_model": valid_rates(l1_docs),
             "l1_tokens_total": sum(int(x.get("tokens") or 0) for x in l1),
             "l1_mean": {"tokens": mean(x.get("tokens") for x in l1), "wall_s": mean(x.get("wall_s") for x in l1),
                         "cpu_core_seconds": mean(x.get("cpu_core_seconds") for x in l1),

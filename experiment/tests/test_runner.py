@@ -112,10 +112,11 @@ def test_handover_and_election_follow_protocol():
 
 def test_launch_lock_pins_search_code(hashed, tmp_path):
     repo, plan, lock, digest = hashed
-    for rel in ("agents", "arms", "experiment", "pilot", "data/sources"):
+    # agents/ and smoke/ are in the M8 hash itself (F20), so they are already in the mini repo.
+    for rel in ("arms", "experiment", "pilot", "data/sources"):
         (repo / rel).mkdir(parents=True, exist_ok=True)
         (repo / rel / "x.py").write_text("x = 1\n")
-    for rel in ("smoke/agent_entry.py", "setup/gateway/llm_gateway.py"):
+    for rel in ("setup/gateway/llm_gateway.py", "m12/gate.py"):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text("y = 1\n")
     # Tree hashes cover git-tracked files only (C1), so track the new files.
@@ -129,3 +130,30 @@ def test_launch_lock_pins_search_code(hashed, tmp_path):
     (repo / "arms" / "x.py").write_text("x = 2\n")
     with pytest.raises(runner.GuardError, match="arms"):
         runner.launch_lock(params, path, repo)
+
+
+def test_summary_reports_the_valid_model_rate_per_task_and_arm(tmp_path):
+    """F5: the runner summary carries the valid-model rate, by the gate's own definition."""
+    from experiment.tests.fakes import FakeBackend
+    from experiment.tests.test_search import launch, small_cfg
+    from m12.gate import iter_records, valid_rates
+
+    cfg = small_cfg(tmp_path / "root", s=1, outer_i=1, tasks_per_bank=1)
+    _, summary = launch(cfg, FakeBackend())
+    rates = summary["l1_valid_model"]
+    assert rates["total"]["n"] == summary["l1_runs_on_disk"] > 0
+    assert set(rates["by_arm"]) <= {"l0", "no_feedback", "independent"}
+    assert rates == valid_rates(iter_records(cfg.root))
+    for row in rates["by_task"].values():
+        assert 0.0 <= row["rate"] <= 1.0
+
+
+@pytest.mark.parametrize("rel", ["agents/l1.py", "smoke/agent_entry.py"])
+def test_an_l1_code_change_after_the_m8_hash_breaks_the_guard(hashed, rel):
+    """F20: the L1 loop and model loader are in TEST_PLAN_HASH, not only in the launch lock."""
+    repo, plan, lock, digest = hashed
+    runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
+    with (repo / rel).open("a", encoding="utf-8") as handle:
+        handle.write("\n# changed after the hash\n")
+    with pytest.raises(runner.GuardError, match=rel.split("/")[0]):
+        runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})

@@ -28,14 +28,21 @@ def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
 # Code outside testphase/ that the test phase executes for every L1 run and check (harness v2,
 # proposed D-8). The M9 launch lock pinned it for the search only; this lock pins it from here on.
 EXTRA_PINNED = ("agents/l1.py", "agents/modelproc.py", "smoke/agent_entry.py")
+# Whole trees the test phase executes: the scorer runs harness/ (referee, contract, checks, scoring,
+# and the code scan). Rerun audit F20: the lock did not pin it, so a harness change after the lock
+# went unseen. Git-tracked files only, as for testphase/.
+EXTRA_PINNED_TREES = ("harness",)
 
 
 def tree_files(package: Path = PACKAGE, repo: Path = REPO) -> dict[str, str]:
     """{path relative to the repo: SHA-256}. Git-tracked files when the package is in a git
     checkout; otherwise every file except caches (tests and the synthetic rehearsal). For the
-    real package, EXTRA_PINNED is included too."""
+    real package, EXTRA_PINNED and EXTRA_PINNED_TREES are included too."""
     out = _package_files(package, repo)
     if Path(package).resolve() == PACKAGE.resolve():
+        for tree in EXTRA_PINNED_TREES:
+            if (Path(repo) / tree).is_dir():
+                out.update(_package_files(Path(repo) / tree, repo))
         for name in EXTRA_PINNED:
             if (Path(repo) / name).is_file():
                 out[name] = sha256_file(Path(repo) / name)
@@ -70,7 +77,8 @@ def tree_sha256(package: Path = PACKAGE, repo: Path = REPO) -> str:
 def tree_dirty(package: Path = PACKAGE, repo: Path = REPO) -> bool:
     try:
         rel = Path(package).resolve().relative_to(Path(repo).resolve())
-        extra = list(EXTRA_PINNED) if Path(package).resolve() == PACKAGE.resolve() else []
+        extra = (list(EXTRA_PINNED) + list(EXTRA_PINNED_TREES)
+                 if Path(package).resolve() == PACKAGE.resolve() else [])
         proc = _git(Path(repo), "status", "--porcelain", "--", str(rel), *extra)
     except (ValueError, OSError, subprocess.SubprocessError):
         return False

@@ -49,6 +49,10 @@ REFERENCES: tuple[Ref, ...] = (
     Ref("methodology", "methodology.md", "file", "METHODOLOGY_SHA256"),
     Ref("analysis", "analysis", "tree", "ANALYSIS_TREE_SHA256"),
     Ref("harness", "harness", "tree", "HARNESS_TREE_SHA256"),
+    # Rerun audit F20: the L1 loop and model loader decide what a valid model is, so they define
+    # the test too. Before, a change to them (the harness v2 fix) left TEST_PLAN_HASH unchanged.
+    Ref("agents", "agents", "tree", "AGENTS_TREE_SHA256"),
+    Ref("smoke", "smoke", "tree", "SMOKE_TREE_SHA256"),
     Ref("hw1", "harness/hw1.py", "file", "HW1_SHA256"),
     Ref("gbm", "harness/gbm.py", "file", "GBM_SHA256"),
     Ref("starting_context", "agents/context.py", "file", "STARTING_CONTEXT_SHA256"),
@@ -67,6 +71,7 @@ EXECUTION_REFERENCES: tuple[Ref, ...] = (
     Ref("experiment", "experiment", "tree", ""),
     Ref("pilot", "pilot", "tree", ""),
     Ref("l1_entry", "smoke/agent_entry.py", "file", ""),
+    Ref("gate", "m12/gate.py", "file", ""),  # the runner summary's valid-model rate (F5)
     Ref("gateway", "setup/gateway/llm_gateway.py", "file", ""),
     Ref("data_loaders", "data/sources", "tree", ""),
 )

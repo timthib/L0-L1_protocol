@@ -20,6 +20,7 @@ from analysis.diagnostics import (
     run_differences,
     tested_clusters,
 )
+from analysis.failures import failure_summary, failure_tables
 from analysis.records import CheckpointRec, FrameworkRec, ReferenceRec, Study
 from analysis.registry_io import load_rows
 from analysis.stats import (
@@ -196,6 +197,7 @@ def analyse_study(study: Study) -> dict:
             **overstatement,
         },
         "failure_sensitivity": sensitivities,
+        "failure_rates": failure_tables(study, index),
         "handover": handover_diagnostics(study),
         "diversity": diversity(study),
         "log_gap": log_gap(study, index),
@@ -227,6 +229,7 @@ def gate_summary(report: dict) -> dict:
         "secondary_reading": secondary["reading"],
         "holm_family": report["holm_family"],
         "failure_s": report["constants"]["failure_s"],
+        "failure_rate_d0_by_arm": failure_summary(report["failure_rates"]),
         "delta": report["constants"]["delta"],
     }
 
