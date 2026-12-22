@@ -11,7 +11,8 @@ gates before spend"):
   errors, and the share of the largest harness label (ImportError, NameError, invalid_output,
   Rejected);
 * median tokens per L1 run;
-* the canary report (`python -m m12.canary`) and the sandbox probe RESULT line, when given;
+* the canary report (`python -m m12.canary`) and the sandbox / firewall verdict, when given
+  (`setup/launch_gate.sh` output, `LAUNCH_GATE=PASS`, and/or `07_sandbox_checks.sh`);
 * pass or fail of each check against the thresholds, and an overall verdict.
 
 The thresholds are configurable (`--thresholds file.json`, or one flag each) because Timothee has
@@ -325,14 +326,21 @@ def build_report(root: Path, thr: Thresholds, *, canary: dict | None = None,
                             f"{n - len(failed)}/{n} canary ops passed"
                             + (f"; failed: {', '.join(failed[:8])}" if failed else ""), not failed))
 
-    # 6. sandbox and firewall probe (setup/probes/07_sandbox_checks.sh output)
+    # 6. sandbox and firewall probe: the output of setup/launch_gate.sh (LAUNCH_GATE=...) and/or
+    # setup/probes/07_sandbox_checks.sh (RESULT sandbox_checks=...). Every verdict line present
+    # must say PASS (the last of each kind counts), and at least one must be present.
     if probe_text is None:
         checks.append(Check("sandbox_probe", "missing", "no probe output given (--probe)"))
     else:
-        m = re.findall(r"RESULT\s+sandbox_checks=(\w+)", probe_text)
-        ok = bool(m) and m[-1] == "PASS"
-        checks.append(Check("sandbox_probe", "pass" if ok else "fail",
-                            f"RESULT sandbox_checks={m[-1] if m else 'absent'}"))
+        found = {}
+        for key, pattern in (("LAUNCH_GATE", r"^\s*LAUNCH_GATE=(\w+)"),
+                             ("RESULT sandbox_checks", r"RESULT\s+sandbox_checks=(\w+)")):
+            m = re.findall(pattern, probe_text, flags=re.MULTILINE)
+            if m:
+                found[key] = m[-1]
+        ok = bool(found) and all(v == "PASS" for v in found.values())
+        detail = ", ".join(f"{k}={v}" for k, v in found.items()) or "no LAUNCH_GATE or sandbox_checks line"
+        checks.append(Check("sandbox_probe", "pass" if ok else "fail", detail))
 
     statuses = {c.status for c in checks}
     report.verdict = "fail" if "fail" in statuses else ("incomplete" if "missing" in statuses else "pass")
@@ -403,7 +411,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--median-tokens-max", type=float, dest="median_tokens_max")
     ap.add_argument("--min-runs-per-task", type=int, dest="min_runs_per_task")
     ap.add_argument("--canary", type=Path, help="JSON written by python -m m12.canary --out")
-    ap.add_argument("--probe", type=Path, help="output of setup/probes/07_sandbox_checks.sh")
+    ap.add_argument("--probe", type=Path,
+                    help="output of sudo setup/launch_gate.sh and/or setup/probes/07_sandbox_checks.sh")
     ap.add_argument("--out", type=Path, help="also write the report as JSON")
     ap.add_argument("--watch", type=Path, help="G3: a G1 report JSON; alert on per-task drops")
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")

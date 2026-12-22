@@ -134,3 +134,18 @@ def test_cli_on_a_run_root(tmp_path, capsys):
     doc = json.loads(out.read_text())
     assert doc["valid"]["by_task"]["ARXIV"]["rate"] == 0.8 and doc["valid"]["by_arm"]["l0"]["n"] == 25
     assert gate.main([str(tmp_path), "--watch", str(out)]) == 0
+
+
+def test_probe_accepts_launch_gate_and_sandbox_checks_lines():
+    rows = _rows([("ARXIV", 90, 10)])
+    canary = {"results": [{"canary": "c", "task": "X", "op": "check", "ok": True}]}
+
+    def status(text):
+        rep = build_report(Path("/r"), Thresholds(), canary=canary, probe_text=text, records=rows)
+        return next(c for c in rep.checks if c.name == "sandbox_probe").status
+
+    assert status("CHECK firewall ok\nLAUNCH_GATE=PASS\n") == "pass"
+    assert status("CHECK firewall missing\nLAUNCH_GATE=FAIL\n") == "fail"
+    assert status("LAUNCH_GATE=PASS\nRESULT sandbox_checks=FAIL\n") == "fail"
+    assert status("LAUNCH_GATE=PASS\nRESULT sandbox_checks=PASS\n") == "pass"
+    assert status("nothing here\n") == "fail"

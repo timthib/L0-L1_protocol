@@ -83,9 +83,11 @@ def test_full_launch_refuses_other_r_or_s(hashed):
     runner.check_fixed_params(runner.PlanParams(r=8, s=3, test_plan_hash=digest))
 
 
-def test_main_execute_refuses_without_hash(capsys):
-    assert runner.main(["--execute", "--lock", "/nonexistent/lock.json"]) == 2
-    assert "refused" in capsys.readouterr().err
+def test_main_execute_refuses_without_hash(capsys, tmp_path):
+    gate = tmp_path / "gate.log"
+    gate.write_text("LAUNCH_GATE=PASS\n")
+    assert runner.main(["--execute", "--launch-gate", str(gate), "--lock", "/nonexistent/lock.json"]) == 2
+    assert "M8 hash" in capsys.readouterr().err
 
 
 def test_dry_run_prints_plan_without_api(capsys):
@@ -210,3 +212,29 @@ def test_gate_report_is_written_from_the_gate_runs(tmp_path):
 def test_gate_only_needs_execute(capsys):
     assert runner.main(["--gate-only"]) == 2
     assert "--gate-only goes with --execute" in capsys.readouterr().err
+
+
+def test_full_launch_needs_a_fresh_passing_launch_gate_log(tmp_path):
+    """F21: the sandbox and firewall gate (setup/launch_gate.sh) must have passed in the last 24 h."""
+    import os
+    import time
+
+    with pytest.raises(runner.GuardError, match="--launch-gate is required"):
+        runner.check_launch_gate(None)
+    log = tmp_path / "gate.log"
+    with pytest.raises(runner.GuardError, match="missing"):
+        runner.check_launch_gate(log)
+    log.write_text("CHECK firewall FAIL\nLAUNCH_GATE=FAIL\n")
+    with pytest.raises(runner.GuardError, match="LAUNCH_GATE=PASS"):
+        runner.check_launch_gate(log)
+    log.write_text("CHECK firewall ok\nLAUNCH_GATE=PASS\n")
+    assert len(runner.check_launch_gate(log)) == 64
+    old = time.time() - 25 * 3600
+    os.utime(log, (old, old))
+    with pytest.raises(runner.GuardError, match="old"):
+        runner.check_launch_gate(log)
+
+
+def test_execute_refuses_without_the_launch_gate(capsys):
+    assert runner.main(["--execute"]) == 2
+    assert "--launch-gate is required" in capsys.readouterr().err

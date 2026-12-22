@@ -553,14 +553,37 @@ def dry_run(cfg: C.StudyConfig, guard_status: str) -> dict:
     }
 
 
+LAUNCH_GATE_MAX_AGE_S = 24 * 3600
+
+
+def check_launch_gate(path: Path | None, now: float | None = None) -> str:
+    """F21: the output of `sudo setup/launch_gate.sh` (sandbox and firewall, read-only) must end
+    in LAUNCH_GATE=PASS and be under 24 h old, or the full launch is refused. The runner does not
+    run it itself: it needs root, and the runner runs as the harness user. Returns the file's SHA-256."""
+    if path is None:
+        raise GuardError("--launch-gate is required: run `sudo setup/launch_gate.sh > gate.log` and pass the log")
+    if not path.is_file():
+        raise GuardError(f"launch gate log {path} is missing")
+    verdicts = re.findall(r"^\s*LAUNCH_GATE=(\w+)", path.read_text(encoding="utf-8", errors="replace"), re.MULTILINE)
+    if not verdicts or verdicts[-1] != "PASS":
+        raise GuardError(f"launch gate log {path} does not end in LAUNCH_GATE=PASS")
+    age = (time.time() if now is None else now) - path.stat().st_mtime
+    if age > LAUNCH_GATE_MAX_AGE_S:
+        raise GuardError(f"launch gate log {path} is {age / 3600:.1f} h old; run the gate again")
+    return file_sha256(path)
+
+
 def _start_full(args) -> tuple[C.StudyConfig, dict]:
+    gate_sha = check_launch_gate(args.launch_gate)
     params = guard(args.plan, args.lock)
     check_fixed_params(params)
     cfg = C.full_config(root=args.root or C.M9_ROOT, score_parallel=args.score_parallel,
                         max_concurrent_runs=args.max_concurrent_runs)
     env = environment_from_lock(args.lock)
     lh = launch_lock(params, cfg.root / "launch.lock.json")
-    return cfg, code_info(params.test_plan_hash, lh, env)
+    info = code_info(params.test_plan_hash, lh, env)
+    info["launch_gate_sha256"] = gate_sha
+    return cfg, info
 
 
 def _start_tiny(args) -> tuple[C.StudyConfig, dict]:
@@ -581,6 +604,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--gate-only", action="store_true",
                    help="with --execute: gate G1 on the real root. Runs only run 1 of each arm in fold 1, "
                         "then writes g1_report.json; a later plain --execute on the same root resumes")
+    p.add_argument("--launch-gate", type=Path, default=None,
+                   help="with --execute: output of `sudo setup/launch_gate.sh`; must end in LAUNCH_GATE=PASS, < 24 h old")
     p.add_argument("--gate-thresholds", type=Path, default=None,
                    help="with --gate-only: JSON threshold overrides for m12/gate.py")
     p.add_argument("--tiny-plan", action="store_true", help="with --dry-run: show the tiny plan")
