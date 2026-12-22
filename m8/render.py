@@ -64,7 +64,7 @@ OUT = REPO / "m8" / "test_plan.md"
 DRAFT_OUT = REPO / "m8" / "test_plan.DRAFT.md"
 SLOT_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
 OPEN_RE = re.compile(r"^> OPEN ", re.MULTILINE)
-PLAN_VERSION = "1"
+PLAN_VERSION = "2"
 
 B_RUN_TOKENS_PER_L1 = 62000  # per-L1 token cap
 L0_TOKENS = 100000
@@ -164,7 +164,7 @@ def build_values(
         "BOOTSTRAP_SEED": str(BOOTSTRAP_SEED),
         "HOLM_FAMILY": ", ".join(HOLM_FAMILY),
         "METHODOLOGY_COMMIT": git_head(repo) or "unknown",
-        "METHODOLOGY_TAG_STATUS": "exists" if git_tag_exists("methodology-v1", repo) else "missing",
+        "METHODOLOGY_TAG_STATUS": "exists" if git_tag_exists("methodology-v2", repo) else "missing",
     }
     if timing_source:
         vals["TIMING_SOURCE"] = timing_source
@@ -304,6 +304,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--inner-wall-s", type=float)
     p.add_argument("--score-wall-s", type=float)
     p.add_argument("--models-scored-per-l1", type=float, default=1.0)
+    p.add_argument("--cpu-l1-s", type=float, help="CPU-seconds per L1 inner loop (default: M6 debrief)")
+    p.add_argument("--cpu-model-s", type=float, help="CPU-seconds per scored model (default: M6 debrief)")
     p.add_argument("--timing-source", help="where the per-run times come from, one line")
     p.add_argument("--manifest-sha256")
     p.add_argument("--env-lock", type=Path)
@@ -339,6 +341,7 @@ def main(argv: list[str] | None = None) -> int:
             wall_kw={k: v for k, v in dict(
                 scoring_parallel=args.scoring_parallel, inner_wall_s=args.inner_wall_s,
                 score_wall_s=args.score_wall_s, models_scored_per_l1=args.models_scored_per_l1,
+                cpu_l1_s=args.cpu_l1_s, cpu_model_s=args.cpu_model_s,
             ).items() if v is not None},
             timing_source=args.timing_source,
             env_lock=args.env_lock, draft=args.draft, waiver=args.waiver,

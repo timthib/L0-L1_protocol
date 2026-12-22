@@ -3,7 +3,7 @@
 **What this file is.** The list of every choice that can touch the final test, written down before the
 search starts and then hashed. After the hash nobody can change a metric, a test, an arm, R, S or I
 because of what the results look like. A reviewer checks the hash against this text. `methodology.md`
-explains every rule, including the deviations D-1 to D-7 recorded before this hash. This file fixes
+explains every rule, including the deviations D-1 to D-9 recorded before this hash. This file fixes
 the values. If the two disagree, this file is wrong and is re-rendered before the hash; a disagreement
 found after the hash is logged as a deviation and resolved by the methodology text as hashed.
 
@@ -15,11 +15,11 @@ decision or a record still missing; the renderer refuses to produce the final pl
 
 | Item | Value |
 | --- | --- |
-| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | {{S_CONFIRMED_BY}}, {{S_CONFIRMED_AT}} |
+| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-9) | {{S_CONFIRMED_BY}}, {{S_CONFIRMED_AT}} |
 | Methodology | `methodology.md` at commit `{{METHODOLOGY_COMMIT}}`, SHA-256 `{{METHODOLOGY_SHA256}}` |
 | Planned search start | {{SEARCH_START}} |
-| All work ends | {{END_DATE}}: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7). |
-| Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback). Methodology, "Deviations recorded before the hash". |
+| All work ends | {{END_DATE}}: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7, D-8). |
+| Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback); D-8 (full rerun on the corrected L1 harness v2, design choices C1 to C5, new end date); D-9 (gate pilot: run 0 of each arm in fold 1, its thresholds, and its runs count). Methodology, "Deviations recorded before the hash". |
 
 ## 1. Arms, runs and seeds
 
@@ -162,7 +162,8 @@ Why: the pilot measured how noisy the study is, and the schedule is fixed by the
 
 The pilot ran on fold 1 T_train only, at I = 10, with GPUs visible, was scored on T_train only, and
 is discarded. Its checkpoints were scored with each L1 run's final model, not the best model so far
-(D-3). Every number below carries that caveat.
+(D-3). It also ran on the old L1 harness, where about half of all L1 runs produced no valid model
+(D-8). Every number below carries both caveats.
 
 | Quantity | Value |
 | --- | --- |
@@ -225,10 +226,12 @@ about 5 points of power: the limit is the 15 clusters.
   runs, which use only D1_train and D1_eval, start then.
 - **D0 stays one batch.** All D0 scoring happens in one batch after the last fold. No D0 number
   exists earlier.
-- **Fallback.** If fold 3's search cannot finish by **22 Dec 2026, 12:00 CST**, fold 3 is dropped
+- **Fallback.** If fold 3's search cannot finish by **24 Dec 2026, 12:00 CST** (D-8), fold 3 is dropped
   whole and RQ1 is computed on the 10 clusters of folds 1 and 2 (2¹⁰ = 1,024 sign patterns). The
   paper reports the cut. A cut inside a fold is not allowed: it would fall on independent sampling,
   which runs last.
+- **Gate pilot (D-9).** The search opens with run 0 of each arm in fold 1 and stops. It continues
+  on the same root only if the D-9 thresholds hold; those three runs are then the first runs of fold 1.
 - **Throughput.** 35 L1 inner loops at once (the API limit measured in M1). Scoring runs in its own
   pool, outside those 35 ({{SCORING_PARALLEL}} at once), sized from the machine's memory at 4 GB per
   job. Per-run times: {{TIMING_SOURCE}}.
