@@ -90,6 +90,15 @@ def elect(handed_over: list[Candidate]) -> Candidate:
     return winner
 
 
+def all_failed(valid_run_counts: list[int]) -> bool:
+    """True when no candidate built a valid model in any run (F17).
+
+    The election has no validity floor: such candidates all tie at -log 2 and the earliest
+    wins. Callers record this flag beside the elected framework so the analysis can see it.
+    """
+    return bool(valid_run_counts) and all(int(count) == 0 for count in valid_run_counts)
+
+
 def j_sel(checkpoint_scores: dict[tuple[str, int], list[float]]) -> float:
     """Mean over tasks of the median over seeds of the mean over checkpoints."""
     if not checkpoint_scores:

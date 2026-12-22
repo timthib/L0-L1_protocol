@@ -169,7 +169,11 @@ def test_checkpoints_without_a_model_and_empty_runs_score_failure():
 
 
 def test_infra_failures_are_recognised():
-    assert l1_infra_failure({"iterations": [{"iteration": 3, "check_error": "URLError"}]})
+    assert l1_infra_failure({"iterations": [{"iteration": 3, "check_error": "api:URLError"}]})
+    assert l1_infra_failure({"iterations": [{"iteration": 3, "check_error": "x", "api_error": "URLError"}]})
+    # F15: an exception class raised by the model code is the model's outcome, not an outage.
+    for name in ("URLError", "OSError", "TimeoutError", "ConnectionError"):
+        assert l1_infra_failure({"iterations": [{"iteration": 3, "check_error": name}]}) is None
     assert l1_infra_failure({"error": "no_json", "iterations_completed": 0})
     assert l1_infra_failure({"infra_error": "sandbox: sudo"})
     assert l1_infra_failure({"error": "hang_guard", "iterations": [], "iterations_completed": 0}) is None
@@ -327,7 +331,7 @@ def test_api_outage_is_retried_and_never_cached(tmp_path):
     assert summary["runs_done"] == 1
     for path in (run_dir(cfg, "l0") / "l1").rglob("*.json"):
         doc = json.loads(path.read_text())
-        assert all(it.get("check_error") != "URLError" for it in doc["l1"]["iterations"])
+        assert all(not it.get("api_error") for it in doc["l1"]["iterations"])
     retried = [k for k, v in backend.l1_calls.items() if v > 1]
     assert retried and all(k[2] == tasks[0] and k[3] == seed for k in retried)
 

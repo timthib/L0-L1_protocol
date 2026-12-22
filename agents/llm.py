@@ -46,6 +46,9 @@ class GatewayClient:
         self.gate = gate if gate is not None else LlmGate(LLM_PARALLELISM)
         self.calls = 0
         self.tokens = 0
+        # finish_reason of the last reply ("stop", "length", ...): "length" means the reply
+        # was cut at max_tokens (F19). Not part of the return value, so callers stay unchanged.
+        self.last_finish_reason: str | None = None
         self._lock = threading.Lock()
 
     def complete(self, messages: list[dict], seed: int, max_tokens: int) -> tuple[str, int]:
@@ -100,7 +103,9 @@ class GatewayClient:
         total = int(usage["total_tokens"])
         choices = payload.get("choices") or []
         content = ""
+        finish = None
         if choices and isinstance(choices[0], dict):
+            finish = choices[0].get("finish_reason")
             message = choices[0].get("message") or {}
             content = str(message.get("content") or "")
             if not content.strip():
@@ -109,4 +114,5 @@ class GatewayClient:
         with self._lock:
             self.calls += 1
             self.tokens += total
+            self.last_finish_reason = None if finish is None else str(finish)
         return content, total

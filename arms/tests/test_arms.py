@@ -199,11 +199,13 @@ class HarnessHookTests(unittest.TestCase):
                 "frameworks": [
                     {
                         "name": "fw1",
-                        "framework_py": "def run(api, budget, seed):\n    return None\n",
+                        "framework_py": "def run(api, budget, seed):\n    return api.run_l1(budget, seed)\n",
                         "prompts": "tools\n",
                         "config": {"n": 2, "t_1": 6},
                     },
                     {"name": "bad", "framework_py": "x = 1\n", "prompts": "", "config": {}},
+                    {"name": "idle", "framework_py": "def run(api, budget, seed):\n    return None\n",
+                     "prompts": "", "config": {}},
                 ]
             }
         )
