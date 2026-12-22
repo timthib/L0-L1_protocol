@@ -147,7 +147,7 @@ def _series(payload: dict) -> Series:
 
 def run_job(job: dict) -> dict:
     """Check or score. stdout of the model is discarded by the caller. No series is returned."""
-    from agents.l1 import load_submitted
+    from agents.l1 import error_label, load_submitted
     from harness.checks import output_valid
     from harness.contract import roll_forward
     from harness.referee import score_after_checks, score_window
@@ -160,8 +160,9 @@ def run_job(job: dict) -> dict:
         window = _window(job["window"])
         period = job.get("m")
         frequency = job.get("frequency")
+        v2 = bool(job.get("harness_v2"))
         try:
-            model = load_submitted(code)
+            model = load_submitted(code, v2=v2)
             trace = roll_forward(
                 model,
                 series,
@@ -174,8 +175,9 @@ def run_job(job: dict) -> dict:
                 return {"status": "pass", "error": ""}
             return {"status": "fail", "error": "invalid_output"}
         except Exception as exc:
-            # The class name only. The message can echo a series value.
-            return {"status": "fail", "error": type(exc).__name__}
+            # The class name only (v1). The message can echo a series value. v2 adds the module
+            # or name for ImportError and NameError, which come from the code, not the data.
+            return {"status": "fail", "error": error_label(exc) if v2 else type(exc).__name__}
     if job["op"] == "sel":
         # Step 4a: every model of a run needs s on D1_sel to be a selection candidate. The
         # reproducibility re-run and the D1_score fit are only for the model selected at a

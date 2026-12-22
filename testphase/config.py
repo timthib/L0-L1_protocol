@@ -17,6 +17,12 @@ RQ4_ARMS = C.RQ4_ARMS
 ROLES = ("T_test", "T_train", "T_eval")
 ACTIVE_FOLD_SETS = ((1, 2, 3), (1, 2))  # all folds, or folds 1-2 under the D-7 fallback
 
+# Harness v2 for every test-phase L1 run and every scoring job (proposed deviation D-8, 22 Dec
+# 2026, before any D0 score): missing values disclosed as None, safe standard-library imports,
+# common builtins and `__name__`, module/name in ImportError and NameError feedback, L1's latest
+# answer kept whole (older ones cut to 500 characters as in v1), failed code recorded. The M9 search ran v1. See m12/D8_DEVIATION.md.
+HARNESS_V2 = True
+
 # e(m; after) of a model whose output is invalid on D1_score or D0 (RQ2 (a)): worse than any
 # real forecast. Finite, so the registry JSON stays standard.
 E_FAIL = 1e12

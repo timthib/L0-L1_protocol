@@ -98,6 +98,20 @@ def _complete(messages: list[dict], seed: int, max_tokens: int, run_id: str) -> 
     return content, total, model, latency
 
 
+# Harness v2 (opt-in, 22 Dec replay): the L1 interface as it really is.
+SYSTEM_V2 = (
+    "You write fit(history) and predict(history, origin) for one series. "
+    "Only these imports work: numpy, pandas, scipy, scikit-learn, statsmodels, lightgbm, torch, "
+    "and the standard modules math, cmath, statistics, random, collections, itertools, functools, "
+    "operator, heapq, bisect, copy, numbers, decimal, fractions, datetime, warnings, typing, "
+    "dataclasses, enum, abc. No other module, no files, no network. "
+    "history.values() is the past as a list of floats; missing values in it are None. "
+    "history.frame() is a pandas DataFrame with a value column (NaN where missing). "
+    "history.horizon is H. origin is the integer index of the forecast origin. "
+    "predict returns H finite floats. Return only the two functions."
+)
+
+
 def _check(
     code: str,
     series: Series,
@@ -108,10 +122,12 @@ def _check(
     *,
     series_payload: dict | None = None,
     window_payload: dict | None = None,
+    harness_v2: bool = False,
 ) -> tuple[str, str]:
     """The fit limit is the harness limit. The child returns pass or fail, never a series."""
     job = {
         "op": "check",
+        "harness_v2": bool(harness_v2),
         "code": code,
         "series": series_payload if series_payload is not None else _series_payload(series),
         "window": window_payload if window_payload is not None else _window_payload(window),
@@ -191,10 +207,11 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
         except OSError:
             pass
 
+    v2 = bool(job.get("harness_v2"))
     messages = [
         {
             "role": "system",
-            "content": (
+            "content": SYSTEM_V2 if v2 else (
                 "You write fit(history) and predict(history, origin) for one series. "
                 "This container imports numpy, pandas, scipy, scikit-learn, statsmodels, "
                 "lightgbm, and torch. predict returns H finite floats. "
@@ -226,6 +243,7 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
         check_error = "no_submit"
         iter_tokens = 0
         passed_code = ""
+        failed_code = ""
         while attempts < 2 and status != "pass" and spent < cap and _use_tool(used):
             try:
                 content, tokens, model, latency = _complete(
@@ -269,6 +287,7 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
                     spec.get("frequency"),
                     series_payload=series_body,
                     window_payload=window_body,
+                    harness_v2=v2,
                 )
                 if code
                 else ("fail", "no_code")
@@ -276,7 +295,17 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
             if status == "pass":
                 saved = code
                 passed_code = code
-            messages.append({"role": "assistant", "content": content[:500]})
+            elif code:
+                failed_code = code
+            # v1 shows L1 only the first 500 characters of each of its answers. v2 keeps the latest
+            # answer whole, so L1 can repair the code it just wrote, and cuts the older ones to 500
+            # characters as v1 does: whole answers throughout would roughly double the tokens of a
+            # run and hit the 62k cap after about 11 calls.
+            if v2:
+                for old_msg in messages:
+                    if old_msg["role"] == "assistant":
+                        old_msg["content"] = old_msg["content"][:500]
+            messages.append({"role": "assistant", "content": content if v2 else content[:500]})
             messages.append(
                 {
                     "role": "user",
@@ -300,6 +329,9 @@ def _l1_iterations(job: dict, series: Series, window: Window) -> dict:
         # checkpoint (methodology step 4). Off for the M7 pilot, whose scoring is unchanged.
         if job.get("record_iteration_code"):
             record["code"] = passed_code
+        # Opt-in (replay diagnostics): the last code that failed the check in this iteration.
+        if job.get("record_failed_code"):
+            record["failed_code"] = failed_code
         iterations.append(record)
         _write_progress()
     return _iteration_result(saved, spent, calls, tool_calls, t_1, iterations, returned=True)
@@ -334,10 +366,11 @@ def _l1_short(job: dict, series: Series, window: Window) -> dict:
     # The three tools are called. Their payloads stay in this process.
     if int(job["train_n"]) < 1 or int(job["eval_n"]) < 1:
         raise RuntimeError("tool shape")
+    v2 = bool(job.get("harness_v2"))
     messages = [
         {
             "role": "system",
-            "content": (
+            "content": SYSTEM_V2 if v2 else (
                 "You write fit(history) and predict(history, origin) for one series. "
                 "This container imports numpy, pandas, scipy, scikit-learn, statsmodels, "
                 "lightgbm, and torch. predict returns H finite floats. "

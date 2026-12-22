@@ -25,9 +25,24 @@ def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=120)
 
 
+# Code outside testphase/ that the test phase executes for every L1 run and check (harness v2,
+# proposed D-8). The M9 launch lock pinned it for the search only; this lock pins it from here on.
+EXTRA_PINNED = ("agents/l1.py", "agents/modelproc.py", "smoke/agent_entry.py")
+
+
 def tree_files(package: Path = PACKAGE, repo: Path = REPO) -> dict[str, str]:
     """{path relative to the repo: SHA-256}. Git-tracked files when the package is in a git
-    checkout; otherwise every file except caches (tests and the synthetic rehearsal)."""
+    checkout; otherwise every file except caches (tests and the synthetic rehearsal). For the
+    real package, EXTRA_PINNED is included too."""
+    out = _package_files(package, repo)
+    if Path(package).resolve() == PACKAGE.resolve():
+        for name in EXTRA_PINNED:
+            if (Path(repo) / name).is_file():
+                out[name] = sha256_file(Path(repo) / name)
+    return dict(sorted(out.items()))
+
+
+def _package_files(package: Path, repo: Path) -> dict[str, str]:
     package, repo = Path(package).resolve(), Path(repo).resolve()
     try:
         rel = package.relative_to(repo)
@@ -55,7 +70,8 @@ def tree_sha256(package: Path = PACKAGE, repo: Path = REPO) -> str:
 def tree_dirty(package: Path = PACKAGE, repo: Path = REPO) -> bool:
     try:
         rel = Path(package).resolve().relative_to(Path(repo).resolve())
-        proc = _git(Path(repo), "status", "--porcelain", "--", str(rel))
+        extra = list(EXTRA_PINNED) if Path(package).resolve() == PACKAGE.resolve() else []
+        proc = _git(Path(repo), "status", "--porcelain", "--", str(rel), *extra)
     except (ValueError, OSError, subprocess.SubprocessError):
         return False
     return proc.returncode == 0 and bool(proc.stdout.strip())

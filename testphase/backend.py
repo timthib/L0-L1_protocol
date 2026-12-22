@@ -63,12 +63,32 @@ def cpu_only_environment() -> None:
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
 
+def with_harness_flags(templates_by_fold: dict, harness_v2: bool | None = None) -> dict:
+    """Set the L1 job flags on every template: harness_v2 (testphase.config.HARNESS_V2) and
+    record_failed_code. `ServerBackend.run_l1` starts each L1 job from `agent_job_base[task]`, so
+    the flags reach `smoke.agent_entry` without a change to the search code."""
+    import copy
+
+    from testphase.config import HARNESS_V2
+
+    v2 = HARNESS_V2 if harness_v2 is None else bool(harness_v2)
+    out: dict = {}
+    for fold, banks in templates_by_fold.items():
+        out[fold] = {}
+        for bank, tmpl in banks.items():
+            clone = copy.copy(tmpl)
+            clone.agent_job_base = {task: dict(base, harness_v2=v2, record_failed_code=True)
+                                    for task, base in tmpl.agent_job_base.items()}
+            out[fold][bank] = clone
+    return out
+
+
 def server_backends(templates_by_fold: dict):
     """(L1 backend, scorer, closer) on the server. CPU only; there is no option to show a GPU."""
     from experiment.server import ServerBackend
 
     cpu_only_environment()
-    server = ServerBackend(templates_by_fold, cpu_only=True)
+    server = ServerBackend(with_harness_flags(templates_by_fold), cpu_only=True)
     if not server.cpu_only:
         raise RuntimeError("the test phase runs CPU only (D-6)")
     return server, SandboxScorer(server), server.close

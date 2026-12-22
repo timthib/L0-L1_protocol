@@ -7,6 +7,8 @@ iteration. Ten minutes per fit.
 
 from __future__ import annotations
 
+import re
+
 from harness.series import Series, Window
 
 TOOL_CALL_LIMIT = 30
@@ -15,6 +17,14 @@ TOOLS = ("task_spec", "get_train", "get_eval", "submit_model")
 PINNED_IMPORTS = frozenset(
     {"numpy", "pandas", "scipy", "sklearn", "statsmodels", "lightgbm", "torch"}
 )
+# Harness v2 (opt-in, for the 22 Dec replay; the search and test phase keep v1): standard-library
+# modules with no file, process or network access, which submitted models import routinely.
+SAFE_STDLIB = frozenset(
+    {"math", "cmath", "statistics", "random", "collections", "itertools", "functools", "operator",
+     "heapq", "bisect", "copy", "numbers", "decimal", "fractions", "datetime", "warnings", "typing",
+     "dataclasses", "enum", "abc"}
+)
+V2_IMPORTS = PINNED_IMPORTS | SAFE_STDLIB
 
 
 class ToolLimit(Exception):
@@ -43,8 +53,60 @@ def _pinned_import(name, globals=None, locals=None, fromlist=(), level=0):
     return __import__(name, globals, locals, fromlist, level)
 
 
-def load_submitted(code: str) -> SubmittedModel:
-    """Build fit and predict. Pinned libraries import; other modules do not."""
+def _v2_import(name, globals=None, locals=None, fromlist=(), level=0):
+    """Harness v2: pinned libraries and SAFE_STDLIB. The refusal names the module."""
+    if level:
+        raise ImportError(f"relative import {name}", name=name)
+    root = name.split(".", 1)[0]
+    if root not in V2_IMPORTS:
+        raise ImportError(f"{root} is not allowed", name=root)
+    return __import__(name, globals, locals, fromlist, level)
+
+
+def _quiet_print(*args, **kwargs) -> None:
+    """Harness v2: print is allowed and discarded (stdout carries the check's JSON)."""
+    del args, kwargs
+
+
+# Harness v2: common builtins whose absence made ordinary code fail with NameError. The sandbox
+# is the uid-999 scope, not this table; none of these opens a file, a process or a socket.
+V2_BUILTINS = {
+    "print": _quiet_print, "getattr": getattr, "hasattr": hasattr, "setattr": setattr,
+    "type": type, "object": object, "super": super, "slice": slice, "pow": pow, "divmod": divmod,
+    "repr": repr, "format": format, "frozenset": frozenset, "complex": complex,
+    "property": property, "staticmethod": staticmethod, "classmethod": classmethod,
+    "issubclass": issubclass, "NotImplemented": NotImplemented, "BaseException": BaseException,
+    "ArithmeticError": ArithmeticError, "AssertionError": AssertionError,
+    "AttributeError": AttributeError, "FloatingPointError": FloatingPointError,
+    "ImportError": ImportError, "IndexError": IndexError, "KeyError": KeyError,
+    "LookupError": LookupError, "NameError": NameError, "NotImplementedError": NotImplementedError,
+    "OverflowError": OverflowError, "RuntimeError": RuntimeError, "Warning": Warning,
+    "UserWarning": UserWarning, "RuntimeWarning": RuntimeWarning, "FutureWarning": FutureWarning,
+    "DeprecationWarning": DeprecationWarning,
+}
+
+
+def error_label(exc: BaseException) -> str:
+    """Harness v2 feedback: the class name, plus the missing module or name for ImportError and
+    NameError. Those are identifiers from the submitted code, never series values; every other
+    class keeps the name only, because its message can echo a value."""
+    label = type(exc).__name__
+    if isinstance(exc, ImportError):
+        missing = re.search(r"cannot import name '([^']+)'", str(exc))
+        name = getattr(exc, "name", None) or ""
+        detail = f"{name}.{missing.group(1)}" if missing and name else name
+        return f"{label}:{detail}" if detail else label
+    if isinstance(exc, NameError):
+        name = getattr(exc, "name", None)
+        return f"{label}:{name}" if name else label
+    return label
+
+
+def load_submitted(code: str, *, v2: bool = False) -> SubmittedModel:
+    """Build fit and predict. Pinned libraries import; other modules do not.
+
+    v2 (opt-in) adds SAFE_STDLIB, V2_BUILTINS and `__name__`, so a class statement works.
+    """
     safe = {
         "__import__": _pinned_import,
         "__build_class__": __build_class__,
@@ -85,6 +147,10 @@ def load_submitted(code: str) -> SubmittedModel:
         "Exception": Exception,
     }
     namespace = {"__builtins__": safe}
+    if v2:
+        safe["__import__"] = _v2_import
+        safe.update(V2_BUILTINS)
+        namespace["__name__"] = "submitted_model"
     exec(code, namespace)  # noqa: S102  the source is the submitted model
     fit = namespace.get("fit")
     predict = namespace.get("predict")
