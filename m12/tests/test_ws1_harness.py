@@ -128,3 +128,13 @@ def test_v2_allows_one_l1_run_per_job_on_the_job_seed(monkeypatch):
     seen.clear()
     entry._run(_framework_job(False))
     assert seen == [1, 2]
+
+
+def test_v2_labels_failures_the_referee_swallows():
+    code = ("def fit(h): pass\n"
+            "def predict(h, o):\n    raise KeyError('x')\n")
+    sel = run_job(_job("sel", code, True))
+    assert sel == {"s_sel": FAILURE_S, "error": "KeyError"}
+    nan = "def fit(h): pass\ndef predict(h, o): return [float('nan')]*h.horizon\n"
+    assert run_job(_job("sel", nan, True))["error"] == "invalid_output"
+    assert run_job(_job("score", code, True))["error"] == "KeyError"

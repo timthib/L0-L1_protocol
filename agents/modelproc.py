@@ -172,14 +172,25 @@ class _Seeded:
     def __init__(self, model: object, seed: int) -> None:
         self._model = model
         self._seed = int(seed)
+        # The harness's score_window swallows exceptions from fit and predict; keep the last one
+        # so sel and score can label the failure instead of returning an empty error.
+        self.last_error: BaseException | None = None
 
     def fit(self, history) -> None:
         _seed_all(self._seed)
-        self._model.fit(history)
+        try:
+            self._model.fit(history)
+        except Exception as exc:
+            self.last_error = exc
+            raise
 
     def predict(self, history, origin):
         _seed_all(self._seed + 1 + int(origin))
-        return self._model.predict(history, origin)
+        try:
+            return self._model.predict(history, origin)
+        except Exception as exc:
+            self.last_error = exc
+            raise
 
 
 def _loader(job: dict):
@@ -198,6 +209,15 @@ def _loader(job: dict):
         return error_label(exc) if v2 else type(exc).__name__
 
     return load, label
+
+
+def _why_failed(models: list, label, fallback: str) -> str:
+    """Harness v2: the label of an exception swallowed by the referee, else `fallback`."""
+    for model in models:
+        error = getattr(model, "last_error", None)
+        if error is not None:
+            return label(error)
+    return fallback
 
 
 def run_job(job: dict) -> dict:
@@ -243,9 +263,11 @@ def run_job(job: dict) -> dict:
         # reproducibility re-run and the D1_score fit are only for the model selected at a
         # checkpoint (op "score"), as in "Harness checks before scoring".
         task = job["task"]
+        loaded = []
         try:
+            loaded.append(load(code))
             s_sel = score_window(
-                load(code),
+                loaded[0],
                 series,
                 _window(job["sel_window"]),
                 horizon,
@@ -255,6 +277,8 @@ def run_job(job: dict) -> dict:
             )
         except Exception as exc:
             return {"s_sel": FAILURE_S, "error": label(exc)}
+        if s_sel == FAILURE_S and job.get("harness_v2"):
+            return {"s_sel": s_sel, "error": _why_failed(loaded, label, "invalid_output")}
         return {"s_sel": s_sel, "error": ""}
     if job["op"] != "score":
         raise ValueError("unknown model job")
@@ -302,12 +326,16 @@ def run_job(job: dict) -> dict:
             "bit_identical": False,
             "error": label(exc),
         }
+    error = ""
+    if s_score == FAILURE_S and job.get("harness_v2"):
+        # invalid output, the 5 % re-run, or leakage: the referee does not say which.
+        error = _why_failed([first, second], label, "failed_checks")
     return {
         "s_score": s_score,
         "s_eval": s_eval,
         "s_sel": s_sel,
         "bit_identical": bit_identical,
-        "error": "",
+        "error": error,
     }
 
 
