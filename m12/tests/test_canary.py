@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from m12.canary import CANARIES, judge, run_canaries, synthetic_tasks
 
 
@@ -28,8 +26,8 @@ def test_hw1_canary_is_refused_by_v1():
     assert not _ops(rep, "hw1_median")[("SYN_DAILY", "check")]["ok"]
 
 
-@pytest.mark.xfail(strict=False, reason="F1: sel and score load models under v1 until WS1 lands")
 def test_hw1_canary_passes_sel_and_score_under_v2():
+    """F1 (WS1, PR 37): sel and score load under v2 too. Fails on a tree without PR 37."""
     rep = run_canaries(synthetic_tasks(), v2=True, canaries={"hw1_median": CANARIES["hw1_median"]})
     assert rep["all_ok"], [r for r in rep["results"] if not r["ok"]]
 
