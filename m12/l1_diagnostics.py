@@ -17,7 +17,7 @@ This module splits the record into the questions that matter before the test pha
 It also totals L1 tokens so they can be compared with the gateway's usage.jsonl.
 
 Usage (writes nothing):
-    python -m experiment.l1_diagnostics $ROOT/m9-runs [--usage $ROOT/m4-runs/gateway/usage.jsonl]
+    python -m m12.l1_diagnostics $ROOT/m9-runs [--usage $ROOT/m4-runs/gateway/usage.jsonl]
 """
 
 from __future__ import annotations

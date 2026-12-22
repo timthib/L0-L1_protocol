@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from experiment.l1_diagnostics import arm_of, classify, main, summarize
+from m12.l1_diagnostics import arm_of, classify, main, summarize
 from harness.scoring import FAILURE_S
 
 

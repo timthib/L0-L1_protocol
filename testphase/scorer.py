@@ -71,8 +71,9 @@ def decode_window(payload: dict) -> Window:
 def build_model(spec: dict, m: int, frequency: str):
     if "code" in spec:
         from agents.l1 import load_submitted
+        from testphase.config import HARNESS_V2
 
-        return load_submitted(str(spec["code"]))
+        return load_submitted(str(spec["code"]), v2=HARNESS_V2)
     kind = spec.get("builtin")
     if kind == "gbm":
         from harness.gbm import GRID, DirectLightGBM
