@@ -157,3 +157,56 @@ def test_an_l1_code_change_after_the_m8_hash_breaks_the_guard(hashed, rel):
         handle.write("\n# changed after the hash\n")
     with pytest.raises(runner.GuardError, match=rel.split("/")[0]):
         runner.guard(plan, lock, repo, env={"TEST_PLAN_HASH": digest})
+
+
+def test_gate_only_runs_exactly_run_1_of_each_arm_in_fold_1(tmp_path):
+    """Saving S1: G1 is the real launch stopped after run 1 of each arm in fold 1."""
+    from experiment import config as C
+    from experiment.runner import Launcher, code_info, fold_marker_path, gate_job_ids, plan_jobs
+    from experiment.tests.fakes import FakeBackend
+
+    full = C.full_config(root=tmp_path / "plan")
+    ids = gate_job_ids(plan_jobs(full))
+    assert ids == {full.run_id(1, arm, 1) for arm in ("l0", "no_feedback", "independent")}
+
+    from experiment.tests.test_search import small_cfg
+
+    cfg = small_cfg(tmp_path / "root", folds=(1, 2), r=2, s=1, outer_i=1, tasks_per_bank=1)
+    only = gate_job_ids(plan_jobs(cfg))
+    assert len(only) == 3
+    first = FakeBackend()
+    launcher = Launcher(cfg, first, code_info("t" * 64, None, None), sleep=lambda s: None, only=only)
+    summary = launcher.run()
+    started = {rid for event, rid in launcher.schedule_log if event == "started"}
+    assert started == only
+    assert summary["runs_done"] == 3 and summary["runs_not_done"] == {} and summary["gate_only"] == sorted(only)
+    assert (cfg.root / "g1_summary.json").exists() and not (cfg.root / "m9_summary.json").exists()
+    assert not fold_marker_path(cfg.root, 1).exists()  # fold 1 still has run 2 to go
+    assert summary["l1_valid_model"]["total"]["n"] > 0
+
+    # a plain launch on the same root resumes: the three gate runs are not redone
+    second = FakeBackend()
+    second.fw_counter = first.fw_counter
+    relaunch = Launcher(cfg, second, code_info("t" * 64, None, None), sleep=lambda s: None)
+    s2 = relaunch.run()
+    assert s2["runs_done"] == 12, s2["runs_not_done"]
+    assert not set(first.l1_calls) & set(second.l1_calls)
+    assert fold_marker_path(cfg.root, 1).exists()
+
+
+def test_gate_report_is_written_from_the_gate_runs(tmp_path):
+    from experiment.runner import Launcher, code_info, gate_job_ids, plan_jobs, write_gate_report
+    from experiment.tests.fakes import FakeBackend
+    from experiment.tests.test_search import small_cfg
+
+    cfg = small_cfg(tmp_path / "root", s=1, outer_i=1, tasks_per_bank=1)
+    Launcher(cfg, FakeBackend(), code_info(None, None, None), sleep=lambda s: None,
+             only=gate_job_ids(plan_jobs(cfg))).run()
+    doc = write_gate_report(cfg.root)
+    assert (cfg.root / "g1_report.json").exists()
+    assert doc["verdict"] in {"pass", "fail", "incomplete"} and doc["l1_runs"] > 0
+
+
+def test_gate_only_needs_execute(capsys):
+    assert runner.main(["--gate-only"]) == 2
+    assert "--gate-only goes with --execute" in capsys.readouterr().err

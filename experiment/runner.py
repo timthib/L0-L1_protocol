@@ -182,6 +182,21 @@ def plan_jobs(params: PlanParams | C.StudyConfig, groups: dict[str, tuple[str, .
     return jobs
 
 
+GATE_FOLD, GATE_RUN_INDEX = 1, 1
+
+
+def gate_job_ids(jobs: list[RunJob], fold: int = GATE_FOLD, run_index: int = GATE_RUN_INDEX) -> set[str]:
+    """Gate G1 on the real root (saving S1): the first run of each arm in fold 1, independent
+    sampling's paired L0 run included. A later plain --execute on the same root resumes past them."""
+    ids = {j.run_id for j in jobs if j.fold == fold and j.run_index == run_index}
+    if not ids:
+        raise C.ConfigError(f"no run {run_index} in fold {fold} to gate on")
+    for j in jobs:
+        if j.run_id in ids and j.paired_with and j.paired_with not in ids:
+            raise C.ConfigError(f"{j.run_id} is paired with {j.paired_with}, which the gate leaves out")
+    return ids
+
+
 def l1_run_count(params: PlanParams, n: int = 4) -> int:
     """B.6 planning count: per run n*S*(I*5 + 5)."""
     return len(ARMS) * len(FOLDS) * params.r * n * params.s * (I_CAP * 5 + 5)
@@ -326,12 +341,16 @@ class Launcher:
     in the run root when every run of fold f has finished."""
 
     def __init__(self, cfg: C.StudyConfig, backend, code_info: dict, sleep=None,
-                 groups: dict[str, tuple[str, ...]] | None = None) -> None:
+                 groups: dict[str, tuple[str, ...]] | None = None, only: set[str] | None = None) -> None:
         self.cfg = cfg
         self.backend = backend
         self.code_info = code_info
         self.sleep = sleep
-        self.jobs = plan_jobs(cfg, groups)
+        self.jobs = plan_jobs(cfg, groups)  # every planned run: fold markers count all of them
+        # `only` (gate G1, --gate-only): start just these runs; the rest stay planned for a resume.
+        self.only = None if only is None else set(only)
+        if self.only is not None and not self.only <= {j.run_id for j in self.jobs}:
+            raise C.ConfigError(f"unknown runs: {sorted(self.only - {j.run_id for j in self.jobs})}")
         self.status: dict[str, dict] = {}
         self._lock = threading.Lock()
         self._futures: list = []
@@ -403,11 +422,16 @@ class Launcher:
         with self._lock, path.open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
 
+    def _scheduled(self, job: RunJob) -> bool:
+        return self.only is None or job.run_id in self.only
+
     def _on_search_done(self, run: SearchRun, search: dict) -> None:
         self._set(run.spec.run_id, search_done=True, search_spend=search["spend"])
         if run.spec.arm != "l0" or "independent" not in self.cfg.arms:
             return
         job = next(j for j in self.jobs if j.arm == "independent" and j.paired_with == run.spec.run_id)
+        if not self._scheduled(job):
+            return
         with self._lock:
             if job.run_id in self._submitted:
                 return
@@ -431,7 +455,7 @@ class Launcher:
             for job in self.jobs:
                 self._set(job.run_id, state="planned", arm=job.arm, fold=job.fold, run_index=job.run_index)
             for job in self.jobs:
-                if job.arm == "independent":
+                if job.arm == "independent" or not self._scheduled(job):
                     continue
                 self._submit(SearchRun(self._spec(job), self.shared,
                                        on_search_done=self._on_search_done if job.arm == "l0" else None))
@@ -449,17 +473,19 @@ class Launcher:
                     print("Interrupted: finishing in-flight L1 runs, then exiting. Re-run the same "
                           "command to resume.", file=sys.stderr, flush=True)
         for job in self.jobs:
-            if job.arm == "independent" and job.run_id not in self._submitted:
+            if job.arm == "independent" and self._scheduled(job) and job.run_id not in self._submitted:
                 self._set(job.run_id, state="blocked", error=f"paired run {job.paired_with} did not finish its search")
         for fold in cfg.folds:
             self._mark_fold_if_done(fold)
         summary = self._summary(started)
-        atomic_write_json(cfg.root / ("tiny_summary.json" if cfg.mode == "tiny" else "m9_summary.json"), summary)
+        name = "g1_summary.json" if self.only else ("tiny_summary.json" if cfg.mode == "tiny" else "m9_summary.json")
+        atomic_write_json(cfg.root / name, summary)
         return summary
 
     def _summary(self, started: str) -> dict:
         root = self.cfg.root
         done = {rid: s for rid, s in self.status.items() if s.get("state") == "done"}
+        scheduled = {j.run_id for j in self.jobs if self._scheduled(j)}
         from m12.gate import record_arm, valid_rates  # G1/G3 definition, shared with the gate and monitor
 
         l1, l1_docs = [], []
@@ -483,7 +509,11 @@ class Launcher:
             "runs_planned": len(self.jobs),
             "runs_done": len(done),
             "folds_done": [f for f in self.cfg.folds if fold_marker_path(root, f).exists()],
-            "runs_not_done": {rid: s for rid, s in self.status.items() if s.get("state") != "done"},
+            "gate_only": sorted(self.only) if self.only is not None else None,
+            # Runs this launch was asked to run that did not finish (under --gate-only, the rest of
+            # the plan is left for the resume and is not listed).
+            "runs_not_done": {rid: s for rid, s in self.status.items()
+                              if s.get("state") != "done" and rid in scheduled},
             "elected": {rid: s.get("elected") for rid, s in done.items()},
             "l1_runs_on_disk": len(l1),
             # Share of L1 runs whose last checkpoint scores a real model, per task and arm (F5).
@@ -548,6 +578,11 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--dry-run", action="store_true", help="print the job list and the estimate; no API")
     mode.add_argument("--tiny", action="store_true", help="1 run per arm, 1 fold, I = 1, n = 2, S = 1, 2 tasks")
     mode.add_argument("--execute", action="store_true", help="the full launch (needs the M8 lock)")
+    p.add_argument("--gate-only", action="store_true",
+                   help="with --execute: gate G1 on the real root. Runs only run 1 of each arm in fold 1, "
+                        "then writes g1_report.json; a later plain --execute on the same root resumes")
+    p.add_argument("--gate-thresholds", type=Path, default=None,
+                   help="with --gate-only: JSON threshold overrides for m12/gate.py")
     p.add_argument("--tiny-plan", action="store_true", help="with --dry-run: show the tiny plan")
     p.add_argument("--fold", type=int, default=1, choices=(1, 2, 3), help="tiny only")
     p.add_argument("--root", type=Path, default=None)
@@ -564,6 +599,9 @@ def main(argv: list[str] | None = None) -> int:
                         "another tenant is using, since GPU-seconds come from device utilisation")
     args = p.parse_args(argv)
 
+    if args.gate_only and not args.execute:
+        print("refused: --gate-only goes with --execute", file=sys.stderr)
+        return 2
     if not (args.tiny or args.execute):
         if args.tiny_plan:
             cfg = C.tiny_config(root=args.root or C.TINY_ROOT, fold=args.fold)
@@ -599,17 +637,33 @@ def main(argv: list[str] | None = None) -> int:
         handle.write(json.dumps({"utc": now_utc(), "cpu_only": backend.cpu_only,
                                  "gpus": [] if backend.cpu_only else list(backend.gpus),
                                  "score_parallel": cfg.score_parallel,
-                                 "max_concurrent_runs": cfg.max_concurrent_runs}) + "\n")
+                                 "max_concurrent_runs": cfg.max_concurrent_runs,
+                                 "gate_only": bool(args.gate_only)}) + "\n")
     try:
-        summary = Launcher(cfg, backend, info).run()
+        only = gate_job_ids(plan_jobs(cfg)) if args.gate_only else None
+        summary = Launcher(cfg, backend, info, only=only).run()
     finally:
         backend.close()
+    if args.gate_only:
+        write_gate_report(cfg.root, args.gate_thresholds)
     print(json.dumps({k: v for k, v in summary.items() if k != "runs_not_done"}, indent=2, default=str))
     if summary["runs_not_done"]:
         print(json.dumps({"runs_not_done": summary["runs_not_done"]}, indent=2), file=sys.stderr)
         print("Not every run finished. Fix the cause and re-run the same command: it resumes.", file=sys.stderr)
         return 1
     return 0
+
+
+def write_gate_report(root: Path, thresholds: Path | None = None) -> dict:
+    """The G1 report (m12/gate.py) over the gate runs, written to <root>/g1_report.json. The canary
+    and the sandbox probe are added by `python -m m12.gate <root> --canary ... --probe ...`."""
+    from m12.gate import Thresholds, build_report, render
+
+    report = build_report(root, Thresholds.load(thresholds))
+    doc = report.to_json()
+    atomic_write_json(root / "g1_report.json", doc)
+    print(render(report), file=sys.stderr)
+    return doc
 
 
 def handover_and_elect(frameworks: list[dict], j_sel_eval: dict[str, float]) -> tuple[list[str], str]:
