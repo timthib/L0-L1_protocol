@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import statistics
 import threading
@@ -40,13 +41,22 @@ from typing import Callable, Protocol
 from agents.costs import ResourceSpend
 from agents.frameworks import FILES, directory_hash, history_text
 from agents.l0 import final_report_text, write_iteration
-from agents.report import contains_score, feedback_report, hash_text, strip_scores
+from agents.report import REPORT_FAILURES, contains_score, feedback_report, hash_text, strip_scores
 from harness.budget import LlmGate
 from harness.checkpoints import checkpoint_iterations
 from harness.referee import empty_run_checkpoint_scores
 from harness.registry import Identity, Registry, content_hash
 from harness.scoring import FAILURE_S
-from harness.selection import Candidate, elect, handover, j_sel, overfit_gap, select_one, selection_gap
+from harness.selection import (
+    Candidate,
+    all_failed,
+    elect,
+    handover,
+    j_sel,
+    overfit_gap,
+    select_one,
+    selection_gap,
+)
 from experiment.config import (
     CPU_SECOND_CAP,
     GPU_SECOND_CAP,
@@ -233,17 +243,37 @@ def now_utc() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def parse_t1(folder: Path) -> int:
-    """t_1 from config.yaml, clamped to [6, 20] (agents' interface), default 6 (as the pilot)."""
+T_1_DEFAULT, T_1_MIN, T_1_MAX = 6, 6, 20
+_T1_KEY = re.compile(r"^\s*[\"']?t_?1[\"']?\s*:(.*)$", re.IGNORECASE)
+_NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?")
+
+
+def parse_t1_detail(folder: Path) -> tuple[int, str | None]:
+    """(t_1 used, the raw value written in config.yaml or None).
+
+    Lenient (F9): the key may be t_1, T_1 or t1, quoted or not; the value is the first number on
+    the line, so "t_1: 10  # note" or "t_1: '12'" read as 10 and 12. A missing or unreadable value
+    means 6 (as the pilot); a value outside [6, 20] goes to the nearest end. The report echoes the
+    value used, so L0 can see what ran.
+    """
     cfg = folder / "config.yaml"
     if cfg.exists():
         for line in cfg.read_text(encoding="utf-8").splitlines():
-            if line.strip().startswith("t_1:"):
-                try:
-                    return max(6, min(20, int(float(line.split(":", 1)[1].strip()))))
-                except ValueError:
-                    break
-    return 6
+            match = _T1_KEY.match(line)
+            if not match:
+                continue
+            raw = match.group(1).strip()
+            number = _NUMBER.search(raw)
+            if number is None:
+                return T_1_DEFAULT, raw
+            value = int(round(float(number.group(0))))
+            return max(T_1_MIN, min(T_1_MAX, value)), raw
+    return T_1_DEFAULT, None
+
+
+def parse_t1(folder: Path) -> int:
+    """t_1 from config.yaml, read leniently and clamped to [6, 20], default 6."""
+    return parse_t1_detail(folder)[0]
 
 
 def filter_report(text: str, *, drop_numbers: bool) -> str:
@@ -261,8 +291,12 @@ def l1_infra_failure(res: dict) -> str | None:
     if res.get("error") == "no_json" and int(res.get("iterations_completed") or 0) == 0:
         return "no_json"
     for item in res.get("iterations") or []:
-        if str(item.get("check_error") or "") in INFRA_ERRORS:
-            return f"iteration {item.get('iteration')}: {item.get('check_error')}"
+        # Only a failure the L1 loop marked as a gateway/API error (F15). A check_error that is
+        # merely an exception class name (OSError, TimeoutError...) can come from the model code
+        # and is the model's outcome: retrying it 10 times would fail the whole search run.
+        check_error = str(item.get("check_error") or "")
+        if item.get("api_error") or check_error.startswith("api:"):
+            return f"iteration {item.get('iteration')}: {item.get('api_error') or check_error}"
     return None
 
 
@@ -283,7 +317,7 @@ def score_checkpoints(l1_res: dict, score_sel: Callable[[str], dict],
     if completed <= 0 or not iterations:
         cps = empty_run_checkpoint_scores(0)
         return {"checkpoints": cps, "checkpoint_indices": [], "selected_iterations": [None],
-                "checkpoint_mean": float(statistics.fmean(cps)), "models": [],
+                "checkpoint_mean": float(statistics.fmean(cps)), "models": [], "valid_model": False,
                 "s_eval": FAILURE_S, "s_sel": FAILURE_S, "s_score": FAILURE_S,
                 "bit_identical": False, "errors": sorted({f"l1:{l1_res['error']}"} if l1_res.get("error") else set())}
 
@@ -334,8 +368,20 @@ def score_checkpoints(l1_res: dict, score_sel: Callable[[str], dict],
         "s_sel": float(full[last].get("s_sel", FAILURE_S)) if last is not None else FAILURE_S,
         "s_score": cps[-1],
         "bit_identical": bool(full[last].get("bit_identical", False)) if last is not None else False,
+        # The run ends with a valid model: the last checkpoint selected one and it scored
+        # without a harness error (F11, C2, F17).
+        "valid_model": last is not None and not full[last].get("error"),
         "errors": sorted(errors),
     }
+
+
+def run_has_valid_model(scores: dict) -> bool:
+    """valid_model from score_checkpoints; older records lack it and fall back to "the last
+    checkpoint selected a model that scored above -log 2"."""
+    if "valid_model" in scores:
+        return bool(scores["valid_model"])
+    chosen = (scores.get("selected_iterations") or [None])[-1]
+    return chosen is not None and float(scores.get("s_score", FAILURE_S)) != FAILURE_S
 
 
 # --- budget rules (pilot semantics, B.1 / B.6) -----------------------------------------------------
@@ -575,7 +621,7 @@ class SearchRun:
         for pos, row in enumerate(rows):
             row["iteration"] = t
             row["position"] = pos
-            row["t_1"] = parse_t1(Path(row["path"]))
+            row["t_1"], row["t_1_requested"] = parse_t1_detail(Path(row["path"]))
         meta = {
             "step": t,
             "seed": seed,
@@ -611,7 +657,7 @@ class SearchRun:
             return None, None
         history = history_text(earlier)
         if arm == "l0":
-            return history, filter_report(feedback_report(earlier), drop_numbers=False)
+            return history, filter_report(feedback_report(earlier, failures=REPORT_FAILURES), drop_numbers=False)
         report = filter_report(strip_scores(feedback_report(earlier)), drop_numbers=True)
         if contains_score(report):
             raise RuntimeError("the no-feedback report still carries a score")
@@ -738,6 +784,9 @@ class SearchRun:
         tsc: dict[str, dict[str, list[float]]] = {t: {} for t in tasks}
         gaps_over, gaps_sel, errors = [], [], {}
         tokens, cpu_s, gpu_s, cps = 0, 0.0, 0.0, 0
+        runs, valid_runs = 0, 0
+        error_counts: dict[str, int] = {}
+        stop_counts: dict[str, int] = {}
         for task in tasks:
             for seed in self.spec.seeds:
                 doc = results[(row["name"], task, seed)]
@@ -750,6 +799,16 @@ class SearchRun:
                 cpu_s += float(l1.get("cpu_core_seconds") or 0.0)
                 gpu_s += float(l1.get("gpu_seconds") or 0.0)
                 cps = max(cps, len(sc["checkpoints"]))
+                runs += 1
+                if run_has_valid_model(sc):
+                    valid_runs += 1
+                labels = set(sc["errors"])
+                if l1.get("error"):
+                    labels.add(f"l1:{l1['error']}")
+                for label in labels:
+                    error_counts[label] = error_counts.get(label, 0) + 1
+                stop = str(l1.get("stop") or "completed")
+                stop_counts[stop] = stop_counts.get(stop, 0) + 1
                 if sc["errors"]:
                     errors.setdefault(task, sorted(set(errors.get(task, [])) | set(sc["errors"])))
         return {
@@ -759,6 +818,7 @@ class SearchRun:
             "iteration": int(row["iteration"]),
             "position": int(row["position"]),
             "t_1": int(row.get("t_1") or 6),
+            "t_1_requested": row.get("t_1_requested"),
             "bank": bank,
             "j_sel": float(j_sel(grouped)),
             "overfit_gap": float(statistics.fmean(gaps_over)),
@@ -769,6 +829,10 @@ class SearchRun:
             "cpu_core_seconds": round(cpu_s, 4),
             "gpu_seconds": round(gpu_s, 4),
             "errors": errors,
+            "runs": runs,
+            "valid_runs": valid_runs,
+            "error_counts": dict(sorted(error_counts.items())),
+            "stop_counts": dict(sorted(stop_counts.items())),
         }
 
     # -- registry ------------------------------------------------------------------------------
@@ -838,13 +902,13 @@ class SearchRun:
         elif arm == "no_feedback":
             visible = filter_report(strip_scores(feedback_report(frameworks)), drop_numbers=True)
         else:
-            visible = filter_report(feedback_report(frameworks), drop_numbers=False)
+            visible = filter_report(feedback_report(frameworks, failures=REPORT_FAILURES), drop_numbers=False)
         client = self.shared.backend.make_client(self.spec.run_id, self.shared.llm_gate, L0_CALL_CAP)
         done = read_json(self.dir / "search_done.json")
         client.calls = int(done["client_calls_after"])
         seed = 900_000 + 10_000 * self.spec.fold + 100 * self.spec.run_index + client.calls
         text, tokens = with_infra_retry(
-            self.shared, lambda: final_report_text(client, self.spec.l0_spec, visible, seed),
+            self.shared, lambda: final_report_text(client, self.spec.l0_spec, visible, seed, n=self.cfg.n),
             f"{self.spec.run_id} final report")
         text = filter_report(text, drop_numbers=arm != "l0")
         if arm != "l0" and contains_score(text):
@@ -884,6 +948,11 @@ class SearchRun:
 
         winner = elect_from(handed)
         handed_ids = {c.id for c in handed}
+        # F17: no validity floor in the election. Flag it when no handed-over framework built a
+        # valid model on T_eval: the winner is then only the first of a tie at -log 2.
+        validity = {name: {"valid_runs": int(evals[name].get("valid_runs") or 0),
+                           "runs": int(evals[name].get("runs") or 0)} for name in order}
+        no_valid = all_failed([validity[c.id]["valid_runs"] for c in handed])
 
         def spend_of(names) -> dict:
             s = ResourceSpend()
@@ -897,6 +966,7 @@ class SearchRun:
         for j, (t, top) in enumerate(points):
             star = elect_from(top)
             rq4.append({
+                "all_failed": all_failed([validity[c.id]["valid_runs"] for c in top]),
                 "point": j,
                 "outer_iteration": t,
                 "top_n_e": [c.id for c in top],
@@ -910,6 +980,8 @@ class SearchRun:
             "handed_over": [c.id for c in handed],
             "elected": winner.id,
             "elected_framework_hash": by_name[winner.id]["framework_hash"],
+            "all_handed_over_failed": no_valid,
+            "t_eval_validity": validity,
             "j_sel_eval": {name: evals[name]["j_sel"] for name in order},
             "eval_records": {name: {k: v for k, v in rec.items() if k != "path"} for name, rec in evals.items()},
             "rq4_points": rq4,

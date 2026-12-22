@@ -128,8 +128,8 @@ class FakeBackend:
             iterations = []
             for it in range(1, t_1 + 1):
                 if failing and it == 2:
-                    iterations.append({"iteration": it, "check": "fail", "check_error": "URLError",
-                                       "code": "", "tokens": 0})
+                    iterations.append({"iteration": it, "check": "fail", "check_error": "api:URLError",
+                                       "api_error": "URLError", "code": "", "tokens": 0})
                     continue
                 ok = _u("pass", req["framework_hash"], req["task"], req["seed"], it) < 0.7
                 code = (f"# {req['framework_hash'][:8]} {req['task']} {req['seed']} it{it}\n"

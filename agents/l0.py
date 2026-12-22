@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from agents.context import starting_context
-from agents.frameworks import parse_frameworks, write_framework
+from agents.frameworks import parse_frameworks_detailed, write_framework
 from agents.llm import GatewayClient
 
 # Two framework directories did not fit in 2500 completion tokens.
 FRAMEWORK_MAX_TOKENS = 8000
+# L0's final report (F28: 400 tokens cut most reports short).
+FINAL_REPORT_MAX_TOKENS = 1500
 
 WRITE_INSTRUCTION = (
     "Write exactly {n} frameworks. Put them in the reply itself. "
@@ -21,32 +24,50 @@ WRITE_INSTRUCTION = (
     "<<<PROMPTS>>>\n"
     "the text the framework gives its loop\n"
     "<<<CONFIG>>>\n"
-    "n: 2\n"
     "t_1: 6\n"
     "<<<END>>>\n"
     "name is letters, digits, underscore, or hyphen. "
-    "The Python defines run(api, budget, seed) and does not name a forecasting method. "
-    "n is between 2 and 6. t_1 is between 6 and 20."
+    "The Python defines run(api, budget, seed), calls api.run_l1(budget, seed) once and returns "
+    "its result, and does not name a forecasting method. "
+    "config.yaml sets t_1, a whole number from 6 to 20."
 )
 
 
-def context_for(spec: dict) -> str:
+def context_for(spec: dict, n: int | None = None) -> str:
     return starting_context(
         task=spec["task"],
         frequency=spec["frequency"],
         horizon=spec["H"],
         m=spec["m"],
         calendar=spec["calendar"],
+        n=n,
     )
 
 
-def iteration_user_text(*, n: int, history: str | None, report: str | None) -> str:
+def retry_note(*, accepted: list[str], rejected: list[dict], cut: bool) -> str:
+    """What the next call in the same iteration is told (F19): what was kept, what was
+    turned back and why, and whether the reply was cut at the token limit."""
+    lines = []
+    if accepted:
+        lines.append("Already accepted in this iteration (do not write them again): " + ", ".join(accepted) + ".")
+    for item in rejected:
+        lines.append(f"Not accepted: {item.get('name') or '(no name)'}: {item['reason']}.")
+    if cut:
+        lines.append(f"Your last reply was cut at {FRAMEWORK_MAX_TOKENS} tokens. Keep each block shorter.")
+    if not lines:
+        lines.append("Your last reply held no complete framework block.")
+    return "\n".join(lines)
+
+
+def iteration_user_text(*, n: int, history: str | None, report: str | None, note: str | None = None) -> str:
     """The user turn. History and the report are omitted when the arm does not show them."""
     parts = [WRITE_INSTRUCTION.format(n=n)]
     if history:
         parts.append("Frameworks you wrote earlier:\n" + history)
     if report:
         parts.append("Report, T_train only:\n" + report)
+    if note:
+        parts.append("About your previous reply in this iteration:\n" + note)
     return "\n\n".join(parts)
 
 
@@ -67,6 +88,7 @@ def write_iteration(
     """
     rows: list[dict] = []
     tokens = 0
+    note: str | None = None
     raw_dir = dest.parent / "l0_completions"
     raw_dir.mkdir(parents=True, exist_ok=True)
     while len(rows) < n:
@@ -75,18 +97,22 @@ def write_iteration(
         need = n - len(rows)
         # Stable system prefix first (≥1024 tokens with starting_context) for Singapore implicit cache.
         messages = [
-            {"role": "system", "content": context_for(spec)},
+            {"role": "system", "content": context_for(spec, n)},
             {
                 "role": "user",
-                "content": iteration_user_text(n=need, history=history, report=report),
+                "content": iteration_user_text(n=need, history=history, report=report, note=note),
             },
         ]
         content, used = client.complete(messages, seed=seed + client.calls, max_tokens=FRAMEWORK_MAX_TOKENS)
         tokens += used
+        finish = getattr(client, "last_finish_reason", None)
         (raw_dir / f"call-{client.calls}.txt").write_text(content, encoding="utf-8")
-        parsed = parse_frameworks(content, need)
-        if not parsed:
-            continue
+        parsed, rejected = parse_frameworks_detailed(content, need)
+        (raw_dir / f"call-{client.calls}.meta.json").write_text(
+            json.dumps({"finish_reason": finish, "tokens": int(used), "need": need,
+                        "accepted": [item["name"] for item in parsed], "rejected": rejected}, sort_keys=True),
+            encoding="utf-8",
+        )
         for item in parsed:
             name = item["name"]
             folder = dest / name
@@ -105,12 +131,15 @@ def write_iteration(
             )
             if len(rows) == n:
                 break
+        note = retry_note(accepted=[row["name"] for row in rows], rejected=rejected, cut=finish == "length")
     return rows, tokens
 
 
-def final_report_text(client: GatewayClient, spec: dict, visible_report: str, seed: int) -> tuple[str, int]:
+def final_report_text(
+    client: GatewayClient, spec: dict, visible_report: str, seed: int, *, n: int | None = None
+) -> tuple[str, int]:
     messages = [
-        {"role": "system", "content": context_for(spec)},
+        {"role": "system", "content": context_for(spec, n)},
         {
             "role": "user",
             "content": (
@@ -120,4 +149,4 @@ def final_report_text(client: GatewayClient, spec: dict, visible_report: str, se
             ),
         },
     ]
-    return client.complete(messages, seed=seed, max_tokens=400)
+    return client.complete(messages, seed=seed, max_tokens=FINAL_REPORT_MAX_TOKENS)

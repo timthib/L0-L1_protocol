@@ -118,12 +118,17 @@ def can_start_iteration(spend: ResourceSpend, n: int = FRAMEWORKS_PER_ITER) -> b
     return True
 
 
+# A framework's own identity lines. A hash like 3e4a... or a name like fw1e5 reads as a number to
+# DECIMAL_RE, which dropped most framework_hash lines from the no-feedback report (F27).
+IDENTITY_LINE_RE = re.compile(r"^(?:framework_hash: [0-9a-f]{64}|framework: [A-Za-z0-9_-]{1,64}(?:-\d+)?)$")
+
+
 def _filter_report(text: str, *, drop_numbers: bool) -> str:
     kept = []
     for line in text.splitlines():
         if HELD_OUT_RE.search(line):
             continue
-        if drop_numbers and (DECIMAL_RE.search(line) or SCORE_LINE.search(line)):
+        if drop_numbers and not IDENTITY_LINE_RE.match(line) and (DECIMAL_RE.search(line) or SCORE_LINE.search(line)):
             continue
         kept.append(line)
     return "\n".join(kept) + ("\n" if kept else "")
