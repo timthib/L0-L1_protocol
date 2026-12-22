@@ -13,6 +13,11 @@ from harness.series import Series, Window
 
 TOOL_CALL_LIMIT = 30
 FIT_TIMEOUT_S = 600
+# Harness v2 (rerun, audit F4): the D1_eval check (one fit and every predict) must end within this.
+# Scoring refits about five times inside the 380 s hang guard, so 600 s could never be honoured.
+V2_CHECK_TIMEOUT_S = 60
+# The framework prompt (L0's prompts.md) L1 receives is cut to this many characters. L0 is told it.
+PROMPT_CHAR_LIMIT = 1500
 TOOLS = ("task_spec", "get_train", "get_eval", "submit_model")
 PINNED_IMPORTS = frozenset(
     {"numpy", "pandas", "scipy", "sklearn", "statsmodels", "lightgbm", "torch"}
@@ -86,11 +91,37 @@ V2_BUILTINS = {
 }
 
 
+class CodeRejected(Exception):
+    """Harness v2: the static scan refused the code before it ran (frame walking, os, ...)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _scan(code: str) -> list[str]:
+    """Reasons to refuse the code, from harness.codescan (WS3, audit F2). Fails closed: without
+    the scanner, v2 loads nothing."""
+    from harness.codescan import scan
+
+    return [str(reason) for reason in scan(code)]
+
+
+def _guarded_builtins() -> dict:
+    """WS3: getattr, setattr, hasattr and delattr that refuse frame and interpreter names at run
+    time, where a computed name escapes the static scan."""
+    from harness.codescan import GUARDED_BUILTINS
+
+    return dict(GUARDED_BUILTINS)
+
+
 def error_label(exc: BaseException) -> str:
     """Harness v2 feedback: the class name, plus the missing module or name for ImportError and
     NameError. Those are identifiers from the submitted code, never series values; every other
     class keeps the name only, because its message can echo a value."""
     label = type(exc).__name__
+    if isinstance(exc, CodeRejected):
+        return f"Rejected:{exc.reason}"
     if isinstance(exc, ImportError):
         missing = re.search(r"cannot import name '([^']+)'", str(exc))
         name = getattr(exc, "name", None) or ""
@@ -105,8 +136,13 @@ def error_label(exc: BaseException) -> str:
 def load_submitted(code: str, *, v2: bool = False) -> SubmittedModel:
     """Build fit and predict. Pinned libraries import; other modules do not.
 
-    v2 (opt-in) adds SAFE_STDLIB, V2_BUILTINS and `__name__`, so a class statement works.
+    v2 (opt-in) adds SAFE_STDLIB, V2_BUILTINS and `__name__`, so a class statement works, and
+    refuses code the static scan flags.
     """
+    if v2:
+        reasons = _scan(code)
+        if reasons:
+            raise CodeRejected(reasons[0])
     safe = {
         "__import__": _pinned_import,
         "__build_class__": __build_class__,
@@ -150,6 +186,7 @@ def load_submitted(code: str, *, v2: bool = False) -> SubmittedModel:
     if v2:
         safe["__import__"] = _v2_import
         safe.update(V2_BUILTINS)
+        safe.update(_guarded_builtins())
         namespace["__name__"] = "submitted_model"
     exec(code, namespace)  # noqa: S102  the source is the submitted model
     fit = namespace.get("fit")
@@ -165,6 +202,10 @@ def check_on_eval(
     window: Window,
     horizon: int,
     timeout_s: float = FIT_TIMEOUT_S,
+    *,
+    harness_v2: bool = False,
+    m: int | None = None,
+    frequency: str | None = None,
 ) -> str:
     """Fit on D1_eval inside the agent process. The result is pass or fail, never a score."""
     if window.name != "D1_eval":
@@ -175,10 +216,13 @@ def check_on_eval(
         result = run_as_agent(
             {
                 "op": "check",
+                "harness_v2": bool(harness_v2),
                 "code": code,
                 "series": _series_payload(series),
                 "window": _window_payload(window),
                 "horizon": horizon,
+                "m": m,
+                "frequency": frequency,
             },
             timeout=timeout_s,
         )

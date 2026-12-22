@@ -1,3 +1,8 @@
+> **Superseded on 22 Dec 2026.** Tim chose a full rerun of the search on the corrected harness. The
+> deviation as adopted is D-8 in `methodology.md` ("Deviations recorded before the hash"), with D-9 for
+> the gate pilot. The text below is the earlier proposal (search kept on v1, test phase on v2) and is
+> kept only as a record.
+
 # D-8 (proposed, 22 Dec 2026): the test phase runs harness v2; the search stays as run
 
 Status: **proposed, for Tim's decision.** Nothing here is in `methodology.md` or the hashed test plan

@@ -45,7 +45,7 @@ CORES = 128
 
 # Default calendar (methodology D-7, 17 Dec 2026): all work ends by 24 Dec 2026, 00:00 CST, because
 # access to the machine ends on 25 Dec. The search and the test phase must both finish by then.
-DEFAULT_END = datetime(2026, 12, 24, 0, 0, tzinfo=CST)
+DEFAULT_END = datetime(2026, 12, 25, 0, 0, tzinfo=CST)  # D-8 (22 Dec 2026)
 
 # Outer iterations and frameworks (methodology D-4): n = n_E = 4, I = 5 for every arm.
 OUTER_I = 5
@@ -160,6 +160,8 @@ def wall_fit(
     score_wall_s: float = MEAN_TASK_SCORE_WALL_S,
     rq4_extra_frameworks: float = 0.0,
     outer_i: int = OUTER_I,
+    cpu_l1_s: float = 28.539,
+    cpu_model_s: float = 644.406,
 ) -> WallResult:
     """Search + test phase must finish between `start` and `end`.
 
@@ -186,7 +188,9 @@ def wall_fit(
         search_h, test_h = _h(runs_search), _h(runs_test)
     total = search_h + test_h
     available = (end - start).total_seconds() / 3600.0
-    cpu = (runs_search + runs_test) * (28.539 + 644.406 * models_scored_per_l1)
+    # CPU-seconds per L1 inner loop and per scored model. Defaults: the M6 debrief. D-8 renders
+    # with the M9 measurements (scoring jobs averaged 13.3 CPU-s, not 644).
+    cpu = (runs_search + runs_test) * (cpu_l1_s + cpu_model_s * models_scored_per_l1)
     cpu_avail = CORES * (end - start).total_seconds()
     return WallResult(
         s=s,
@@ -265,7 +269,8 @@ def decide(summary: dict, *, start: datetime, end: datetime = DEFAULT_END,
            per_l1_wall_s: float = PER_L1_WALL_S, scoring_parallel: int | None = None,
            models_scored_per_l1: float = 1.0, inner_wall_s: float = INNER_LOOP_WALL_S,
            score_wall_s: float = MEAN_TASK_SCORE_WALL_S, rq4_extra_frameworks: float = 0.0,
-           waiver: str | None = None, outer_i: int = OUTER_I) -> Decision:
+           waiver: str | None = None, outer_i: int = OUTER_I, cpu_l1_s: float = 28.539,
+           cpu_model_s: float = 644.406) -> Decision:
     """Smallest R >= the run-gate minimum that also fits; never below the floor.
 
     Returns ok=False (stop for Tim) when the seed gate fails, or when no R satisfies both the
@@ -281,7 +286,8 @@ def decide(summary: dict, *, start: datetime, end: datetime = DEFAULT_END,
     kw = dict(start=start, end=end, per_l1_wall_s=per_l1_wall_s,
               scoring_parallel=scoring_parallel, models_scored_per_l1=models_scored_per_l1,
               inner_wall_s=inner_wall_s, score_wall_s=score_wall_s,
-              rq4_extra_frameworks=rq4_extra_frameworks, outer_i=outer_i)
+              rq4_extra_frameworks=rq4_extra_frameworks, outer_i=outer_i, cpu_l1_s=cpu_l1_s,
+              cpu_model_s=cpu_model_s)
     if not g_target.seed_gate_pass:
         if w is None:
             return Decision(s, None, False, "seed gate fails at the measured S", g_target, None)

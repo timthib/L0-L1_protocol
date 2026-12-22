@@ -54,13 +54,17 @@ def test_missing_values_are_none_as_disclosed():
 
 
 @pytest.mark.parametrize("code,label", [
-    ("import os\ndef fit(h): pass\ndef predict(h, o): return [1.0]*h.horizon", "ImportError:os"),
-    ("import subprocess\ndef fit(h): pass\ndef predict(h, o): return [1.0]*h.horizon", "ImportError:subprocess"),
+    # The static scan (harness.codescan) refuses os, subprocess and open before the code runs.
+    ("import os\ndef fit(h): pass\ndef predict(h, o): return [1.0]*h.horizon", "Rejected:line 1: refused import os"),
+    ("import subprocess\ndef fit(h): pass\ndef predict(h, o): return [1.0]*h.horizon",
+     "Rejected:line 1: refused import subprocess"),
     ("from numpy import NaN\ndef fit(h): pass\ndef predict(h, o): return [1.0]*h.horizon", "ImportError:numpy.NaN"),
-    ("def fit(h): open('x')\ndef predict(h, o): return [1.0]*h.horizon", "NameError:open"),
+    ("def fit(h): open('x')\ndef predict(h, o): return [1.0]*h.horizon", "Rejected:line 1: refused name open"),
+    ("import json\ndef fit(h): pass\ndef predict(h, o): return [1.0]*h.horizon", "ImportError:json"),
 ])
 def test_blocked_names_fail_closed_and_are_named(code, label):
-    assert _check(code, CLEAN) == {"status": "fail", "error": label}
+    result = _check(code, CLEAN)
+    assert result["status"] == "fail" and result["error"].startswith(label)
 
 
 def test_other_errors_keep_the_class_name_only():
@@ -69,7 +73,9 @@ def test_other_errors_keep_the_class_name_only():
 
 
 def test_relative_import_is_refused():
-    with pytest.raises(ImportError):
+    from agents.l1 import CodeRejected
+
+    with pytest.raises((ImportError, CodeRejected)):
         load_submitted("from . import x\ndef fit(h): pass\ndef predict(h, o): return []", v2=True)
 
 
@@ -114,7 +120,7 @@ def test_loop_v1_unchanged_and_saves_failed_code(monkeypatch):
 
 def test_loop_v2_prompt_flag_and_full_answer(monkeypatch):
     res, msgs, flags = _run_loop(monkeypatch, v2=True)
-    assert all(flags) and "missing values in it are None" in msgs[0][0]["content"]
+    assert all(flags) and "Missing steps are None" in msgs[0][0]["content"]
     assert res["status"] == "pass"
 
 

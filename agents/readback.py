@@ -30,7 +30,9 @@ def rebuild_and_check(repo: Path, registry_dir: Path, lookup: dict) -> dict:
         raise RuntimeError("content hash does not match")
     from agents.l1 import load_submitted
 
-    model = load_submitted(payload["code"])
+    # The harness the model was built under (v2 from the rerun on); v1 records carry no flag.
+    v2 = bool(payload.get("harness_v2", lookup.get("harness_v2", False)))
+    model = load_submitted(payload["code"], v2=v2)
     horizon = int(lookup["horizon"])
     period = int(payload["m"])
     series = Series([1.0] * (period + horizon + 2))

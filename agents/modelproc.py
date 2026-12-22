@@ -145,9 +145,83 @@ def _series(payload: dict) -> Series:
     return Series(list(payload["values"]), [_decode_stamp(item) for item in payload["timestamps"]])
 
 
+
+def _seed_all(seed: int) -> None:
+    """Harness v2: the same random state before every fit and predict, so the reproducibility
+    re-run (two fits of the same code) agrees for stochastic models too."""
+    import random
+
+    random.seed(seed)
+    try:
+        import numpy
+
+        numpy.random.seed(seed % (2**32))
+    except ImportError:
+        pass
+    torch = sys.modules.get("torch")
+    if torch is not None:
+        try:
+            torch.manual_seed(seed)
+        except Exception:
+            pass
+
+
+class _Seeded:
+    """Wraps a submitted model: seeds before fit and before each predict (harness v2)."""
+
+    def __init__(self, model: object, seed: int) -> None:
+        self._model = model
+        self._seed = int(seed)
+        # The harness's score_window swallows exceptions from fit and predict; keep the last one
+        # so sel and score can label the failure instead of returning an empty error.
+        self.last_error: BaseException | None = None
+
+    def fit(self, history) -> None:
+        _seed_all(self._seed)
+        try:
+            self._model.fit(history)
+        except Exception as exc:
+            self.last_error = exc
+            raise
+
+    def predict(self, history, origin):
+        _seed_all(self._seed + 1 + int(origin))
+        try:
+            return self._model.predict(history, origin)
+        except Exception as exc:
+            self.last_error = exc
+            raise
+
+
+def _loader(job: dict):
+    """One loader for check, sel and score, so a model that passes the check is scored under the
+    same harness. v1 (the M9 search) is unchanged: no seeding, class-name errors."""
+    from agents.l1 import error_label, load_submitted
+
+    v2 = bool(job.get("harness_v2"))
+    seed = int(job.get("model_seed") or 0)
+
+    def load(code: str):
+        model = load_submitted(code, v2=v2)
+        return _Seeded(model, seed) if v2 else model
+
+    def label(exc: BaseException) -> str:
+        return error_label(exc) if v2 else type(exc).__name__
+
+    return load, label
+
+
+def _why_failed(models: list, label, fallback: str) -> str:
+    """Harness v2: the label of an exception swallowed by the referee, else `fallback`."""
+    for model in models:
+        error = getattr(model, "last_error", None)
+        if error is not None:
+            return label(error)
+    return fallback
+
+
 def run_job(job: dict) -> dict:
     """Check or score. stdout of the model is discarded by the caller. No series is returned."""
-    from agents.l1 import error_label, load_submitted
     from harness.checks import output_valid
     from harness.contract import roll_forward
     from harness.referee import score_after_checks, score_window
@@ -156,13 +230,13 @@ def run_job(job: dict) -> dict:
     code = job["code"]
     series = _series(job["series"])
     horizon = int(job["horizon"])
+    load, label = _loader(job)
     if job["op"] == "check":
         window = _window(job["window"])
         period = job.get("m")
         frequency = job.get("frequency")
-        v2 = bool(job.get("harness_v2"))
         try:
-            model = load_submitted(code, v2=v2)
+            model = load(code)
             trace = roll_forward(
                 model,
                 series,
@@ -177,15 +251,23 @@ def run_job(job: dict) -> dict:
         except Exception as exc:
             # The class name only (v1). The message can echo a series value. v2 adds the module
             # or name for ImportError and NameError, which come from the code, not the data.
-            return {"status": "fail", "error": error_label(exc) if v2 else type(exc).__name__}
+            body = {"status": "fail", "error": label(exc)}
+            if job.get("harness_v2"):
+                # Kept in the record for diagnosis, never shown to L1: a message can echo a value.
+                import traceback
+
+                body["detail"] = traceback.format_exception_only(type(exc), exc)[-1].strip()[:300]
+            return body
     if job["op"] == "sel":
         # Step 4a: every model of a run needs s on D1_sel to be a selection candidate. The
         # reproducibility re-run and the D1_score fit are only for the model selected at a
         # checkpoint (op "score"), as in "Harness checks before scoring".
         task = job["task"]
+        loaded = []
         try:
+            loaded.append(load(code))
             s_sel = score_window(
-                load_submitted(code),
+                loaded[0],
                 series,
                 _window(job["sel_window"]),
                 horizon,
@@ -194,7 +276,9 @@ def run_job(job: dict) -> dict:
                 int(job["train_end"]),
             )
         except Exception as exc:
-            return {"s_sel": FAILURE_S, "error": type(exc).__name__}
+            return {"s_sel": FAILURE_S, "error": label(exc)}
+        if s_sel == FAILURE_S and job.get("harness_v2"):
+            return {"s_sel": s_sel, "error": _why_failed(loaded, label, "invalid_output")}
         return {"s_sel": s_sel, "error": ""}
     if job["op"] != "score":
         raise ValueError("unknown model job")
@@ -203,8 +287,8 @@ def run_job(job: dict) -> dict:
     score_spec = _window(job["score_window"])
     eval_window = _window(job["eval_window"])
     try:
-        first = load_submitted(code)
-        second = load_submitted(code)
+        first = load(code)
+        second = load(code)
         s_score, bit_identical = score_after_checks(
             first,
             second,
@@ -217,7 +301,7 @@ def run_job(job: dict) -> dict:
             int(job["train_end"]),
         )
         s_eval = score_window(
-            load_submitted(code),
+            load(code),
             series,
             eval_window,
             horizon,
@@ -226,7 +310,7 @@ def run_job(job: dict) -> dict:
             int(job["train_end"]),
         )
         s_sel = score_window(
-            load_submitted(code),
+            load(code),
             series,
             sel,
             horizon,
@@ -240,14 +324,18 @@ def run_job(job: dict) -> dict:
             "s_eval": FAILURE_S,
             "s_sel": FAILURE_S,
             "bit_identical": False,
-            "error": type(exc).__name__,
+            "error": label(exc),
         }
+    error = ""
+    if s_score == FAILURE_S and job.get("harness_v2"):
+        # invalid output, the 5 % re-run, or leakage: the referee does not say which.
+        error = _why_failed([first, second], label, "failed_checks")
     return {
         "s_score": s_score,
         "s_eval": s_eval,
         "s_sel": s_sel,
         "bit_identical": bit_identical,
-        "error": "",
+        "error": error,
     }
 
 
