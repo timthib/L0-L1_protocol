@@ -1,0 +1,22 @@
+# Re-applies the l0l1agent egress firewall at boot (F21). iptables rules are lost on
+# reboot; without this unit the agent uid has open network after a restart.
+#
+# Install (server step, Timothee's go needed):
+#   sudo cp setup/l0l1-firewall.service /etc/systemd/system/
+#   sudo sed -i "s#@REPO@#$PWD#" /etc/systemd/system/l0l1-firewall.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now l0l1-firewall.service
+# Without systemd, run `sudo setup/apply_firewall.sh` after each boot. Either way,
+# setup/launch_gate.sh refuses a launch while the rules are missing.
+[Unit]
+Description=l0l1agent egress firewall
+After=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=L0L1_GATEWAY_PORT=8787
+ExecStart=@REPO@/setup/apply_firewall.sh
+
+[Install]
+WantedBy=multi-user.target
