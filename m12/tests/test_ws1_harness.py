@@ -138,3 +138,13 @@ def test_v2_labels_failures_the_referee_swallows():
     nan = "def fit(h): pass\ndef predict(h, o): return [float('nan')]*h.horizon\n"
     assert run_job(_job("sel", nan, True))["error"] == "invalid_output"
     assert run_job(_job("score", code, True))["error"] == "KeyError"
+
+
+def test_real_scan_refuses_a_stack_walk_and_keeps_ordinary_code():
+    walk = ("def fit(h):\n    try:\n        raise ValueError\n    except ValueError as e:\n"
+            "        e.__traceback__.tb_frame.f_back\n"
+            "def predict(h, o): return [1.0]*h.horizon\n")
+    result = run_job(_job("check", walk, True))
+    assert result["status"] == "fail" and result["error"].startswith("Rejected:")
+    assert run_job(_job("check", SEASONAL, True))["status"] == "pass"
+    assert "Reply with one python code block" in entry.SYSTEM_V2

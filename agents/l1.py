@@ -100,23 +100,18 @@ class CodeRejected(Exception):
 
 
 def _scan(code: str) -> list[str]:
-    """Reasons to refuse the code, from harness.codescan (WS3, audit F2). Until that module is
-    merged there is nothing to scan with, and the gate G0 refuses a launch without it."""
-    try:
-        from harness.codescan import scan
-    except ImportError:
-        return []
+    """Reasons to refuse the code, from harness.codescan (WS3, audit F2). Fails closed: without
+    the scanner, v2 loads nothing."""
+    from harness.codescan import scan
+
     return [str(reason) for reason in scan(code)]
 
 
 def _guarded_builtins() -> dict:
     """WS3: getattr, setattr, hasattr and delattr that refuse frame and interpreter names at run
-    time, where a computed name escapes the static scan. Plain builtins until harness.codescan
-    is merged; gate G0 refuses a launch without it."""
-    try:
-        from harness.codescan import GUARDED_BUILTINS
-    except ImportError:
-        return {}
+    time, where a computed name escapes the static scan."""
+    from harness.codescan import GUARDED_BUILTINS
+
     return dict(GUARDED_BUILTINS)
 
 
