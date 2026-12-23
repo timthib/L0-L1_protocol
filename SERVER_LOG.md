@@ -44,3 +44,252 @@
 - 21 Dec 17:16 CST, Grok: drift check "after the search, before the test phase". 10 prompts x 3 repeats, same settings as 18 Dec: temperature 0, enable_thinking false, max_tokens 600, system "Answer factually and concisely.", via the loopback gateway to the Singapore endpoint. 30 responses, every returned model id deepseek-v4-flash-0731. Within-check mean EM 0.933, mean NED 0.067, EM min 0.9, NED max 0.1. Pairs (1,2) EM 1.0 NED 0.0; (1,3) EM 0.9 NED 0.1; (2,3) EM 0.9 NED 0.1. Prompt 5 texts 42, 42, 38. Against the 18 Dec check, 9-pair mean EM 0.956, mean NED 0.044. drift.py and probe_logs/drift_baseline_20261114T164034.json are still not on eva3, so the 14 Nov 9-pair comparison was not scored. Drift flagged on the 14 Nov thresholds EM_min 1.0 and NED_max 0.0, the same within-check shape as 18 Dec. Not re-run. Raw file $ROOT/drift_after_search/drift_20261221T091643Z.json.
 - 21 Dec 17:29 CST, Grok: C rehearsal and lock in $ROOT/wt-testphase, detached at main 995aa08. $ROOT/repo and $ROOT/m9-runs not written. rehearse-teval --frameworks /share/timotheethibault-local/l0l1/m7-runs/archive/frameworks: status pass, l1_runs 30, standin_models_compared 86, registry_records 224, problems [], tree_sha256 c91180b1029cf07fe1551ba93fc0545407495468488340d0497bba6b3756ab41, exit 0. git status --short testphase/ printed nothing. python -m testphase lock wrote lock_sha256 854fc1202293ba3e3ae5064a4dc74b5d19b710fccac88ef74c711d7b4f0731cc, test_plan_hash caee57efdad771574069570d11283f8b85412a779f1806a1ea5d013bc922bd5b. Lock file copied off the server.
 - 21 Dec 17:32 CST, Grok: D stopped. python -m testphase freeze --fold 1 wrote $ROOT/m11/freeze/fold1.failed.json. status fail, n_problems 6, checked_utc 2026-12-21T09:32:31Z. Counts: frameworks 444, l1_records 9390, lookups 75369, registry_records 75369, saved_objects 182. Problems: m9-f1-l0-r7: saved object val_anchor: belongs to another run or framework; m9-f1-no_feedback-r3: saved object alpha: belongs to another run or framework; m9-f1-no_feedback-r3: saved object delta: belongs to another run or framework; m9-f1-no_feedback-r3: saved object gamma: belongs to another run or framework; m9-f1-no_feedback-r3: saved object gamma-2: belongs to another run or framework; m9-f1-no_feedback-r3: saved object theta: belongs to another run or framework. Freeze of folds 2 and 3 was not started. No testphase run was started. No d0-batch. Waiting.
+- 22 Dec 00:15 CST, Grok: read-only diagnostic before any freeze rerun. $ROOT/m9-runs and $ROOT/repo not written. $ROOT/wt-testphase not checked out. Lock not moved. No rehearse, no lock, no freeze.
+- 22 Dec 00:15 CST, Grok: scores.errors, 15 most frequent messages over 27105 L1 json files, 31 distinct messages: check:TypeError 11870; check:ImportError 10386; check:no_code 10034; check:NameError 7714; check:AttributeError 7429; check:KeyError 4303; check:ValueError 3908; check:invalid_output 2848; check:SyntaxError 1498; check:IndentationError 438; score:ScoreTimeout 344; check:IndexError 285; check:UFuncTypeError 143; l1:hang_guard 108; check:UnboundLocalError 96.
+- 22 Dec 00:15 CST, Grok: l1.status != pass on 17215 files, all status fail. Messages, as status / error / stop: fail / null / null 13384; fail / null / tokens 3427; fail / null / hang_guard 236; fail / hang_guard / hang_guard 108; fail / AttributeError / null 60.
+- 22 Dec 00:15 CST, Grok: one failed fold 1 L1 file, pasted as-is. Path $ROOT/m9-runs/runs/m9-f1-independent-r1/l1/T_train/7d01b4e8edd12735-robust_adaptive/GIOS-s1102.json. No D0 field.
+```
+{
+ "bank": "T_train",
+ "finished_utc": "2026-12-19T09:13:22Z",
+ "framework": "robust_adaptive",
+ "framework_hash": "7d01b4e8edd1273545d9389a83abecfe393e76ecfedc7bfaed0218a8789715b3",
+ "iteration": 1,
+ "l1": {
+  "cpu_core_seconds": 8.9433,
+  "error": null,
+  "gpu_seconds": 0.0,
+  "iterations": [
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 1,
+    "llm_calls": 2,
+    "tokens": 3962,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 2,
+    "llm_calls": 2,
+    "tokens": 1941,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 3,
+    "llm_calls": 2,
+    "tokens": 2556,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 4,
+    "llm_calls": 2,
+    "tokens": 3186,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 5,
+    "llm_calls": 2,
+    "tokens": 3872,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "invalid_output",
+    "code": "",
+    "iteration": 6,
+    "llm_calls": 2,
+    "tokens": 4470,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 7,
+    "llm_calls": 2,
+    "tokens": 5129,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 8,
+    "llm_calls": 2,
+    "tokens": 5811,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 9,
+    "llm_calls": 2,
+    "tokens": 6308,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 10,
+    "llm_calls": 2,
+    "tokens": 7046,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 11,
+    "llm_calls": 2,
+    "tokens": 7575,
+    "tool_calls": 5
+   },
+   {
+    "check": "fail",
+    "check_error": "TypeError",
+    "code": "",
+    "iteration": 12,
+    "llm_calls": 2,
+    "tokens": 8124,
+    "tool_calls": 5
+   }
+  ],
+  "iterations_completed": 12,
+  "llm_calls": 24,
+  "returned": true,
+  "run_l1_called": true,
+  "sandbox_uid": 999,
+  "status": "fail",
+  "stop": null,
+  "t_1": 12,
+  "tokens": 59980,
+  "tool_calls": 60,
+  "wall_s": 59.1145
+ },
+ "position": 0,
+ "scores": {
+  "bit_identical": false,
+  "checkpoint_indices": [
+   1,
+   4,
+   7,
+   9,
+   12
+  ],
+  "checkpoint_mean": -0.6931471805599453,
+  "checkpoints": [
+   -0.6931471805599453,
+   -0.6931471805599453,
+   -0.6931471805599453,
+   -0.6931471805599453,
+   -0.6931471805599453
+  ],
+  "errors": [
+   "check:TypeError",
+   "check:invalid_output"
+  ],
+  "models": [],
+  "s_eval": -0.6931471805599453,
+  "s_score": -0.6931471805599453,
+  "s_sel": -0.6931471805599453,
+  "selected_iterations": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "seed": 1102,
+ "task": "GIOS"
+}
+```
+- 22 Dec 00:15 CST, Grok: launch.log l1_tokens_total 1042110270. Gateway usage from python pilot/summarize_gateway_usage.py $ROOT/m4-runs/gateway/usage.jsonl. Days are the +0800 date in ts. HTTP 200 only; non-200 rows counted as errors 13306 and excluded from token totals. Total calls 729204, prompt_tokens 1271948223, completion_tokens 433163299, total_tokens 1705111522, cached_tokens 1054300928. By day, calls / prompt / completion / total / cached: 2026-11-30 44 / 15730 / 34660 / 50390 / 4352; 2026-12-01 12 / 13880 / 5600 / 19480 / 10240; 2026-12-03 62376 / 113467509 / 44727359 / 158194868 / 94728960; 2026-12-04 47024 / 78746221 / 27796182 / 106542403 / 64957952; 2026-12-05 172678 / 290707655 / 97659438 / 388367093 / 239252992; 2026-12-18 332 / 486856 / 199537 / 686393 / 387072; 2026-12-19 319222 / 558366168 / 189901745 / 748267913 / 462745344; 2026-12-20 127071 / 229500365 / 72632397 / 302132762 / 191694592; 2026-12-21 445 / 643839 / 206381 / 850220 / 519424. Waiting.
+- 22 Dec 18:56 CST, Grok: M12 replay only. $ROOT/wt-testphase detached at 43edb4681b2a340d57261dabd90f02dcd2ff4674. Loopback gateway answered HTTP 200, model deepseek-v4-flash-0731. Plan: 150 units, versions v1 and v2, gappy 75, clean 75, 25 per group and arm, folds 1, 2, 3. Execute exit 0. Results v1 150, v2 150. errors.json absent. $ROOT/m9-runs and $ROOT/repo not written. Lock not moved. No lock, freeze, run, or d0-batch. No search rerun.
+- 22 Dec 18:56 CST, Grok: replay summary.json. Valid rate: v1 clean 24/75 = 0.32, v1 gappy 11/75 = 0.147, v2 clean 60/75 = 0.8, v2 gappy 50/75 = 0.667. By arm: v1 independent 10/50 = 0.2, v1 l0 8/50 = 0.16, v1 no_feedback 17/50 = 0.34; v2 independent 39/50 = 0.78, v2 l0 36/50 = 0.72, v2 no_feedback 35/50 = 0.7. Top errors, failed checks: v1 clean TypeError 121, no_code 111, ImportError 97, AttributeError 77, ValueError 43, KeyError 43, NameError 42, invalid_output 12, SyntaxError 7, IndentationError 2. v1 gappy TypeError 146, no_code 96, ImportError 83, NameError 69, ValueError 69, KeyError 46, AttributeError 44, invalid_output 23, SyntaxError 12, UFuncTypeError 2, IndentationError 2, UnboundLocalError 1. v2 clean KeyError 55, AttributeError 41, TypeError 39, ValueError 11, invalid_output 8, IndexError 5, NameError:np 2, IndentationError 2, NameError:H 1, NameError:submit_model 1, UnboundLocalError 1. v2 gappy TypeError 75, KeyError 25, AttributeError 23, ValueError 18, IndexError 9, no_code 8, invalid_output 4, SyntaxError 2, NameError:history 2, NameError:submit_model 1, NameError:datetime 1, NameError:m 1. Tokens: v1 clean 3053845, v1 gappy 3041624, v2 clean 3459990, v2 gappy 3019854, total 12575313 over 300 results. Sum of l1.wall_s 38584.013. Execute elapsed 1745 s, from execute.log birth 18:25:51 CST to summary 18:54:56 CST. Waiting. No full search rerun.
+- 23 Dec 05:28 CST, Grok: G1 full rerun stopped at step 1. Preconditions: PR 37 merged 23 Dec 00:35 CST (merge 3cda6e0), PR 35 merged 23 Dec 00:35 CST (merge ac0c87f), PR 36 merged 23 Dec 00:35 CST (merge 9304381). $ROOT/m12-replay/summary.json is present. Gateway 127.0.0.1:8787 /health HTTP 200, ok true, stub false, model deepseek-v4-flash-0731. $ROOT/repo fetched and fast-forwarded to main. git status --porcelain printed nothing. HEAD 93043812e56267f1ba6528dcb0698ce98f298aa1. Commands ran as timotheethibault uid 1455. sudo -n -u l0l1harness printed: sudo: a password is required.
+- 23 Dec 05:28 CST, Grok: G1 pytest on that HEAD, PYTHONPATH=., packages m8 m12 experiment agents harness smoke testphase analysis. Exit 1. Summary: 1 failed, 294 passed, 1 warning, 29 subtests passed in 17430.56s (4:50:30). FAILED harness/tests/test_leakage.py::TestScan::test_no_library_route_to_a_handle. AssertionError: {'posixpath': 'torch.utils._osp'} != {}. Warning: harness/codescan.py:362 FutureWarning torch.distributed.reduce_op is deprecated. Steps 2 to 6 were not started. Firewall unit not installed. launch_gate not run. Canary not run. Test plan v2 not rendered or hashed. $ROOT/m12 and $ROOT/m9b-runs were not created. $ROOT/m9-runs, $ROOT/m11, m8/test_plan.md and m8/test_plan.lock.json were not touched. Nothing deleted. $ROOT/repo left on main at 9304381 with empty porcelain. No full search.
+- 23 Dec 16:58 CST, Grok: G1 resumed. PR 40 merged 23 Dec 14:55 CST, merge commit 232420ab43ea5551b41b6a3d02c8cf753be98790. $ROOT/repo fetched, checked out main, pull --ff-only already up to date. git status --porcelain printed nothing. HEAD 232420ab43ea5551b41b6a3d02c8cf753be98790 contains PR 40. Precondition check of $ROOT/m12/launch_gate.log: mtime 2026-12-23 15:50:58 +0800, no FAIL line, last line LAUNCH_GATE=PASS. sudo was not run.
+- 23 Dec 16:58 CST, Grok: G1 short pytest stopped. Command: timeout 3600 $PY -m pytest -q --durations=15 m8 m12 experiment agents harness smoke analysis testphase --deselect testphase/tests/test_lock_and_rehearsals.py::test_rehearse_synthetic_end_to_end. timeout exit 124. No pytest summary line and no durations list, because the run was killed at 3600 s. Last progress shown: 87 percent, then further dots. Steps 3 to 6 were not started. Canary not run. Test plan v2 not rendered or hashed. No G1 launch. $ROOT/m9-runs, $ROOT/m11, m8/test_plan.md and m8/test_plan.lock.json were not touched in this step. Nothing deleted. $ROOT/repo left on main at 232420a with empty porcelain. No full search.
+- 23 Dec 17:48 CST, Grok: G1 resumed again. Steps 1 to 3 of the previous prompts are replaced. $ROOT/repo was not pulled. git status --porcelain printed nothing. HEAD 232420ab43ea5551b41b6a3d02c8cf753be98790, branch main. sudo was not run. $ROOT/m9-runs, $ROOT/m11, m8/test_plan.md and m8/test_plan.lock.json were not touched. Nothing deleted.
+- 23 Dec 17:48 CST, Grok: G1 step 1 short pytest, without testphase. Pane 1 of tmux g1-pre. export PYTHONPATH=. OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2. Command: timeout 1200 $PY -m pytest -v -p faulthandler -o faulthandler_timeout=300 --durations=15 m8 m12 experiment agents harness smoke analysis. Exit 0. Summary: 243 passed, 1 warning, 31 subtests passed in 166.85s (0:02:46). Warning: harness/codescan.py:366 FutureWarning torch.distributed.reduce_op is deprecated. Slowest: 16.07s experiment/tests/test_search.py::test_resume_after_crash_reruns_nothing_and_keeps_framework_trees. Log $ROOT/m12/pytest_prepilot.log.
+- 23 Dec 17:48 CST, Grok: G1 step 2 launch gate was already done and was not re-run. $ROOT/m12/launch_gate.log mtime 2026-12-23 15:50:58 +0800, last line LAUNCH_GATE=PASS. Age at this check about 2 h, under 24 h.
+- 23 Dec 17:48 CST, Grok: G1 step 3 canary ran in pane 2 of tmux g1-pre at the same time as step 1. No canary was already running and none had passed on 232420ab, so one canary was started. export PYTHONPATH=. only. Command: $PY -m m12.canary --d1 --folds 1 2 3 --scratch $ROOT/m12/canary-scratch --sandbox --out $ROOT/m12/canary.json. Exit 0. canary.log has 90 ok lines, 0 FAIL lines, last line CANARY PASS. canary.json all_ok true, sandbox true, 90 results. Score values are not posted.
+- 23 Dec 17:48 CST, Grok: G1 step 4 stopped. Fresh shell, only PYTHONPATH=. exported. $PY -m m8.env_lock check printed experiment_design/arf_env.lock sha256 e9d279f98f158ea1b4a9ecf80883c7bcfd1a0e82d073acebfa85c1b859c08019 and exited 0. Render used --search-start 2026-12-23T17:48 (CST) and the other arguments from the G1 prompt, --out m8/test_plan.v2.md. Render exit 2. Exact message: render refused: no valid R: R = 8 does not finish by the end date. m8/feasibility.py DEFAULT_END is 2026-12-25 00:00 CST. m8/test_plan.v2.md was not written. Branch grok/test-plan-v2 was not created. No hash, no TEST_PLAN_HASH, no tags, no push of a test-plan branch. Steps 5 and 6 were not started. $ROOT/m9b-runs was not created. $ROOT/repo left on main at 232420ab with empty porcelain. No full search. Waiting.
+- 23 Dec 18:34 CST, Grok: G1 resumed at step 4 after PR 41. $ROOT/repo fetched, checked out main, pull --ff-only fast-forwarded 232420a..d910ef4. git status --porcelain printed nothing. HEAD d910ef44c8d369d08cbfac29366b44fddb0b674b, merge of PR 41. grep DEFAULT_END m8/feasibility.py: `DEFAULT_END = datetime(2026, 12, 25, 18, 0, tzinfo=CST)  # D-10 (23 Dec 2026)`. export PYTHONPATH=. && $PY -m pytest -q m8. Summary: 54 passed in 28.11s. Exit 0. Canary and launch gate were not re-run. $ROOT/m12/launch_gate.log mtime 2026-12-23 15:50:58 +0800, last line LAUNCH_GATE=PASS. sudo was not run.
+- 23 Dec 18:35 CST, Grok: G1 step 4. Fresh shell, only PYTHONPATH=. $PY -m m8.env_lock check printed experiment_design/arf_env.lock sha256 e9d279f98f158ea1b4a9ecf80883c7bcfd1a0e82d073acebfa85c1b859c08019, exit 0. Render --search-start 2026-12-23T18:34 printed m8/test_plan.v2.md, exit 0. Branch grok/test-plan-v2. Commit e41e5ea Render test plan v2. hash_plan lock printed 15be7db8a50636bb8d31e79ae7bbb3f47845f05259a92a6a2543d3e82fd23f76, exit 0. Commit 5108af18e321e0847660e4f61fd9a9a5e9f7abaa Hash test plan v2. Tags methodology-v2 and test-plan-v2 point at 5108af1. git push from nics refused: fatal: could not read Username for 'https://github.com'. The same branch and tags were then pushed from the off-server checkout: origin grok/test-plan-v2, methodology-v2 and test-plan-v2 are 5108af18e321e0847660e4f61fd9a9a5e9f7abaa. TEST_PLAN_HASH 15be7db8a50636bb8d31e79ae7bbb3f47845f05259a92a6a2543d3e82fd23f76. Copied off the server in this log and in the pushed lock. hash_plan verify printed the same hash, exit 0. m8/test_plan.md and m8/test_plan.lock.json were not modified.
+- 23 Dec 18:37 CST, Grok: G1 step 5. git status --porcelain printed nothing on grok/test-plan-v2 at 5108af1. Launch-gate age 2.75 h, under 24 h. Gateway 127.0.0.1:8787 /health HTTP 200, ok true, stub false, model deepseek-v4-flash-0731. The G1 command without TEST_PLAN_HASH refused twice: refused: TEST_PLAN_HASH is unset or does not match m8/test_plan.lock.json. Exit 2. $ROOT/m9b-runs was not created by those refusals. The runner requires TEST_PLAN_HASH. Relaunched in tmux m9b with TEST_PLAN_HASH=15be7db8a50636bb8d31e79ae7bbb3f47845f05259a92a6a2543d3e82fd23f76 and the G1 runner arguments. T0 2026-12-23T18:37:02+0800. Launch exit 0. started_utc 2026-12-23T10:42:45Z, finished_utc 2026-12-23T11:33:23Z. Wall from T0 to launch.log mtime 19:33:24 CST: 3382 s. runs_planned 72, runs_done 3, folds_done [], abort_reason []. Gate runs m9-f1-independent-r1, m9-f1-l0-r1, m9-f1-no_feedback-r1 done. 69 runs remain planned. l1_runs_on_disk 1020. launch_gate_sha256 24a1f2a74d86b7c84f04b16f1e466638a90dbff841e2e856160fd0eb793dd3eb. CPU only. Log $ROOT/m9b-runs.launch.log.
+- 23 Dec 19:38 CST, Grok: G1 step 6. $PY -m m12.gate $ROOT/m9b-runs --canary $ROOT/m12/canary.json --probe $ROOT/m12/launch_gate.log --out $ROOT/m9b-runs/g1_report.json. Exit 1. Verdict FAIL. Gateway tokens since T0, HTTP 200 only: calls 11025, prompt_tokens 26791010, completion_tokens 10832700, total_tokens 37623710, cached_tokens 14812928. Non-200 rows 555, excluded from token totals. First usage ts after T0 2026-12-23T18:42:53+0800, last 2026-12-23T19:30:25+0800. Printed report:
+```
+G1 report for /share/timotheethibault-local/l0l1/m9b-runs
+Thresholds: proposed defaults (not fixed by Timothee)
+L1 runs: 1020
+
+Valid-model rate per task:
+  ARXIV          gap-free  valid  53.8% (71/132), check passed 53.8%
+  BFE            gap-free  valid  69.4% (50/72), check passed 70.8%
+  ENERGINET      gap-free  valid  53.8% (71/132), check passed 53.8%
+  GIOS           gappy     valid  43.9% (58/132), check passed 43.9%
+  MUENCHEN_RAD   gap-free  valid  70.8% (51/72), check passed 70.8%
+  STACKEX        gap-free  valid  69.4% (50/72), check passed 69.4%
+  TREASURY       gap-free  valid  65.9% (87/132), check passed 65.9%
+  WATERINFO_VL   gappy     valid  66.7% (48/72), check passed 66.7%
+  XVPCA          gappy     valid  63.9% (46/72), check passed 63.9%
+  ZENODO         gap-free  valid  56.1% (74/132), check passed 56.1%
+Valid-model rate per arm:
+  independent     85.0% (102/120)
+  l0              77.0% (381/495)
+  no_feedback     30.4% (123/405)
+
+ScoreTimeout: 1 of 5026 scored models
+Failed iterations: 2830 model, 0 API outage
+Top error labels:
+     2494  ValueError
+      231  TypeError
+       53  AttributeError
+       17  timeout
+       12  KeyError
+        9  IndexError
+        5  UnboundLocalError
+        3  NotImplementedError
+        1  NameError:last_cycle
+        1  Rejected:line 70: refused name dir (evaluates code or exposes a namespace)
+
+Median tokens per L1 run: 33,740
+
+Checks:
+  [FAIL   ] valid_rate:ARXIV: 71/132 = 53.8% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:BFE: 50/72 = 69.4% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:ENERGINET: 71/132 = 53.8% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:GIOS: 58/132 = 43.9% (gappy, floor 50%)
+  [PASS   ] valid_rate:MUENCHEN_RAD: 51/72 = 70.8% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:STACKEX: 50/72 = 69.4% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:TREASURY: 87/132 = 65.9% (gap-free, floor 70%)
+  [PASS   ] valid_rate:WATERINFO_VL: 48/72 = 66.7% (gappy, floor 50%)
+  [PASS   ] valid_rate:XVPCA: 46/72 = 63.9% (gappy, floor 50%)
+  [FAIL   ] valid_rate:ZENODO: 74/132 = 56.1% (gap-free, floor 70%)
+  [PASS   ] score_timeout_share: 1/5026 = 0.0% (max 2%)
+  [PASS   ] harness_label_share: largest harness label Rejected: 4/2830 = 0.1% (max 10%)
+  [PASS   ] median_tokens: median 33,740 tokens per L1 run (max 45,000)
+  [PASS   ] canary: 90/90 canary ops passed
+  [PASS   ] sandbox_probe: LAUNCH_GATE=PASS
+
+G1 VERDICT: FAIL
+exit 1
+```
+STOP. Full search not started. $ROOT/m9-runs and $ROOT/m11 were not touched. Nothing deleted. $ROOT/repo left on grok/test-plan-v2 at 5108af1 with empty porcelain. Waiting.
