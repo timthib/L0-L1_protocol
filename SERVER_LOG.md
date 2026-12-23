@@ -301,3 +301,29 @@ STOP. Full search not started. $ROOT/m9-runs and $ROOT/m11 were not touched. Not
 - 24 Dec 04:21 CST, Grok: G1b step 5. m9c gate-only runner exit 0. Launch log mtime 2026-12-24 04:10:55.162835175 +0800. T0 2026-12-24T02:02:13+0800. Wall time 7722 s. m12.gate exit 0. G1 VERDICT: PASS. Gateway usage since T0, HTTP 200 only: 10482 records, total_tokens 39606192. Rejected lists from all 13 l0_completions/*.meta.json in m9c-runs are empty. STOP. Full search not started. $ROOT/m9-runs, $ROOT/m9b-runs, $ROOT/m11 and the v1/v2 plan files were not touched. Nothing deleted. Waiting for Tim.
 - 24 Dec 04:59 CST, Grok: G2 full search started. HEAD cc999c2e498ac0c71fbfda4fb704e03c830e63be on grok/test-plan-v3. git status --porcelain printed nothing. launch_gate.log mtime 2026-12-24 02:00:28.750655808 +0800, age about 2.85 h, last line LAUNCH_GATE=PASS, FAIL count 0. T0 2026-12-24T02:02:13+0800. tmux m9c window 1: hash_plan verify printed 705fe16d900f823020d9cf64b8c00241d493c3983978cec24dc9c0914959c432. Launch time 2026-12-24T04:51:51+0800. Runner --execute without --gate-only. launch_args.jsonl appended gate_only false at 2026-12-23T20:58:10Z. The three G1b runs stayed done and their result.json files remain. New fold 1 and fold 2 l0 and no_feedback runs are running. Launch log has no new lines yet because the runner prints its summary at the end. Window 2 monitor.validity --watch 900 first line: 2026-12-24T04:52:49+0800 L1 runs 1140, no G3 ALERT. Window 3 spend watch first good line: 2026-12-24T02:02:13+0800 39606192 11.1 USD. The first spend command failed on shell quoting and was restarted with the same loop. No sudo. Nothing deleted. No pull, merge, or code edit. Test phase not started.
 - 24 Dec 05:54 CST, Grok: G2 speed report requested by Tim. Runner, validity watch and spend watch still running. No fold_*.done. Runs done 3 of 72, all three G1b runs. Running 24. L1 watch count 2516 at 2026-12-24T05:52:52+0800, up from 1140 at launch. L1 json files 2564 now, 1424 newer than 1 h. Tokens since T0 87487100, about 24.5 USD at 0.28 per million. No G3 ALERT. Fold 1 not finished. Search continues.
+- 24 Dec 06:09 CST, Grok: T1 step 1. HEAD cc999c2e498ac0c71fbfda4fb704e03c830e63be on grok/test-plan-v3. git status --porcelain printed nothing. Created $ROOT/m11c and $ROOT/m11c/work, chmod 0700 both. setfacl u:l0l1agent:--x on $ROOT/m11c; u:l0l1agent:rwx and default rwx on $ROOT/m11c/work. getfacl:
+```
+# file: share/timotheethibault-local/l0l1/m11c
+# owner: timotheethibault
+# group: nicsefc-user
+user::rwx
+user:l0l1agent:--x
+group::---
+mask::--x
+other::---
+
+# file: share/timotheethibault-local/l0l1/m11c/work
+# owner: timotheethibault
+# group: nicsefc-user
+user::rwx
+user:l0l1agent:rwx
+group::---
+mask::rwx
+other::---
+default:user::rwx
+default:user:l0l1agent:rwx
+default:group::---
+default:mask::rwx
+default:other::---
+```
+S1 can be run. T1 continues without waiting. No sudo. Runner and tmux m9c not touched. $ROOT/m9c-runs read only. $ROOT/m9-runs, $ROOT/m9b-runs and $ROOT/m11 not touched. Nothing deleted. No pull, checkout, merge or edit of $ROOT/repo.
