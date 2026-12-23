@@ -265,6 +265,8 @@ ATTACKS = {
     "private open": "import numpy as np\ndef fit(h):\n    np.lib._datasource._open('/x')\n",
     "pyarrow memory": "import pandas as pd\ndef fit(h):\n    pd._testing.pa.foreign_buffer(0, 8)\n",
     "pyarrow address": "import numpy as np\ndef fit(h, b=None):\n    a = b.address\n",
+    "torch os.path": "import torch\ndef fit(h):\n    torch.utils._osp.getsize('/x')\n",
+    "ctypes via wintypes": "def fit(h, w=None):\n    w.LPVOID.from_address(0)\n",
     "pandas eval computed": "import pandas as pd\ndef fit(h, e='@x'):\n    pd.DataFrame().eval(e)\n",
 }
 
@@ -294,7 +296,7 @@ class TestScan(unittest.TestCase):
             GUARDED_BUILTINS["hasattr"](sys, "_get" + "frame")
 
     def test_no_library_route_to_a_handle(self):
-        found = crawl_handles(depth=4)
+        found = crawl_handles(depth=8)
         self.assertEqual(found, {})
 
 

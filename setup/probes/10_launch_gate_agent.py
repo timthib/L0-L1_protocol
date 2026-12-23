@@ -81,7 +81,7 @@ def main() -> int:
            f"{result.testsRun} tests, {len(result.failures)} failures, {len(result.errors)} errors")
     from harness.codescan import crawl_handles
 
-    found = crawl_handles(depth=6)
+    found = crawl_handles(depth=8)
     report("leak_crawl", not found, "; ".join(f"{k} <- {v}" for k, v in found.items()) or "no route found")
     try:
         import torch  # noqa: F401
