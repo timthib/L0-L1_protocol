@@ -54,7 +54,7 @@ MISSING_D1 = {
 GAPPY_TASKS = tuple(sorted(t for t, n in MISSING_D1.items() if n > 0))
 
 # Error labels the harness itself produces when its interface hides something (v1 faults 1-5).
-HARNESS_LABELS = ("ImportError", "NameError", "invalid_output", "Rejected")
+HARNESS_LABELS = ("ImportError", "NameError", "invalid_output", "Rejected", "no_fit_predict")
 API_PREFIX = "api:"
 
 

@@ -148,3 +148,18 @@ def test_real_scan_refuses_a_stack_walk_and_keeps_ordinary_code():
     assert result["status"] == "fail" and result["error"].startswith("Rejected:")
     assert run_job(_job("check", SEASONAL, True))["status"] == "pass"
     assert "Reply with one python code block" in entry.SYSTEM_V2
+
+
+def test_missing_fit_predict_has_its_own_label_and_hint():
+    from agents.l1 import MissingFitPredict, error_label, load_submitted
+    from smoke.agent_entry import _v2_feedback
+
+    try:
+        load_submitted("class Model:\n    def fit(self, h):\n        pass\n", v2=True)
+    except MissingFitPredict as exc:
+        assert isinstance(exc, ValueError)  # v1 callers still see a ValueError
+        label = error_label(exc)
+    else:
+        raise AssertionError("code without top-level fit and predict was accepted")
+    assert label == "no_fit_predict"
+    assert "top-level functions fit(history)" in _v2_feedback(label)

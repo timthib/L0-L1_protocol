@@ -137,6 +137,9 @@ V2_HINTS = {
     "timeout": f"fit plus predictions took longer than {V2_CHECK_TIMEOUT_S} s",
     "check_failed": "the model process crashed or ran out of its 4 GB of memory",
     "no_code": "no python block with def fit and def predict was found",
+    "no_fit_predict": ("the code ran but defines no top-level functions fit(history) and "
+                       "predict(history, origin); a class alone is not enough, so add these two "
+                       "functions (they may call your class)"),
 }
 
 
