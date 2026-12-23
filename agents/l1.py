@@ -91,6 +91,10 @@ V2_BUILTINS = {
 }
 
 
+class MissingFitPredict(ValueError):
+    """The submitted code ran but did not define top-level fit and predict (G1, 23 Dec)."""
+
+
 class CodeRejected(Exception):
     """Harness v2: the static scan refused the code before it ran (frame walking, os, ...)."""
 
@@ -122,6 +126,8 @@ def error_label(exc: BaseException) -> str:
     label = type(exc).__name__
     if isinstance(exc, CodeRejected):
         return f"Rejected:{exc.reason}"
+    if isinstance(exc, MissingFitPredict):
+        return "no_fit_predict"
     if isinstance(exc, ImportError):
         missing = re.search(r"cannot import name '([^']+)'", str(exc))
         name = getattr(exc, "name", None) or ""
@@ -192,7 +198,7 @@ def load_submitted(code: str, *, v2: bool = False) -> SubmittedModel:
     fit = namespace.get("fit")
     predict = namespace.get("predict")
     if not callable(fit) or not callable(predict):
-        raise ValueError("submit_model needs fit and predict")
+        raise MissingFitPredict("submit_model needs fit and predict")
     return SubmittedModel(fit, predict)
 
 

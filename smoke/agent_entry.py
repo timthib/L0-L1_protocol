@@ -101,8 +101,9 @@ def _complete(messages: list[dict], seed: int, max_tokens: int, run_id: str) -> 
 
 # Harness v2 (rerun, audit 22 Dec): the L1 interface as it really is, with its limits.
 SYSTEM_V2 = (
-    "You write fit(history) and predict(history, origin) for one time series. Helper functions "
-    "and classes are fine.\n"
+    "You write fit(history) and predict(history, origin) for one time series. Both must be "
+    "top-level functions: a class alone is not enough, but the two functions may call one. Helper "
+    "functions and classes are fine.\n"
     "Imports that work: numpy, pandas, scipy, scikit-learn (sklearn), statsmodels, lightgbm, torch, "
     "and the standard modules math, cmath, statistics, random, collections, itertools, functools, "
     "operator, heapq, bisect, copy, numbers, decimal, fractions, datetime, warnings, typing, "
@@ -121,7 +122,8 @@ SYSTEM_V2 = (
     f"Limits: fit plus all predictions of the check must finish within {V2_CHECK_TIMEOUT_S} s on "
     "2 CPU cores and 4 GB of memory. The harness seeds random, numpy and torch; scoring fits the "
     "model twice and both fits must agree within 5 %, so avoid unseeded randomness. "
-    "print output is discarded.\n"
+    "print output is discarded. pandas is 3.x: fillna(method=...) no longer exists, use .ffill() "
+    "or .bfill().\n"
     "Reply with one python code block holding the code."
 )
 # WS3: what the static scan refuses, so L1 can avoid it.
@@ -137,6 +139,9 @@ V2_HINTS = {
     "timeout": f"fit plus predictions took longer than {V2_CHECK_TIMEOUT_S} s",
     "check_failed": "the model process crashed or ran out of its 4 GB of memory",
     "no_code": "no python block with def fit and def predict was found",
+    "no_fit_predict": ("the code ran but defines no top-level functions fit(history) and "
+                       "predict(history, origin); a class alone is not enough, so add these two "
+                       "functions (they may call your class)"),
 }
 
 

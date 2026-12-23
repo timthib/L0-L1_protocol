@@ -101,7 +101,7 @@ def test_retry_tells_l0_what_was_kept_and_why_the_rest_was_not(tmp_path: Path):
     block = ("<<<FRAMEWORK {n}>>>\n<<<PY>>>\ndef run(api, budget, seed):\n    {body}\n"
              "<<<PROMPTS>>>\np\n<<<CONFIG>>>\nt_1: 6\n<<<END>>>\n")
     first = block.format(n="alpha", body="return api.run_l1(budget, seed)") + block.format(n="idle", body="return 1")
-    second = block.format(n="beta", body="return api.run_l1(budget, seed)")
+    second = block.format(n="beta", body="return api.run_l1(budget, seed)").replace("\np\n", "\nq\n")
     client = _Client([first, second], ["length", "stop"])
     spec = {"task": "ARXIV", "frequency": "daily", "H": 7, "m": 7, "calendar": ["time_index"]}
     rows, _ = write_iteration(client, spec, tmp_path / "fw", n=2, seed=1, history=None, report=None)

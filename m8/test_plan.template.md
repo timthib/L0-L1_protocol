@@ -3,7 +3,7 @@
 **What this file is.** The list of every choice that can touch the final test, written down before the
 search starts and then hashed. After the hash nobody can change a metric, a test, an arm, R, S or I
 because of what the results look like. A reviewer checks the hash against this text. `methodology.md`
-explains every rule, including the deviations D-1 to D-10 recorded before this hash. This file fixes
+explains every rule, including the deviations D-1 to D-11 recorded before this hash. This file fixes
 the values. If the two disagree, this file is wrong and is re-rendered before the hash; a disagreement
 found after the hash is logged as a deviation and resolved by the methodology text as hashed.
 
@@ -15,11 +15,11 @@ decision or a record still missing; the renderer refuses to produce the final pl
 
 | Item | Value |
 | --- | --- |
-| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-10) | {{S_CONFIRMED_BY}}, {{S_CONFIRMED_AT}} |
+| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-11) | {{S_CONFIRMED_BY}}, {{S_CONFIRMED_AT}} |
 | Methodology | `methodology.md` at commit `{{METHODOLOGY_COMMIT}}`, SHA-256 `{{METHODOLOGY_SHA256}}` |
 | Planned search start | {{SEARCH_START}} |
 | All work ends | {{END_DATE}}: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine lasts through 25 Dec 2026 (D-7, D-8, D-10). |
-| Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback); D-8 (full rerun on the corrected L1 harness v2, design choices C1 to C5, new end date); D-9 (gate pilot: run 0 of each arm in fold 1, its thresholds, and its runs count); D-10 (end date 25 Dec 2026, 18:00 CST, fold-3 fallback 25 Dec 2026, 06:00 CST). Methodology, "Deviations recorded before the hash". |
+| Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback); D-8 (full rerun on the corrected L1 harness v2, design choices C1 to C5, new end date); D-9 (gate pilot: run 0 of each arm in fold 1, its thresholds, and its runs count); D-10 (end date 25 Dec 2026, 18:00 CST, fold-3 fallback 25 Dec 2026, 06:00 CST); D-11 (first gate pilot failed on two intake faults, fixed; gate pilot repeated on a new root). Methodology, "Deviations recorded before the hash". |
 
 ## 1. Arms, runs and seeds
 

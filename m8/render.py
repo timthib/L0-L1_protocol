@@ -64,7 +64,7 @@ OUT = REPO / "m8" / "test_plan.md"
 DRAFT_OUT = REPO / "m8" / "test_plan.DRAFT.md"
 SLOT_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
 OPEN_RE = re.compile(r"^> OPEN ", re.MULTILINE)
-PLAN_VERSION = "2"
+PLAN_VERSION = "3"
 
 B_RUN_TOKENS_PER_L1 = 62000  # per-L1 token cap
 L0_TOKENS = 100000
@@ -164,7 +164,7 @@ def build_values(
         "BOOTSTRAP_SEED": str(BOOTSTRAP_SEED),
         "HOLM_FAMILY": ", ".join(HOLM_FAMILY),
         "METHODOLOGY_COMMIT": git_head(repo) or "unknown",
-        "METHODOLOGY_TAG_STATUS": "exists" if git_tag_exists("methodology-v2", repo) else "missing",
+        "METHODOLOGY_TAG_STATUS": "exists" if git_tag_exists("methodology-v3", repo) else "missing",
     }
     if timing_source:
         vals["TIMING_SOURCE"] = timing_source

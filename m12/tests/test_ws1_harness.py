@@ -148,3 +148,44 @@ def test_real_scan_refuses_a_stack_walk_and_keeps_ordinary_code():
     assert result["status"] == "fail" and result["error"].startswith("Rejected:")
     assert run_job(_job("check", SEASONAL, True))["status"] == "pass"
     assert "Reply with one python code block" in entry.SYSTEM_V2
+
+
+def test_missing_fit_predict_has_its_own_label_and_hint():
+    from agents.l1 import MissingFitPredict, error_label, load_submitted
+    from smoke.agent_entry import _v2_feedback
+
+    try:
+        load_submitted("class Model:\n    def fit(self, h):\n        pass\n", v2=True)
+    except MissingFitPredict as exc:
+        assert isinstance(exc, ValueError)  # v1 callers still see a ValueError
+        label = error_label(exc)
+    else:
+        raise AssertionError("code without top-level fit and predict was accepted")
+    assert label == "no_fit_predict"
+    assert "top-level functions fit(history)" in _v2_feedback(label)
+
+
+def test_gate_fails_on_empty_prompts_and_duplicates(tmp_path):
+    import json as _json
+    from m12.gate import framework_health
+
+    run = tmp_path / "runs" / "m9-f1-no_feedback-r1"
+    (run / "iterations").mkdir(parents=True)
+    for name, text in (("alpha", "p\n"), ("alpha-2", ""), ("beta-2", "")):
+        (run / "frameworks" / name).mkdir(parents=True)
+        (run / "frameworks" / name / "prompts.md").write_text(text)
+    (run / "iterations" / "it01.json").write_text(_json.dumps({"frameworks": [{"name": "alpha", "framework_hash": "h1"}]}))
+    (run / "iterations" / "it02.json").write_text(_json.dumps({"frameworks": [
+        {"name": "alpha-2", "framework_hash": "h0"}, {"name": "beta-2", "framework_hash": "h0"}]}))
+    fw = framework_health(tmp_path)
+    assert fw["frameworks"] == 3
+    assert len(fw["empty_prompts"]) == 2 and len(fw["duplicates_in_iteration"]) == 1
+
+
+def test_no_fit_predict_is_reported_not_gated():
+    from m12.gate import HARNESS_LABELS
+    from smoke.agent_entry import SYSTEM_V2
+
+    assert "no_fit_predict" not in HARNESS_LABELS
+    assert HARNESS_LABELS == ("ImportError", "NameError", "invalid_output", "Rejected")  # D-9
+    assert "a class alone is not enough" in SYSTEM_V2

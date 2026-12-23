@@ -54,7 +54,7 @@ MISSING_D1 = {
 GAPPY_TASKS = tuple(sorted(t for t, n in MISSING_D1.items() if n > 0))
 
 # Error labels the harness itself produces when its interface hides something (v1 faults 1-5).
-HARNESS_LABELS = ("ImportError", "NameError", "invalid_output", "Rejected")
+HARNESS_LABELS = ("ImportError", "NameError", "invalid_output", "Rejected")  # D-9's list, unchanged (D-11)
 API_PREFIX = "api:"
 
 
@@ -223,6 +223,7 @@ class Report:
     errors: dict
     score_timeouts: dict
     tokens: dict
+    frameworks: dict | None = None
     checks: list[Check] = field(default_factory=list)
     verdict: str = "incomplete"
 
@@ -230,6 +231,32 @@ class Report:
         out = asdict(self)
         out["checks"] = [asdict(c) for c in self.checks]
         return out
+
+
+def framework_health(root: Path) -> dict:
+    """Every framework L0 wrote, read from runs/*/iterations/it*.json and the framework folders."""
+    out = {"frameworks": 0, "empty_prompts": [], "duplicates_in_iteration": [], "copies_of_earlier": 0}
+    for run in sorted(root.glob("runs/*")):
+        seen: set[str] = set()
+        for it in sorted(run.glob("iterations/it[0-9][0-9].json")):
+            try:
+                rows = json.loads(it.read_text(encoding="utf-8")).get("frameworks") or []
+            except (OSError, ValueError):
+                continue
+            hashes: list[str] = []
+            for row in rows:
+                out["frameworks"] += 1
+                name, digest = str(row.get("name")), str(row.get("framework_hash"))
+                prompts = run / "frameworks" / name / "prompts.md"
+                if not prompts.exists() or not prompts.read_text(encoding="utf-8").strip():
+                    out["empty_prompts"].append(f"{run.name}/{name}")
+                if digest in hashes:
+                    out["duplicates_in_iteration"].append(f"{run.name}/{it.stem}/{name}")
+                elif digest in seen:
+                    out["copies_of_earlier"] += 1
+                hashes.append(digest)
+            seen.update(hashes)
+    return out
 
 
 def build_report(root: Path, thr: Thresholds, *, canary: dict | None = None,
@@ -287,6 +314,17 @@ def build_report(root: Path, thr: Thresholds, *, canary: dict | None = None,
                             f"{row['valid']}/{row['n']} = {row['rate']:.1%} ({kind}, floor {floor:.0%})",
                             row["rate"]))
 
+    # 1b. frameworks (G1, 23 Dec): no empty prompt, and n different frameworks per iteration
+    fw = framework_health(Path(root)) if records is None else None
+    if fw is not None:
+        report.frameworks = fw
+        bad = fw["empty_prompts"] + fw["duplicates_in_iteration"]
+        checks.append(Check("frameworks", "pass" if fw["frameworks"] and not bad else
+                            ("missing" if not fw["frameworks"] else "fail"),
+                            f"{fw['frameworks']} frameworks; empty prompts {len(fw['empty_prompts'])}, "
+                            f"duplicates inside an iteration {len(fw['duplicates_in_iteration'])}, "
+                            f"copies of an earlier iteration {fw['copies_of_earlier']} (reported only)"))
+
     # 2. ScoreTimeout share
     share = report.score_timeouts["share"]
     if share is None:
@@ -305,6 +343,18 @@ def build_report(root: Path, thr: Thresholds, *, canary: dict | None = None,
         checks.append(Check("harness_label_share", "pass" if s <= thr.harness_label_share_max else "fail",
                             f"largest harness label {worst[0]}: {worst[1]}/{model_failures} = {s:.1%} "
                             f"(max {thr.harness_label_share_max:.0%})", round(s, 4)))
+
+    # 3b. no_fit_predict (D-11): reported, not gated. A first attempt with a class is common and
+    # L1 now gets a hint; what matters is how many runs never recover, which the floors catch.
+    seen_nfp = unrecovered = 0
+    for _, rec in rows:
+        if "no_fit_predict" in {label_root(lab) for lab in failed_iteration_labels(rec)}:
+            seen_nfp += 1
+            if not valid_model(rec):
+                unrecovered += 1
+    checks.append(Check("no_fit_predict", "info",
+                        f"{roots.get('no_fit_predict', 0)} failed iterations; in {seen_nfp} runs, "
+                        f"{unrecovered} of which ended with no valid model (reported only)", unrecovered))
 
     # 4. median tokens
     med = report.tokens["median"]
