@@ -101,8 +101,9 @@ def _complete(messages: list[dict], seed: int, max_tokens: int, run_id: str) -> 
 
 # Harness v2 (rerun, audit 22 Dec): the L1 interface as it really is, with its limits.
 SYSTEM_V2 = (
-    "You write fit(history) and predict(history, origin) for one time series. Helper functions "
-    "and classes are fine.\n"
+    "You write fit(history) and predict(history, origin) for one time series. Both must be "
+    "top-level functions: a class alone is not enough, but the two functions may call one. Helper "
+    "functions and classes are fine.\n"
     "Imports that work: numpy, pandas, scipy, scikit-learn (sklearn), statsmodels, lightgbm, torch, "
     "and the standard modules math, cmath, statistics, random, collections, itertools, functools, "
     "operator, heapq, bisect, copy, numbers, decimal, fractions, datetime, warnings, typing, "

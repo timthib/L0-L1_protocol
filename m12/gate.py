@@ -54,7 +54,7 @@ MISSING_D1 = {
 GAPPY_TASKS = tuple(sorted(t for t, n in MISSING_D1.items() if n > 0))
 
 # Error labels the harness itself produces when its interface hides something (v1 faults 1-5).
-HARNESS_LABELS = ("ImportError", "NameError", "invalid_output", "Rejected", "no_fit_predict")
+HARNESS_LABELS = ("ImportError", "NameError", "invalid_output", "Rejected")  # D-9's list, unchanged (D-11)
 API_PREFIX = "api:"
 
 
@@ -343,6 +343,18 @@ def build_report(root: Path, thr: Thresholds, *, canary: dict | None = None,
         checks.append(Check("harness_label_share", "pass" if s <= thr.harness_label_share_max else "fail",
                             f"largest harness label {worst[0]}: {worst[1]}/{model_failures} = {s:.1%} "
                             f"(max {thr.harness_label_share_max:.0%})", round(s, 4)))
+
+    # 3b. no_fit_predict (D-11): reported, not gated. A first attempt with a class is common and
+    # L1 now gets a hint; what matters is how many runs never recover, which the floors catch.
+    seen_nfp = unrecovered = 0
+    for _, rec in rows:
+        if "no_fit_predict" in {label_root(lab) for lab in failed_iteration_labels(rec)}:
+            seen_nfp += 1
+            if not valid_model(rec):
+                unrecovered += 1
+    checks.append(Check("no_fit_predict", "info",
+                        f"{roots.get('no_fit_predict', 0)} failed iterations; in {seen_nfp} runs, "
+                        f"{unrecovered} of which ended with no valid model (reported only)", unrecovered))
 
     # 4. median tokens
     med = report.tokens["median"]

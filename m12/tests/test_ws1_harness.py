@@ -180,3 +180,12 @@ def test_gate_fails_on_empty_prompts_and_duplicates(tmp_path):
     fw = framework_health(tmp_path)
     assert fw["frameworks"] == 3
     assert len(fw["empty_prompts"]) == 2 and len(fw["duplicates_in_iteration"]) == 1
+
+
+def test_no_fit_predict_is_reported_not_gated():
+    from m12.gate import HARNESS_LABELS
+    from smoke.agent_entry import SYSTEM_V2
+
+    assert "no_fit_predict" not in HARNESS_LABELS
+    assert HARNESS_LABELS == ("ImportError", "NameError", "invalid_output", "Rejected")  # D-9
+    assert "a class alone is not enough" in SYSTEM_V2
