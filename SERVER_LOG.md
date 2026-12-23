@@ -231,3 +231,65 @@
 - 23 Dec 17:48 CST, Grok: G1 step 2 launch gate was already done and was not re-run. $ROOT/m12/launch_gate.log mtime 2026-12-23 15:50:58 +0800, last line LAUNCH_GATE=PASS. Age at this check about 2 h, under 24 h.
 - 23 Dec 17:48 CST, Grok: G1 step 3 canary ran in pane 2 of tmux g1-pre at the same time as step 1. No canary was already running and none had passed on 232420ab, so one canary was started. export PYTHONPATH=. only. Command: $PY -m m12.canary --d1 --folds 1 2 3 --scratch $ROOT/m12/canary-scratch --sandbox --out $ROOT/m12/canary.json. Exit 0. canary.log has 90 ok lines, 0 FAIL lines, last line CANARY PASS. canary.json all_ok true, sandbox true, 90 results. Score values are not posted.
 - 23 Dec 17:48 CST, Grok: G1 step 4 stopped. Fresh shell, only PYTHONPATH=. exported. $PY -m m8.env_lock check printed experiment_design/arf_env.lock sha256 e9d279f98f158ea1b4a9ecf80883c7bcfd1a0e82d073acebfa85c1b859c08019 and exited 0. Render used --search-start 2026-12-23T17:48 (CST) and the other arguments from the G1 prompt, --out m8/test_plan.v2.md. Render exit 2. Exact message: render refused: no valid R: R = 8 does not finish by the end date. m8/feasibility.py DEFAULT_END is 2026-12-25 00:00 CST. m8/test_plan.v2.md was not written. Branch grok/test-plan-v2 was not created. No hash, no TEST_PLAN_HASH, no tags, no push of a test-plan branch. Steps 5 and 6 were not started. $ROOT/m9b-runs was not created. $ROOT/repo left on main at 232420ab with empty porcelain. No full search. Waiting.
+- 23 Dec 18:34 CST, Grok: G1 resumed at step 4 after PR 41. $ROOT/repo fetched, checked out main, pull --ff-only fast-forwarded 232420a..d910ef4. git status --porcelain printed nothing. HEAD d910ef44c8d369d08cbfac29366b44fddb0b674b, merge of PR 41. grep DEFAULT_END m8/feasibility.py: `DEFAULT_END = datetime(2026, 12, 25, 18, 0, tzinfo=CST)  # D-10 (23 Dec 2026)`. export PYTHONPATH=. && $PY -m pytest -q m8. Summary: 54 passed in 28.11s. Exit 0. Canary and launch gate were not re-run. $ROOT/m12/launch_gate.log mtime 2026-12-23 15:50:58 +0800, last line LAUNCH_GATE=PASS. sudo was not run.
+- 23 Dec 18:35 CST, Grok: G1 step 4. Fresh shell, only PYTHONPATH=. $PY -m m8.env_lock check printed experiment_design/arf_env.lock sha256 e9d279f98f158ea1b4a9ecf80883c7bcfd1a0e82d073acebfa85c1b859c08019, exit 0. Render --search-start 2026-12-23T18:34 printed m8/test_plan.v2.md, exit 0. Branch grok/test-plan-v2. Commit e41e5ea Render test plan v2. hash_plan lock printed 15be7db8a50636bb8d31e79ae7bbb3f47845f05259a92a6a2543d3e82fd23f76, exit 0. Commit 5108af18e321e0847660e4f61fd9a9a5e9f7abaa Hash test plan v2. Tags methodology-v2 and test-plan-v2 point at 5108af1. git push from nics refused: fatal: could not read Username for 'https://github.com'. The same branch and tags were then pushed from the off-server checkout: origin grok/test-plan-v2, methodology-v2 and test-plan-v2 are 5108af18e321e0847660e4f61fd9a9a5e9f7abaa. TEST_PLAN_HASH 15be7db8a50636bb8d31e79ae7bbb3f47845f05259a92a6a2543d3e82fd23f76. Copied off the server in this log and in the pushed lock. hash_plan verify printed the same hash, exit 0. m8/test_plan.md and m8/test_plan.lock.json were not modified.
+- 23 Dec 18:37 CST, Grok: G1 step 5. git status --porcelain printed nothing on grok/test-plan-v2 at 5108af1. Launch-gate age 2.75 h, under 24 h. Gateway 127.0.0.1:8787 /health HTTP 200, ok true, stub false, model deepseek-v4-flash-0731. The G1 command without TEST_PLAN_HASH refused twice: refused: TEST_PLAN_HASH is unset or does not match m8/test_plan.lock.json. Exit 2. $ROOT/m9b-runs was not created by those refusals. The runner requires TEST_PLAN_HASH. Relaunched in tmux m9b with TEST_PLAN_HASH=15be7db8a50636bb8d31e79ae7bbb3f47845f05259a92a6a2543d3e82fd23f76 and the G1 runner arguments. T0 2026-12-23T18:37:02+0800. Launch exit 0. started_utc 2026-12-23T10:42:45Z, finished_utc 2026-12-23T11:33:23Z. Wall from T0 to launch.log mtime 19:33:24 CST: 3382 s. runs_planned 72, runs_done 3, folds_done [], abort_reason []. Gate runs m9-f1-independent-r1, m9-f1-l0-r1, m9-f1-no_feedback-r1 done. 69 runs remain planned. l1_runs_on_disk 1020. launch_gate_sha256 24a1f2a74d86b7c84f04b16f1e466638a90dbff841e2e856160fd0eb793dd3eb. CPU only. Log $ROOT/m9b-runs.launch.log.
+- 23 Dec 19:38 CST, Grok: G1 step 6. $PY -m m12.gate $ROOT/m9b-runs --canary $ROOT/m12/canary.json --probe $ROOT/m12/launch_gate.log --out $ROOT/m9b-runs/g1_report.json. Exit 1. Verdict FAIL. Gateway tokens since T0, HTTP 200 only: calls 11025, prompt_tokens 26791010, completion_tokens 10832700, total_tokens 37623710, cached_tokens 14812928. Non-200 rows 555, excluded from token totals. First usage ts after T0 2026-12-23T18:42:53+0800, last 2026-12-23T19:30:25+0800. Printed report:
+```
+G1 report for /share/timotheethibault-local/l0l1/m9b-runs
+Thresholds: proposed defaults (not fixed by Timothee)
+L1 runs: 1020
+
+Valid-model rate per task:
+  ARXIV          gap-free  valid  53.8% (71/132), check passed 53.8%
+  BFE            gap-free  valid  69.4% (50/72), check passed 70.8%
+  ENERGINET      gap-free  valid  53.8% (71/132), check passed 53.8%
+  GIOS           gappy     valid  43.9% (58/132), check passed 43.9%
+  MUENCHEN_RAD   gap-free  valid  70.8% (51/72), check passed 70.8%
+  STACKEX        gap-free  valid  69.4% (50/72), check passed 69.4%
+  TREASURY       gap-free  valid  65.9% (87/132), check passed 65.9%
+  WATERINFO_VL   gappy     valid  66.7% (48/72), check passed 66.7%
+  XVPCA          gappy     valid  63.9% (46/72), check passed 63.9%
+  ZENODO         gap-free  valid  56.1% (74/132), check passed 56.1%
+Valid-model rate per arm:
+  independent     85.0% (102/120)
+  l0              77.0% (381/495)
+  no_feedback     30.4% (123/405)
+
+ScoreTimeout: 1 of 5026 scored models
+Failed iterations: 2830 model, 0 API outage
+Top error labels:
+     2494  ValueError
+      231  TypeError
+       53  AttributeError
+       17  timeout
+       12  KeyError
+        9  IndexError
+        5  UnboundLocalError
+        3  NotImplementedError
+        1  NameError:last_cycle
+        1  Rejected:line 70: refused name dir (evaluates code or exposes a namespace)
+
+Median tokens per L1 run: 33,740
+
+Checks:
+  [FAIL   ] valid_rate:ARXIV: 71/132 = 53.8% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:BFE: 50/72 = 69.4% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:ENERGINET: 71/132 = 53.8% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:GIOS: 58/132 = 43.9% (gappy, floor 50%)
+  [PASS   ] valid_rate:MUENCHEN_RAD: 51/72 = 70.8% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:STACKEX: 50/72 = 69.4% (gap-free, floor 70%)
+  [FAIL   ] valid_rate:TREASURY: 87/132 = 65.9% (gap-free, floor 70%)
+  [PASS   ] valid_rate:WATERINFO_VL: 48/72 = 66.7% (gappy, floor 50%)
+  [PASS   ] valid_rate:XVPCA: 46/72 = 63.9% (gappy, floor 50%)
+  [FAIL   ] valid_rate:ZENODO: 74/132 = 56.1% (gap-free, floor 70%)
+  [PASS   ] score_timeout_share: 1/5026 = 0.0% (max 2%)
+  [PASS   ] harness_label_share: largest harness label Rejected: 4/2830 = 0.1% (max 10%)
+  [PASS   ] median_tokens: median 33,740 tokens per L1 run (max 45,000)
+  [PASS   ] canary: 90/90 canary ops passed
+  [PASS   ] sandbox_probe: LAUNCH_GATE=PASS
+
+G1 VERDICT: FAIL
+exit 1
+```
+STOP. Full search not started. $ROOT/m9-runs and $ROOT/m11 were not touched. Nothing deleted. $ROOT/repo left on grok/test-plan-v2 at 5108af1 with empty porcelain. Waiting.
