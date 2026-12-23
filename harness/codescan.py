@@ -56,7 +56,7 @@ DUNDER_NAMES = frozenset({
 # Raw memory: pointers, or arrays laid over memory the model does not own.
 MEMORY_NAMES = frozenset({
     "as_strided", "ctypes", "ctypeslib", "data_ptr", "from_blob", "addressof", "_from_pointer",
-    "foreign_buffer", "py_buffer",
+    "foreign_buffer", "py_buffer", "from_address", "wintypes",
 })
 # Reading files: the snapshot on disk ends later than a fit window.
 FILE_NAMES = frozenset({
@@ -98,7 +98,8 @@ LITERAL_ONLY_METHODS = frozenset({"eval", "query"})
 
 # Refused only as an attribute (np.x.pa), because as a variable they are ordinary names:
 # pandas holds pyarrow as `pa` and pyarrow.compute as `pc`; a pyarrow Buffer has `address`.
-ATTR_ONLY_NAMES = frozenset({"pa", "pc", "pq", "address"})
+# torch holds os.path (posixpath) as `_osp`; osp is the usual alias for it elsewhere.
+ATTR_ONLY_NAMES = frozenset({"pa", "pc", "pq", "address", "osp"})
 
 _MODULE_RE = re.compile(r"^_{0,2}(%s)$" % "|".join(sorted(map(re.escape, MODULE_NAMES))))
 _STRING_TOKENS = FRAME_NAMES | DUNDER_NAMES | {"as_strided", "ctypes", "data_ptr", "foreign_buffer"}
@@ -118,6 +119,9 @@ REFUSED_FOR_PROMPT = (
 
 def refused_name(name: str) -> str | None:
     """Why this attribute or variable name is refused, or None."""
+    if not name.isidentifier():
+        # Only getattr can reach such a key (pytest's `@py_builtins`); source code cannot.
+        return "not an identifier"
     if name in FRAME_NAMES:
         return "frame access"
     if name in DUNDER_NAMES:
@@ -136,7 +140,7 @@ def refused_name(name: str) -> str | None:
 
 def refused_attribute(name: str) -> str | None:
     """Why this name is refused after a dot (obj.name), or None."""
-    if name in ATTR_ONLY_NAMES:
+    if name.lstrip("_") in ATTR_ONLY_NAMES:
         return "raw memory" if name == "address" else "restricted module"
     return refused_name(name)
 
