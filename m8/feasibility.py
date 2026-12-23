@@ -43,9 +43,9 @@ PARALLEL = 35
 CPU_PER_L1_CORE_S = 28.539 + 644.406  # 672.945
 CORES = 128
 
-# Default calendar (methodology D-7, 17 Dec 2026): all work ends by 24 Dec 2026, 00:00 CST, because
-# access to the machine ends on 25 Dec. The search and the test phase must both finish by then.
-DEFAULT_END = datetime(2026, 12, 25, 0, 0, tzinfo=CST)  # D-8 (22 Dec 2026)
+# Default calendar (methodology D-10, 23 Dec 2026): access lasts through 25 Dec, so all work (search,
+# freezes, test phase, the D0 batch and the copy off the server) ends by 25 Dec 2026, 18:00 CST.
+DEFAULT_END = datetime(2026, 12, 25, 18, 0, tzinfo=CST)  # D-10 (23 Dec 2026)
 
 # Outer iterations and frameworks (methodology D-4): n = n_E = 4, I = 5 for every arm.
 OUTER_I = 5
