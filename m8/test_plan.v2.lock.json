@@ -1,0 +1,78 @@
+{
+  "body": {
+    "data_manifest_check": {
+      "files_checked": 33,
+      "path": "/share/timotheethibault-local/l0l1/snapshot/manifest.json"
+    },
+    "external": {
+      "data_manifest_sha256": "315573808b08713be8f8bf92593f9a76f4ddf8d617ec05b949a5e854bd736594",
+      "env_lock_path": "experiment_design/arf_env.lock",
+      "env_lock_sha256": "e9d279f98f158ea1b4a9ecf80883c7bcfd1a0e82d073acebfa85c1b859c08019"
+    },
+    "git_commit": "e41e5eaed78ebe1171c9b3ac603142d951375f55",
+    "plan": {
+      "path": "m8/test_plan.v2.md",
+      "sha256": "6619afd93eba4a695457e9caddf1fe366417bc6a0bbdc33b939b80f02e86fc57"
+    },
+    "references": {
+      "agents": {
+        "kind": "tree",
+        "path": "agents",
+        "sha256": "22dbf9bdd1852b242bf56d05d32393e2e2514ac0ab79f2aa6a4b5ca5ceb4d7bd"
+      },
+      "analysis": {
+        "kind": "tree",
+        "path": "analysis",
+        "sha256": "93bd65f71a183345bea080287f861311aa6e39bd4e5b17789949b34fa0625870"
+      },
+      "cluster_assignment": {
+        "kind": "file",
+        "path": "clusters_assigment/cluster_assignment.json",
+        "sha256": "ab2ac6b46270027ca00dceb9b0f21f595114ac8294b950e1f8627629722b6654"
+      },
+      "gbm": {
+        "kind": "file",
+        "path": "harness/gbm.py",
+        "sha256": "48c46767eddf359737c9247b410b3d5cbbd7f052ed77d5fd407b8966cd78916e"
+      },
+      "harness": {
+        "kind": "tree",
+        "path": "harness",
+        "sha256": "723696a78caee8c2294764d12c47ea5569f0c027f684bcdef1598ef49d4a64d5"
+      },
+      "hw1": {
+        "kind": "file",
+        "path": "harness/hw1.py",
+        "sha256": "35839c6a52a3632060670dbaf9c409c7e9cc1d46e3b2684012e679d054c7c8cf"
+      },
+      "methodology": {
+        "kind": "file",
+        "path": "methodology.md",
+        "sha256": "8989a410111bcb301fd7fbd2719ab7a55e8ff5c0a49489d87e3aec6cbb41e9a4"
+      },
+      "smoke": {
+        "kind": "tree",
+        "path": "smoke",
+        "sha256": "d02329f7192ff60b362c3678b122fe13f9ca1f51770fe9dfe1202c06927b5643"
+      },
+      "starting_context": {
+        "kind": "file",
+        "path": "agents/context.py",
+        "sha256": "5f0a273ca19fcbf2c90af842525f4bc0389bdf2c3e907d2a60e742f866038f34"
+      },
+      "windows_code": {
+        "kind": "tree",
+        "path": "data/lib",
+        "sha256": "e591eeda27d8c1cbdb1fa0d99e29c6b45f81f89a3c0000c96ccfb0aa8c2239c6"
+      },
+      "windows_spec": {
+        "kind": "file",
+        "path": "data/spec/windows.json",
+        "sha256": "58d8e3b7fab97de7a0eebdfb6f740a8de7309ba799aaaf0a337a312538d3f14a"
+      }
+    },
+    "version": 1
+  },
+  "created_utc": "2026-12-23T10:34:53Z",
+  "test_plan_hash": "15be7db8a50636bb8d31e79ae7bbb3f47845f05259a92a6a2543d3e82fd23f76"
+}
