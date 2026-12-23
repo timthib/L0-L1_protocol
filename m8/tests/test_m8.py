@@ -480,7 +480,7 @@ def test_seed_gate_divides_by_sqrt_s_d1():
 def test_d2_waiver_runs_r8_and_is_never_inferred():
     from m8.feasibility import DEFAULT_END, check_waiver
 
-    assert DEFAULT_END == datetime(2026, 12, 25, 0, 0, tzinfo=CST)  # D-8
+    assert DEFAULT_END == datetime(2026, 12, 25, 18, 0, tzinfo=CST)  # D-10
     assert not decide(INITIAL_S3, start=START_13DEC).ok
     d = decide(INITIAL_S3, start=START_13DEC, waiver="D-2", rq4_extra_frameworks=4)
     assert d.ok and d.r == 8 and "waived as D-2" in d.reason and not d.gates.seed_gate_pass
@@ -512,7 +512,7 @@ def test_render_under_d2_states_the_waiver(tmp_path):
     vals = render.build_values(INITIAL_S3, waiver="D-2", **kw)
     assert vals["R"] == "8" and vals["S"] == "3"
     assert "waived as deviation D-2" in vals["SEED_GATE"] and "not a pass" in vals["SEED_GATE"]
-    assert vals["SD_SEED_OVER_SQRT_S"] == "0.1848" and vals["END_DATE"] == "25 Dec 2026, 00:00 CST"
+    assert vals["SD_SEED_OVER_SQRT_S"] == "0.1848" and vals["END_DATE"] == "25 Dec 2026, 18:00 CST"
     assert vals["L_RQ4"] == str(120 * 3 * 8)
     assert vals["OUTER_I"] == "5" and vals["L_SEARCH"] == "25920" and vals["L1_PER_RUN"] == "360"  # D-4
     assert vals["B_RUN_TOKENS"] == "22420000" and vals["B_RUN_CPU"] == "470160"
