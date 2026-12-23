@@ -105,12 +105,23 @@ def _parse_delimited(text: str, n: int) -> tuple[list[dict], list[dict]]:
         if "<<<END>>>" not in rest:
             rejected.append({"name": name, "reason": "the block has no <<<END>>> (the reply was cut)"})
             continue
+        # G1 (23 Dec): a missing marker used to leave an empty section that was accepted, so a
+        # framework with an empty prompt was stored and then copied. Every marker must be there,
+        # in order, and the prompt must hold text.
+        rest = _config_alias(rest)
+        missing = _missing_marker(rest)
+        if missing:
+            rejected.append({"name": name, "reason": f"the block has no {missing} marker"})
+            continue
         code = _between(rest, "<<<PY>>>", "<<<PROMPTS>>>")
         prompts = _between(rest, "<<<PROMPTS>>>", "<<<CONFIG>>>")
         config_text = _between(rest, "<<<CONFIG>>>", "<<<END>>>")
         config = _config_lines(config_text)
         if not NAME_RE.fullmatch(name):
             rejected.append({"name": name, "reason": "the name must be 1-64 letters, digits, _ or -"})
+            continue
+        if not prompts.strip():
+            rejected.append({"name": name, "reason": EMPTY_PROMPTS_REASON})
             continue
         problem = check_framework_code(code)
         if problem:
@@ -127,6 +138,42 @@ def _parse_delimited(text: str, n: int) -> tuple[list[dict], list[dict]]:
         if len(parsed) == n:
             break
     return parsed, rejected
+
+
+EMPTY_PROMPTS_REASON = "the <<<PROMPTS>>> section is empty; write the text the framework gives its loop"
+MARKERS = ("<<<PY>>>", "<<<PROMPTS>>>", "<<<CONFIG>>>", "<<<END>>>")
+
+
+def _config_alias(rest: str) -> str:
+    """G1 call-2: L0 closed the prompt with the line "config.yaml:" (the label the old history
+    showed) instead of <<<CONFIG>>>. Read that line as the marker when the marker is absent."""
+    if "<<<CONFIG>>>" in rest or "<<<PROMPTS>>>" not in rest:
+        return rest
+    head, _, tail = rest.partition("<<<PROMPTS>>>")
+    lines = tail.split("\n")
+    for i in range(len(lines) - 1, -1, -1):
+        if lines[i].strip() == "config.yaml:":
+            lines[i] = "<<<CONFIG>>>"
+            return head + "<<<PROMPTS>>>" + "\n".join(lines)
+    return rest
+
+
+def _missing_marker(rest: str) -> str | None:
+    """The first marker that is absent or out of order in one block."""
+    at = 0
+    for marker in MARKERS:
+        found = rest.find(marker, at)
+        if found < 0:
+            return marker
+        at = found + len(marker)
+    return None
+
+
+def content_key(item: dict) -> tuple:
+    """What makes two frameworks the same: the three files as they would be written."""
+    config = item.get("config") or {}
+    return (str(item.get("framework_py") or "").strip(), str(item.get("prompts") or "").strip(),
+            tuple(sorted((str(k), str(v)) for k, v in config.items())))
 
 
 def _between(text: str, start: str, end: str) -> str:
@@ -185,6 +232,9 @@ def _parse_json(text: str, n: int) -> tuple[list[dict], list[dict]]:
         if problem:
             rejected.append({"name": name, "reason": problem})
             continue
+        if not prompts.strip():
+            rejected.append({"name": name, "reason": EMPTY_PROMPTS_REASON})
+            continue
         parsed.append(
             {
                 "name": name,
@@ -203,17 +253,20 @@ def history_text(rows: list[dict]) -> str:
     blocks = []
     for row in rows:
         folder = Path(row["path"])
+        # G1 (23 Dec): shown in the same block format L0 must write, so copying the layout of
+        # an earlier framework gives a well-formed block.
         blocks.append(
             "\n".join(
                 [
-                    f"framework: {row['name']}",
                     f"framework_hash: {row['framework_hash']}",
-                    "framework.py:",
+                    f"<<<FRAMEWORK {row['name']}>>>",
+                    "<<<PY>>>",
                     (folder / "framework.py").read_text(encoding="utf-8").rstrip("\n"),
-                    "prompts:",
+                    "<<<PROMPTS>>>",
                     (folder / "prompts.md").read_text(encoding="utf-8").rstrip("\n"),
-                    "config.yaml:",
+                    "<<<CONFIG>>>",
                     (folder / "config.yaml").read_text(encoding="utf-8").rstrip("\n"),
+                    "<<<END>>>",
                 ]
             )
         )

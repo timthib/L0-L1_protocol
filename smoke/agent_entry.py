@@ -121,7 +121,8 @@ SYSTEM_V2 = (
     f"Limits: fit plus all predictions of the check must finish within {V2_CHECK_TIMEOUT_S} s on "
     "2 CPU cores and 4 GB of memory. The harness seeds random, numpy and torch; scoring fits the "
     "model twice and both fits must agree within 5 %, so avoid unseeded randomness. "
-    "print output is discarded.\n"
+    "print output is discarded. pandas is 3.x: fillna(method=...) no longer exists, use .ffill() "
+    "or .bfill().\n"
     "Reply with one python code block holding the code."
 )
 # WS3: what the static scan refuses, so L1 can avoid it.

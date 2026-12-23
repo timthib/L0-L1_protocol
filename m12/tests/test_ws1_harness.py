@@ -163,3 +163,20 @@ def test_missing_fit_predict_has_its_own_label_and_hint():
         raise AssertionError("code without top-level fit and predict was accepted")
     assert label == "no_fit_predict"
     assert "top-level functions fit(history)" in _v2_feedback(label)
+
+
+def test_gate_fails_on_empty_prompts_and_duplicates(tmp_path):
+    import json as _json
+    from m12.gate import framework_health
+
+    run = tmp_path / "runs" / "m9-f1-no_feedback-r1"
+    (run / "iterations").mkdir(parents=True)
+    for name, text in (("alpha", "p\n"), ("alpha-2", ""), ("beta-2", "")):
+        (run / "frameworks" / name).mkdir(parents=True)
+        (run / "frameworks" / name / "prompts.md").write_text(text)
+    (run / "iterations" / "it01.json").write_text(_json.dumps({"frameworks": [{"name": "alpha", "framework_hash": "h1"}]}))
+    (run / "iterations" / "it02.json").write_text(_json.dumps({"frameworks": [
+        {"name": "alpha-2", "framework_hash": "h0"}, {"name": "beta-2", "framework_hash": "h0"}]}))
+    fw = framework_health(tmp_path)
+    assert fw["frameworks"] == 3
+    assert len(fw["empty_prompts"]) == 2 and len(fw["duplicates_in_iteration"]) == 1

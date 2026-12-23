@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from agents.context import starting_context
-from agents.frameworks import parse_frameworks_detailed, write_framework
+from agents.frameworks import content_key, parse_frameworks_detailed, write_framework
 from agents.llm import GatewayClient
 
 # Two framework directories did not fit in 2500 completion tokens.
@@ -87,6 +87,7 @@ def write_iteration(
     One call is left for the final report.
     """
     rows: list[dict] = []
+    keys: dict[tuple, str] = {}  # content of each framework accepted in this iteration
     tokens = 0
     note: str | None = None
     raw_dir = dest.parent / "l0_completions"
@@ -108,6 +109,17 @@ def write_iteration(
         finish = getattr(client, "last_finish_reason", None)
         (raw_dir / f"call-{client.calls}.txt").write_text(content, encoding="utf-8")
         parsed, rejected = parse_frameworks_detailed(content, need)
+        unique = []
+        for item in parsed:
+            same = keys.get(content_key(item))
+            if same is not None:
+                # G1 (23 Dec): n frameworks per iteration means n different ones.
+                rejected.append({"name": item["name"],
+                                 "reason": f"it is identical to {same}; write a different framework"})
+                continue
+            keys[content_key(item)] = item["name"]
+            unique.append(item)
+        parsed = unique
         (raw_dir / f"call-{client.calls}.meta.json").write_text(
             json.dumps({"finish_reason": finish, "tokens": int(used), "need": need,
                         "accepted": [item["name"] for item in parsed], "rejected": rejected}, sort_keys=True),

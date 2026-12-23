@@ -223,6 +223,7 @@ class Report:
     errors: dict
     score_timeouts: dict
     tokens: dict
+    frameworks: dict | None = None
     checks: list[Check] = field(default_factory=list)
     verdict: str = "incomplete"
 
@@ -230,6 +231,32 @@ class Report:
         out = asdict(self)
         out["checks"] = [asdict(c) for c in self.checks]
         return out
+
+
+def framework_health(root: Path) -> dict:
+    """Every framework L0 wrote, read from runs/*/iterations/it*.json and the framework folders."""
+    out = {"frameworks": 0, "empty_prompts": [], "duplicates_in_iteration": [], "copies_of_earlier": 0}
+    for run in sorted(root.glob("runs/*")):
+        seen: set[str] = set()
+        for it in sorted(run.glob("iterations/it[0-9][0-9].json")):
+            try:
+                rows = json.loads(it.read_text(encoding="utf-8")).get("frameworks") or []
+            except (OSError, ValueError):
+                continue
+            hashes: list[str] = []
+            for row in rows:
+                out["frameworks"] += 1
+                name, digest = str(row.get("name")), str(row.get("framework_hash"))
+                prompts = run / "frameworks" / name / "prompts.md"
+                if not prompts.exists() or not prompts.read_text(encoding="utf-8").strip():
+                    out["empty_prompts"].append(f"{run.name}/{name}")
+                if digest in hashes:
+                    out["duplicates_in_iteration"].append(f"{run.name}/{it.stem}/{name}")
+                elif digest in seen:
+                    out["copies_of_earlier"] += 1
+                hashes.append(digest)
+            seen.update(hashes)
+    return out
 
 
 def build_report(root: Path, thr: Thresholds, *, canary: dict | None = None,
@@ -286,6 +313,17 @@ def build_report(root: Path, thr: Thresholds, *, canary: dict | None = None,
         checks.append(Check(f"valid_rate:{task}", "pass" if ok else "fail",
                             f"{row['valid']}/{row['n']} = {row['rate']:.1%} ({kind}, floor {floor:.0%})",
                             row["rate"]))
+
+    # 1b. frameworks (G1, 23 Dec): no empty prompt, and n different frameworks per iteration
+    fw = framework_health(Path(root)) if records is None else None
+    if fw is not None:
+        report.frameworks = fw
+        bad = fw["empty_prompts"] + fw["duplicates_in_iteration"]
+        checks.append(Check("frameworks", "pass" if fw["frameworks"] and not bad else
+                            ("missing" if not fw["frameworks"] else "fail"),
+                            f"{fw['frameworks']} frameworks; empty prompts {len(fw['empty_prompts'])}, "
+                            f"duplicates inside an iteration {len(fw['duplicates_in_iteration'])}, "
+                            f"copies of an earlier iteration {fw['copies_of_earlier']} (reported only)"))
 
     # 2. ScoreTimeout share
     share = report.score_timeouts["share"]
