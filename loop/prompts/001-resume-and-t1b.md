@@ -8,9 +8,9 @@ The server has no curl or rsync in a non-login shell. Use $P for checks.
 **A. Guard and status (read-only)**
 1. `mkdir $R/m12/loop/001.started` (if it exists: run only A2 and post "001 already started").
 2. `cd $R/repo && git rev-parse HEAD && git status --porcelain` (must be cc999c2..., nothing), `$P $R/m12/loop/status.py`,
-   `pgrep -af "experiment.runner|monitor.validity|auto.sh|resume"`, `tail -n 3 $R/m12/spend_watch.log`, `$P -I $R/m12/loop/api.py`.
+   `pgrep -af "experiment.runner|monitor.validity|auto.sh|resume|relaunch"`, `tail -n 3 $R/m12/spend_watch.log`, `$P -I $R/m12/loop/api.py`.
 
-**B. Old helpers.** If `/dev/shm/auto.sh` or a `resume*.sh` loop is running, kill only those bash loops and their sleep (never the runner).
+**B. Old helpers.** If `/dev/shm/auto.sh`, `$R/m12/relaunch.sh` (R2) or a `resume*.sh` loop is running, kill only those bash loops and their sleep, so nothing else relaunches the runner (never kill the runner here). If one of them already relaunched it, say so and give its start time.
 
 **C. Fold 3 is dropped (D-7, D-10).** The cut-off was 25 Dec 06:00 CST (24 Dec 23:00 Paris).
 If `$M/fold_3.done` does not exist (expected), add to SERVER_LOG: "fold 3 dropped under D-7/D-10 at the 25 Dec 06:00 CST cut-off".
