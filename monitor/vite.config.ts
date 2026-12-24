@@ -3,7 +3,7 @@ import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
-const DATA_FILES = ["live.json", "results.json"] as const;
+const DATA_FILES = ["live.json", "results.json", "search.json"] as const;
 const EMPTY_SAMPLE = "\0empty-sample-fixture";
 
 function monitorData(): Plugin {

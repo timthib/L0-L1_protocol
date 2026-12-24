@@ -19,6 +19,10 @@ export function loadLive(): Promise<unknown | null> {
   return loadJson("/data/live.json");
 }
 
+export function loadSearch(): Promise<unknown | null> {
+  return loadJson("/data/search.json");
+}
+
 export function loadResults(): Promise<unknown | null> {
   return loadJson("/data/results.json");
 }
