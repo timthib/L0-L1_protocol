@@ -3,6 +3,7 @@ import { ExplainerPage } from "./pages/ExplainerPage";
 import { LivePage } from "./pages/LivePage";
 import { PlanPage } from "./pages/PlanPage";
 import { ResultsPage } from "./pages/ResultsPage";
+import { SearchPage } from "./pages/SearchPage";
 
 export function App() {
   return (
@@ -17,6 +18,7 @@ export function App() {
             Explainer
           </NavLink>
           <NavLink to="/plan">Test plan</NavLink>
+          <NavLink to="/search">Search</NavLink>
           <NavLink to="/live">Live run</NavLink>
           <NavLink to="/results">Results</NavLink>
         </nav>
@@ -25,6 +27,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<ExplainerPage />} />
           <Route path="/plan" element={<PlanPage />} />
+          <Route path="/search" element={<SearchPage />} />
           <Route path="/live" element={<LivePage />} />
           <Route path="/results" element={<ResultsPage />} />
         </Routes>

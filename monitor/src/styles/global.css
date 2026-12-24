@@ -1421,3 +1421,163 @@ pre {
     overflow-wrap: anywhere;
   }
 }
+
+/* Search page */
+.search-totals {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.7rem;
+  margin-bottom: 0.5rem;
+}
+
+.search-totals dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 1rem;
+  font-size: 0.88rem;
+}
+
+.search-totals dt {
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.search-totals dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.search-totals .hash,
+.plan-source .hash {
+  overflow-wrap: anywhere;
+}
+
+.search-runs h2,
+.search-detail h2 {
+  font-size: 1rem;
+  margin: 0.6rem 0 0.25rem;
+}
+
+.runs-table,
+.iter-table {
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  background: var(--panel-2);
+  margin: 0.35rem 0 0.6rem;
+}
+
+.runs-table caption {
+  text-align: left;
+  font-weight: 650;
+  padding: 0.2rem 0;
+}
+
+.runs-table th,
+.runs-table td,
+.iter-table th,
+.iter-table td {
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.4rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.iter-table td:nth-child(n + 3) {
+  font-variant-numeric: tabular-nums;
+}
+
+.run-cell {
+  padding: 0 !important;
+  min-width: 7.5rem;
+}
+
+.run-cell button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.82rem;
+}
+
+.run-cell button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #f6f3ec;
+}
+
+.run-state {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.run-cell[data-state="done"] .run-state {
+  color: var(--finished);
+}
+
+.run-cell[data-state^="failed"] .run-state,
+.run-cell[data-state="blocked"] .run-state,
+.run-cell[data-state="aborted"] .run-state {
+  color: var(--failed);
+}
+
+.run-cell[data-state="running"] .run-state {
+  color: var(--running);
+}
+
+.run-cell button[aria-pressed="true"] .run-state {
+  color: inherit;
+}
+
+.run-sub,
+.fw-hash {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.iter-table tr[data-elected] td {
+  background: #dcebe0;
+}
+
+.iter-table .mark {
+  font-size: 0.74rem;
+}
+
+.caption.flag {
+  color: var(--failed);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .search-totals dl {
+    grid-template-columns: 1fr;
+  }
+
+  .run-cell {
+    min-width: 6.2rem;
+  }
+}
+
+.runs-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.runs-table th:first-child {
+  width: 2.6rem;
+}
+
+.detail-anchor {
+  scroll-margin-top: 3.5rem;
+}
+
+.iter-table {
+  width: 100%;
+  max-width: 62rem;
+}

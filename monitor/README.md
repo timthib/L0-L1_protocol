@@ -27,6 +27,7 @@ npm run preview
 | --- | --- | --- |
 | `monitor/data/live.json` | During the search, written by `monitor/reader` on a laptop | The live board is drawn. Every node is not started |
 | `monitor/data/results.json` | After the test phase, written by the hashed analysis program | Each frame says the figure is waiting for the sealed batch |
+| `monitor/data/search.json` (committed, not gitignored) | After a search, written by `reader/export_m9.py` | The search page says "Not published yet" |
 
 Neither file is in the first git deploy. Do not commit them. The reader refuses to publish while either path is staged, and it never writes `results.json`.
 
@@ -68,6 +69,25 @@ python3 monitor/scripts/sync_plan.py --ref test-plan-v1 \
 ```
 
 With `--lock`, the script refuses unless the copy's SHA-256 equals the plan hash recorded in the lock (`body.plan.sha256`, the same hash `m8/hash_plan.py` takes), and it records `TEST_PLAN_HASH`. The page then drops the draft banner and shows that hash.
+
+## Search page and the M9 exporter
+
+`/search` reads `/data/search.json`. Without it the page says "Not published yet". That file is search data on T_train and T_eval only: per run the state, times, the frameworks of each outer iteration with J_sel on T_train and T_eval, the hand-over and the elected framework; counts, tokens and failures; the plan and launch hashes and the model id. It holds no D0 score and no T_test record. Unlike `live.json` and `results.json` it may be committed, once reviewed.
+
+`monitor/reader/export_m9.py` writes it (standard library only):
+
+```bash
+python3 monitor/reader/export_m9.py --root <run root> --out /tmp/search.json
+```
+
+It refuses, and writes nothing, when the root holds a path named like `d0`, `m11`, `T_test` or `testphase`, or an L1 bank other than T_train and T_eval, and when `--out` is inside this repository. It emits the root's base name, never its full path. It counts the L1 files of every run and flags each run whose count is not 360 or differs from what its own records call for, listing up to 20 missing or unexpected files.
+
+Steps for the server agent:
+
+1. On the server, in a checkout of `main` that is not the launch-locked `$ROOT/repo` (for example `git worktree add $ROOT/wt-export origin/main`), run the exporter on the run root with `--out /tmp/search.json`.
+2. Copy `/tmp/search.json` to Tim's machine.
+3. There, from `main`, on a new branch `grok/search-export`: put it at `monitor/data/search.json`, commit only that file, push.
+4. The site session reviews the file (no D0, no T_test, no test-phase content, no server path) and merges it into the site branch or a follow-up PR.
 
 ## Vercel
 
