@@ -44,7 +44,7 @@ tmux new-window -d -t m9c -n resume "cd $R/repo && export PYTHONPATH=. TEST_PLAN
    Also post status.py. If MISSING or CHANGED is above 0, stop the runner (one `kill -INT`) and STOP.
 - If api.py is not 200: post "WAITING FOR ALIBABA", retry api.py every 15 min, and resume (F) when it prints 200.
 
-**G. T1b, in parallel with F (no sealed data).** Run the T1b prompt in /mnt/project-files/runbook (copy below), steps 2-6:
+**G. T1b, in parallel with F (no sealed data).** T1b steps 2-6:
 In every shell: `cd $R/repo && umask 077 && export PYTHONPATH=. OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2`
 `TP="--root $R/m11c --search-root $M"; PLAN="--plan m8/test_plan.v3.md --plan-lock m8/test_plan.v3.lock.json"`
 - G2 fast tests: `timeout 900 nice -n 10 $P -m pytest -q -p faulthandler -o faulthandler_timeout=300 testphase -k "not rehearse_teval and not rehearse_synthetic_end_to_end and not run_fold_list_and_done and not section_10_list and not d0_batch_refuses_until and not d0_batch_fallback and not d0_batch_cli_refuses_before" 2>&1 | tail -60`
