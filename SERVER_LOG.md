@@ -359,3 +359,49 @@ S1 can be run. T1 continues without waiting. No sudo. Runner and tmux m9c not to
 - Work continues past the planned end (25 Dec 2026, 18:00 CST, D-10). Deviation D-12 is drafted and awaits Tim's approval.
 - 25 Dec 18:42 CST, Grok: 011 live affinity cap. G3 pid 3879145 left running. taskset -acp 96-103 exit 0. Affinity became 96,98-100,103. First 2 min window files_per_min=0, synthetic files 6855. Timeout counts: launch log 3, score logs 0. Lock absent. D0 not started.
 - 25 Dec 18:52 CST, Grok: SSH timed out during banner exchange. Second 011 window not measured. G3 not touched. Fold 3 not relaunched. D-13 not logged. D0 not started.
+- 25 Dec 19:01 CST (12:01 Paris), Grok: loop 013. SSH to nics succeeded on the first attempt. HEAD cc999c2e498ac0c71fbfda4fb704e03c830e63be, porcelain empty. s013_g3_chain.sh and s012_fold3.sh were not running; 013.started and 012.started were absent; tmux windows g3c and fold3 were absent. Server git fetch of claude/project-thread-ew1bee succeeded, FETCH_HEAD db19b525f43e3392086e1fef9dcc850fb5773e1f. D-13.md written to $R/m12/loop/D-13.md. Started detached s013_g3_chain.sh 3879145 (pid 3880089) and s012_fold3.sh (pid 3880140). 013.started and 012.started exist; tmux window g3c exists. tail -40 failed on that connection with "tail: option used in invalid context -- 4". Server checkout left at cc999c2 with empty porcelain. No sudo. Nothing deleted. D0 not started. G7 not run. GitHub PR 43 comment failed: HTTP 403 Resource not accessible by integration.
+- 25 Dec 19:01 CST, Grok: what I have read in this study: search progress counts, token spend, validity rates per task, and pass/fail of G1, G1b, G3 and G4, from SERVER_LOG.md, D-13.md, and earlier PR 43 comments. I never printed a score value. No D0 value was read or printed.
+- D-13 sha256 7c111aef35468b870555a634f6c2314847dd3d1ec0c70bc2bbe5d687ac5cef46
+
+```
+# D-13: fold 3 reinstated after its D-10 cut-off; end date moved (replaces draft D-12)
+
+Status: decided by Timothee Thibault on 25 Dec 2026, 11:42 Paris (10:42 UTC), before any test-phase output existed.
+This file is committed before fold 3 is relaunched; the commit time on GitHub is the timestamp.
+
+## What the plan said
+Plan v3 (TEST_PLAN_HASH 705fe16d…) with D-7 and D-10: fold 3 is dropped if its search is not finished by the
+fold-3 cut-off (25 Dec 06:00 CST); the study then runs on folds 1 and 2. D0 is scored once, in one batch.
+
+## What happened
+Fold 3's search could not run to the cut-off for reasons outside the study:
+- 24 Dec ~06:00-11:40 Paris: server disk full (ENOSPC), runner restart needed;
+- 24 Dec 11:56 Paris to 25 Dec ~07:30 Paris: the LLM API refused every call (HTTP 400, overdue account);
+- 24-25 Dec: the SSH jump host was down for hours.
+At the cut-off about 525 of fold 3's ~8,640 T_train L1 runs were saved. Fold 3 was fenced (no reads) while folds 1 and
+2 finished; its saved files were never changed (proof MISSING 0 CHANGED 0 on every resume).
+
+## What had been seen when this was decided
+- No T_test data and no D0 data had been loaded or seen by anyone: the test-phase lock was not yet written, so no
+  test-phase run could start, and no fold had a test output.
+- Seen: search progress counts, token spend, validity rates per task (the pre-registered G2 watch), and pass/fail of
+  the two rehearsals (T_eval with D1_score standing in for D0; synthetic data). These are search-phase or synthetic
+  data, available to the search by design. [Grok to confirm on the server log what it read; see loop 012 step 1.]
+- Fold 3 had no freeze and no elected frameworks.
+
+## The change
+1. Fold 3 is reinstated: its search resumes from its saved files (same code cc999c2, same plan, same command),
+   then it is frozen and tested exactly as folds 1 and 2. D0 runs once, on folds 1-3.
+2. End date (replaces D-10's 25 Dec 18:00 CST and draft D-12's 25 Dec 17:00 Paris): **26 Dec 2026, 03:00 Paris
+   (10:00 CST)** for the D0 batch to start.
+3. If server access ends, or fold 3 cannot finish its search and test by that time, nothing is cut inside a fold:
+   fold 3 is dropped as a whole and D0 runs on folds 1 and 2 (the plan's own D-7 fallback), provided D0 has not run.
+   The choice of fold set is made before any D0 value exists and never after.
+4. Unchanged: thresholds, gates, stop rules (G3 validity alert, 1.32 B token cap, proof checks), budget cap $450.
+5. Operational, no effect on results: LightGBM threads capped (affinity for the synthetic rehearsal,
+   LOKY_MAX_CPU_COUNT=4 for runs and D0). Predictions were identical for 1, 2, 4 and 8 threads in an off-server test.
+
+## Why it does not bias the comparison
+The decision depends only on outages and on wanting the pre-planned 3-fold power (85 % vs 71 % at the design effect),
+not on any test or D0 result, none of which existed.
+```
