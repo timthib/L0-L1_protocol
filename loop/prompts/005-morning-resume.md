@@ -7,29 +7,42 @@ The repository is PUBLIC: never push data, records or archives to GitHub.
 
 **No D0 today.** 002 step 4 does not run, whatever the state. The sealed data stays closed.
 
-Run these steps in this order:
+**Speed first (Tim, 25 Dec 07:29 Paris): finish as fast as possible.** Overlap everything below that can overlap.
+Do not wait on an scp, a report or a push before the next step. Steps 2b, 6 and 7 run in parallel with the search.
 
-1. **No second kill.** Check that no runner is up: `pgrep -af experiment.runner` must print nothing. If one is up, STOP and post.
-2. **Copy A, before the fence** (tar cannot read the fold-3 folders once they are chmod 000):
-   `cd $R && mkdir -p -m 700 export && tar czf - m9c-runs m12 m9c-runs.launch.log | split -b 400M - export/A_m9c.tgz.part_ && sha256sum export/A_m9c.tgz.part_*`
-   tar must exit 0. Post the part names, sizes and sha256 (no contents). scp the parts off the server as in 004 step 4.
-   Start the scp in the background and go on: it must not hold up step 5.
-3. **Fence fold 3**, exactly as 001 D (record the modes first, then chmod 000).
+1. **No second kill.** `pgrep -af experiment.runner` must print nothing. If a runner is up, STOP and post.
+2. **Copy A, split so the resume is not held up.**
+   a. First the fold-3 folders only (they are unreadable once fenced; this takes a minute or two):
+      `cd $R && mkdir -p -m 700 export && tar czf export/A3_fold3.tgz m9c-runs/runs/m9-f3-* && sha256sum export/A3_fold3.tgz`
+   b. Right after step 5 starts the runner, in its own tmux window and under `nice -n 10`, the rest:
+      `cd $R && tar czf - --exclude='m9c-runs/runs/m9-f3-*' m9c-runs m12 m9c-runs.launch.log | split -b 400M - export/A_m9c.tgz.part_ && sha256sum export/A_m9c.tgz.part_*`
+      The runner writes atomically, so a file that changes during the tar is caught by copy B or C. "file changed as we
+      read it" warnings are fine; any other tar error: post it and run 2b once more.
+   Post the names, sizes and sha256 (no contents), then scp them off in the background as in 004 step 4.
+3. **Fence fold 3**, exactly as 001 D, right after 2a.
 4. **api.py** must print 200. If not, post "WAITING FOR ALIBABA" and retry every 15 min.
-5. **Resume, as 001 F**: proof snapshot AFTER the fence, relaunch in tmux window m9c:resume with the same command,
-   restart the validity and spend watches if they are down, then the proof 15 min later (MISSING 0, CHANGED 0).
-   The gate log from 06:22 CST is under 24 h old, so no new gate is needed for this launch.
-   Expected on relaunch: runs that are `aborted`, `failed_infra` or `planned` in fold 1 and fold 2 are started again and
-   resume from their saved files. Every fold-3 run turns `failed` at once with PermissionError and spends nothing; that is
-   expected, not a failure to report. Fold-3 independent runs end `blocked`.
-6. **T1b in parallel** (001 G2 to G7; G7 is the gate handover from 004 step 1, after the lock).
-7. **002 step 1** for each fold whose `fold_F.done` appears (F = 1, then 2; never 3), with W=8, S=16 while the runner is up.
-   002 steps 2 and 3 stay in force.
-8. **Copy B at 17:15 CST (10:15 Paris) at the latest**, as in 004 step 4. Then scp it.
-9. **Stop at 17:30 CST (10:30 Paris)** if the runner is still up: ONE `kill -INT` to its python pid. Also one Ctrl-C in each
-   test-phase window (tp1, tp2). Wait up to 15 min. If the runner is still up at 17:45 CST, a second `kill -INT`
-   (it then exits at once; only in-flight L1 work is lost, every saved file stays). Then restore fold 3's modes (002 step 2).
-10. **Copy C right after the stop, before 17:55 CST**: the same as Copy B, but with `-newer` set from the first B part
+5. **Resume, as 001 F**: proof snapshot (after the fence), relaunch in tmux window m9c:resume with the same command,
+   restart the validity and spend watches if they are down. The gate log from 06:22 CST is under 24 h old, so no new
+   gate is needed for this launch. Proof 15 min later: MISSING 0, CHANGED 0 (this check stays).
+   On relaunch, fold 1 and fold 2 runs that are `aborted`, `failed_infra` or `planned` start again and resume from their
+   saved files. Every fold-3 run turns `failed` at once with PermissionError and spends nothing; that is expected.
+   Fold-3 independent runs end `blocked`.
+6. **T1b now, in parallel** (001 G2 to G6): G2, then G3 and G4 at the same time, then the lock (G5).
+   G7 (the gate handover after the lock, 004 step 1) runs in parallel with step 7 and does not hold it up: m11c, which
+   holds the lock, is already read-denied in the 06:22 gate. G7 must pass before any D0, which stays closed today.
+7. **Test each fold as soon as it is done** (002 step 1; F = 1, then 2; never 3). Trigger: `fold_F.done` and the lock.
+   While the search runner is up, use W=16 and S=16 (not 8/16). Once the runner has exited, W=35/S=49 for one fold,
+   or 17/24 and 18/25 for two. The 2 % non-200 rule in 002 step 1 stays: if it trips, halve W and post it.
+   002 steps 2 and 3 (validity alert, 1.32 B token stop, proof) stay in force.
+8. **Copy B at 17:15 CST (10:15 Paris) at the latest**, as in 004 step 4, under `nice -n 10`. Then scp it.
+9. **At 17:30 CST (10:30 Paris), check for an extension first.**
+   - **Extended:** if loop/prompts has a file 006-extended.md, or Tim has told you directly that access goes past
+     18:00 CST, do NOT stop anything. Make copy C (step 10) at 17:45 CST without stopping, and keep following 002
+     (folds, test runs) until the new end time.
+   - **Not extended (the default):** ONE `kill -INT` to the runner's python pid, and one Ctrl-C in each test-phase window
+     (tp1, tp2). Wait up to 15 min. If the runner is still up at 17:45 CST, a second `kill -INT` (it exits at once; only
+     in-flight L1 work is lost, every saved file stays). Then restore fold 3's modes (002 step 2).
+10. **Copy C before 17:55 CST**: the same as copy B, but with `-newer` set from the first B part
     (`touch -d "$(stat -c %y $R/export/B_final.tgz.part_aa)" /dev/shm/B.ref`) and the output `export/C_final.tgz.part_`.
     Post names, sizes, sha256, and scp it. Post status.py and `$P -m testphase status $TP` as the last report.
 
