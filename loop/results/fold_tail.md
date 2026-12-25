@@ -151,3 +151,132 @@ redrawn.py sha256 ea209d7e9eecee6a9e0a7c59f8d01b128f3bb6d50d9185f23400beceffdb86
 One SSH attempt at 20:09:00 Paris. Connection failed: timed out during banner exchange. SSH exit 255. Ended 20:09:20 Paris.
 Stopped with no retry. fold_tail.py not run. No fold_tail output.
 Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
+
+## Run 20:19 Paris
+Local fetch of claude/project-thread-ew1bee: 4d2f6af2c6ed5f5c1a78e0babbb4ed64453f6ee6. Highest prompt 017. No prompt above 017.
+fold_tail.py sha256 c29e2db85c32d65eea12fb339bf77454947c49a6d98dec3e8c156da6ae4bb332. Hash matched.
+One SSH attempt at 20:19:50 Paris. Succeeded. SSH exit 0 at 20:20:14 Paris.
+No git fetch on the server. Nothing written on the server. Status reads ran first. Archive streamed after extra reads.
+FOLD=1 full output:
+```
+fold 1: live testphase run pids [3493439]
+pid 3493439: 5 threads; wchan counts {'do_poll.constprop.0': 2, 'futex_wait_queue_me': 3}
+pid 3493439: 3 live descendant processes
+   pid 5139 age 0.2 min scope - module testphase.scorer
+   pid 5141 age 0.2 min scope - module testphase.scorer
+   pid 6104 age 0.0 min scope - module nvidia-smi
+fold 1: 1458 unit docs
+fold 1: 12 work dirs without a unit doc, 12 untouched for over 10 min
+   m9-f1-l0-r5-delta-RIVM-s1503: newest file 94.6 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-l0-r2-gamma_lightgbm-RIVM-s1201: newest file 94.4 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-independent-r5-beta-3-RIVM-s1502: newest file 94.4 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-no_feedback-r1-gamma-5-RIVM-s1102: newest file 94.3 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-no_feedback-r1-gamma-5-ENERGINET-s1103: newest file 94.2 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-l0-r3-alpha-ARXIV-s1301: newest file 94.0 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-l0-r7-gamma-2-FLUNET-s1702: newest file 67.3 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-l0-r7-gamma-2-IRCEL-s1702: newest file 67.1 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-l0-r7-gamma-2-RIVM-s1702: newest file 63.9 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-l0-r7-gamma-2-GIOS-s1703: newest file 57.3 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-l0-r8-beta-IRCEL-s1803: newest file 37.4 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f1-independent-r8-robust_ensemble-XVPCA-s1802: newest file 16.4 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+me: uid 1455
+py-spy not installed or no run pid
+loadavg ['86.28', '77.14', '71.73']
+```
+FOLD=3 full output:
+```
+fold 3: live testphase run pids [4145077]
+pid 4145077: 61 threads; wchan counts {'do_poll.constprop.0': 28, 'futex_wait_queue_me': 33}
+pid 4145077: 64 live descendant processes
+   pid 427 age 1.1 min scope - module smoke.agent_entry
+   pid 443 age 1.1 min scope - module smoke.agent_entry
+   pid 840 age 1.0 min scope - module testphase.scorer
+   pid 853 age 1.0 min scope - module testphase.scorer
+   pid 1329 age 0.9 min scope - module smoke.agent_entry
+   pid 1333 age 0.9 min scope - module smoke.agent_entry
+   pid 1732 age 0.8 min scope - module smoke.agent_entry
+   pid 1735 age 0.8 min scope - module smoke.agent_entry
+   pid 2663 age 0.6 min scope - module agents.modelproc
+   pid 2673 age 0.6 min scope - module smoke.agent_entry
+   pid 2676 age 0.6 min scope - module smoke.agent_entry
+   pid 3358 age 0.5 min scope - module smoke.agent_entry
+   pid 3361 age 0.5 min scope - module smoke.agent_entry
+   pid 3710 age 0.4 min scope - module smoke.agent_entry
+   pid 3715 age 0.4 min scope - module smoke.agent_entry
+   pid 3725 age 0.4 min scope - module smoke.agent_entry
+   pid 3731 age 0.4 min scope - module smoke.agent_entry
+   pid 4198 age 0.4 min scope - module agents.modelproc
+   pid 4347 age 0.3 min scope - module agents.modelproc
+   pid 4452 age 0.3 min scope - module smoke.agent_entry
+   pid 4459 age 0.3 min scope - module smoke.agent_entry
+   pid 4463 age 0.3 min scope - module smoke.agent_entry
+   pid 4464 age 0.3 min scope - module smoke.agent_entry
+   pid 4612 age 0.3 min scope - module smoke.agent_entry
+   pid 4617 age 0.3 min scope - module smoke.agent_entry
+   pid 4680 age 0.3 min scope - module agents.modelproc
+   pid 4770 age 0.3 min scope - module testphase.scorer
+   pid 4773 age 0.3 min scope - module testphase.scorer
+   pid 4852 age 0.2 min scope - module agents.modelproc
+   pid 5053 age 0.2 min scope - module testphase.scorer
+   pid 5061 age 0.2 min scope - module testphase.scorer
+   pid 5134 age 0.2 min scope - module agents.modelproc
+   pid 5156 age 0.2 min scope - module testphase.scorer
+   pid 5218 age 0.2 min scope - module agents.modelproc
+   pid 5237 age 0.2 min scope - module testphase.scorer
+   pid 5239 age 0.2 min scope - module smoke.agent_entry
+   pid 5247 age 0.2 min scope - module smoke.agent_entry
+   pid 5337 age 0.2 min scope - module testphase.scorer
+   pid 5339 age 0.2 min scope - module testphase.scorer
+   pid 5510 age 0.1 min scope - module testphase.scorer
+   pid 5514 age 0.1 min scope - module testphase.scorer
+   pid 5664 age 0.1 min scope - module smoke.agent_entry
+   pid 5683 age 0.1 min scope - module smoke.agent_entry
+   pid 5936 age 0.0 min scope - module agents.modelproc
+   pid 6003 age 0.0 min scope - module agents.modelproc
+   pid 6004 age 0.0 min scope - module agents.modelproc
+   pid 6083 age 0.0 min scope - module sudo
+   pid 6084 age 0.0 min scope - module sudo
+   pid 6087 age 0.0 min scope - module testphase.scorer
+   pid 6089 age 0.0 min scope - module ?
+   pid 6095 age 0.0 min scope - module sudo
+   pid 6096 age 0.0 min scope - module agents.modelproc
+   pid 6101 age 0.0 min scope - module agents.modelproc
+   pid 6198 age 0.0 min scope - module agents.modelproc
+   pid 4185347 age 2.7 min scope - module smoke.agent_entry
+   pid 4185351 age 2.7 min scope - module smoke.agent_entry
+   pid 4190177 age 1.8 min scope - module smoke.agent_entry
+   pid 4190183 age 1.8 min scope - module smoke.agent_entry
+   pid 4191870 age 1.5 min scope - module smoke.agent_entry
+   pid 4191892 age 1.5 min scope - module smoke.agent_entry
+   pid 4192017 age 1.5 min scope - module smoke.agent_entry
+   pid 4192020 age 1.5 min scope - module smoke.agent_entry
+   pid 4193541 age 1.2 min scope - module smoke.agent_entry
+   pid 4193544 age 1.2 min scope - module smoke.agent_entry
+fold 3: 739 unit docs
+fold 3: 22 work dirs without a unit doc, 0 untouched for over 10 min
+   m9-f3-no_feedback-r1-gamma-2-IRCEL-s3103: newest file 3.0 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f3-no_feedback-r1-gamma-2-RIVM-s3103: newest file 2.9 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f3-no_feedback-r1-gamma-2-GIOS-s3103: newest file 2.7 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f3-no_feedback-r1-gamma-2-RIVM-s3101: newest file 2.7 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f3-no_feedback-r1-gamma-2-IRCEL-s3102: newest file 2.6 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f3-independent-r4-daily_robust_arima-STACKEX-s3402: newest file 0.7 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f3-independent-r4-daily_robust_arima-FLUNET-s3401: newest file 0.4 min ago, 0 files
+   m9-f3-independent-r4-daily_robust_arima-FLUNET-s3402: newest file 0.4 min ago, 0 files
+   m9-f3-independent-r4-daily_robust_arima-MUENCHEN_RAD-s3401: newest file 0.3 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f3-independent-r4-daily_robust_arima-FLUNET-s3403: newest file 0.3 min ago, 0 files
+   m9-f3-independent-r4-daily_robust_arima-XVPCA-s3403: newest file 0.2 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+   m9-f3-independent-r4-daily_robust_arima-STACKEX-s3403: newest file 0.2 min ago, 1 files; progress.json uid 999 mode 0o660 readable_by_me False
+me: uid 1455
+py-spy not installed or no run pid
+loadavg ['86.28', '77.14', '71.73']
+```
+FOLD=2 full output:
+```
+fold 2: live testphase run pids none
+fold 2: 1395 unit docs
+fold 2: 0 work dirs without a unit doc, 0 untouched for over 10 min
+me: uid 1455
+py-spy not installed or no run pid
+loadavg ['86.28', '77.14', '71.73']
+```
+Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
