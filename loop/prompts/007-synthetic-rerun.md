@@ -5,6 +5,11 @@ which run one scoring job at a time. Under `nice -n 10`, beside a search that ho
 90 min limit. G4 (teval) passed and stays valid: do not rerun it.
 
 Same shell setup as 001 G. Guard: `mkdir $R/m12/loop/007.G3`.
+0. **First, in another window (read-only, about a minute; start G3 in step 1 at the same time, do not wait):**
+   copy loop/bin/docs_audit.py to $R/m12/loop/, then
+   `$P -I $R/m12/loop/docs_audit.py $M "2026-12-25 14:34" | tee $R/m12/loop/docs_audit_1.txt`
+   Post the whole output (run ids and counts only) and the last line of the spend watch. REPEAT_SUSPECT must be 0.
+   If it is above 0, post it and keep everything running; Claude decides the next step.
 1. Run G3 again with the same wrapper and the same arguments, with three changes only:
    no `nice`, `timeout 14400` instead of 5400, and `OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1`
    for this window only (synthetic data; the thread count is not part of the lock and the real test runs keep 2).
