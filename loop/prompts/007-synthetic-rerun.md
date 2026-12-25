@@ -25,3 +25,8 @@ Same shell setup as 001 G. Guard: `mkdir $R/m12/loop/007.G3`.
 4. If it prints "status": "fail", post the whole report and STOP G.
 
 Meanwhile keep everything else in 005 and 006 going (search, freezes, copies). D0 stays closed.
+
+**007 update (25 Dec 17:15 CST): restart G3 now with 1 thread.** At 17:11 CST no new rehearsal file had appeared for 11 min
+and the top frame was LightGBM `update`: that is the 8-thread OpenMP pool spinning against a loaded machine. One Ctrl-C (or
+`kill -TERM` on its python) in the G3 window, then start step 1 again exactly, with
+`OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1` and no nice. Then follow step 2 and step 3.
