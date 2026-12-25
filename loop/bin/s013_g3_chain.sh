@@ -16,7 +16,7 @@ if [ -n "$OLD" ] && ps -o args= -p "$OLD" | grep -q rehearse-synthetic; then
 fi
 tmux new-window -d -t m9c -n g3c "cd $R/repo && $ENV LOKY_MAX_CPU_COUNT=2 timeout 7200 $P -m testphase rehearse-synthetic $TP --r 1 --s 1 --outer-i 2 --parallel 4 2>&1 | tee $R/m11c/g3c.log; exec bash"
 sleep 60
-PID=$(pgrep -f "testphase rehearse-synthetic" | head -1); log "G3 pid=$PID"
+PID=$(pgrep -f "^$P -m testphase rehearse-synthetic" | head -1); log "G3 pid=$PID args=$(ps -o args= -p $PID | cut -c1-80)"
 tr '\0' '\n' < /proc/$PID/environ | grep -E 'LOKY|OMP_NUM'; ps -o nlwp,pcpu -p $PID
 c0=$(find $R/m11c/rehearsal/synthetic -type f | wc -l); sleep 120; c1=$(find $R/m11c/rehearsal/synthetic -type f | wc -l)
 log "G3 files_per_min=$(( (c1-c0)/2 ))"
@@ -24,7 +24,7 @@ log "G3 files_per_min=$(( (c1-c0)/2 ))"
 # wait for G3 to finish (max 2 h)
 for i in $(seq 1 240); do
   grep -qE 'rehearse-synthetic: (pass|fail)|"status": "(pass|fail)"' $R/m11c/g3c.log && break
-  pgrep -f "testphase rehearse-synthetic" >/dev/null || break
+  pgrep -f "^$P -m testphase rehearse-synthetic" >/dev/null || break
   sleep 30
 done
 tail -5 $R/m11c/g3c.log
@@ -41,7 +41,7 @@ log "LOCK written sha256=$(sha256sum $R/m11c/testphase.lock.json | cut -c1-64)"
 # fold 1 and 2 test runs (freezes exist; verify first). Small W while the search runner is up.
 for F in 1 2; do
   $ENV $P -m testphase status $TP 2>&1 | tail -15
-  if pgrep -f "experiment.runner --execute" >/dev/null; then W=4; S=16; else W=17; S=24; [ $F = 2 ] && W=18 && S=25; fi
+  if pgrep -f "^$P -m experiment.runner --execute" >/dev/null; then W=4; S=16; else W=17; S=24; [ $F = 2 ] && W=18 && S=25; fi
   tmux new-window -d -t m9c -n tp$F "cd $R/repo && env PYTHONPATH=. OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 LOKY_MAX_CPU_COUNT=4 TEST_PLAN_HASH=$H $P -m testphase run --fold $F $TP $PLAN --parallel-gate $W --score-parallel $S 2>&1 | tee -a $R/m11c/run$F.log; exec bash"
   log "fold $F test run started W=$W S=$S"
 done

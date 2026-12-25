@@ -21,7 +21,7 @@ if stat -c '%a' $M/runs/m9*-f3-* | grep -qx 0; then
   while read m d; do chmod "$m" "$M/runs/$d"; done < $R/m12/loop/fold3_modes.txt
   stat -c '%a' $M/runs/m9*-f3-* | grep -qx 0 && { log "mode 000 still present: STOP"; exit 2; }
 fi
-pgrep -f "experiment.runner --execute" && { log "a runner is already up: STOP"; exit 2; }
+pgrep -f "^$P -m experiment.runner --execute" && { log "a runner is already up: STOP"; exit 2; }
 tail -1 $R/m12/launch_gate.log | grep -q LAUNCH_GATE=PASS || { log "launch gate not PASS: STOP"; exit 2; }
 log "gate file age h: $(( ($(date +%s) - $(stat -c %Y $R/m12/launch_gate.log)) / 3600 ))"
 
@@ -33,11 +33,13 @@ N0=$(find $M/runs/m9*-f3-*/l1 -name '*.json' 2>/dev/null | wc -l); log "fold-3 L
 tmux new-window -d -t m9c -n fold3 "cd $R/repo && export PYTHONPATH=. TEST_PLAN_HASH=$H LOKY_MAX_CPU_COUNT=4 && $P -m m8.hash_plan verify --plan m8/test_plan.v3.md --lock m8/test_plan.v3.lock.json && $P -m experiment.runner --execute --root $M --plan m8/test_plan.v3.md --lock m8/test_plan.v3.lock.json --launch-gate $R/m12/launch_gate.log --score-parallel 49 2>&1 | tee -a $R/m9c-runs.launch.log; exec bash"
 log "fold-3 relaunch started"
 sleep 900
-RP=$(pgrep -f "experiment.runner --execute" | head -1); log "runner pid=$RP"
+RP=$(pgrep -f "^$P -m experiment.runner --execute" | head -1); log "runner pid=$RP args=$(ps -o args= -p $RP | cut -c1-80)"
 OUT=$($P -I $R/m12/loop/proof.py prove $M $R/m12/loop/l1_snapshot_012.json 2>&1 | tail -3); echo "$OUT"
 SHA=$(sha256sum -c $R/m12/loop/pre012.sha 2>&1); echo "$SHA"
 if ! echo "$OUT" | grep -q "MISSING 0 CHANGED 0" || echo "$SHA" | grep -vq ': OK$'; then
-  [ -n "$RP" ] && kill -INT $RP; log "PROOF OR FREEZE CHECK FAILED: runner sent one kill -INT. STOP."; exit 4
+  [ -n "$RP" ] && kill -INT $RP; log "PROOF OR FREEZE CHECK FAILED: runner $RP sent one kill -INT."
+  for i in $(seq 1 60); do ps -p "$RP" >/dev/null 2>&1 || break; sleep 10; done
+  ps -p "$RP" >/dev/null 2>&1 && log "RUNNER $RP STILL UP after 10 min: needs a hand. STOP." || log "runner gone. STOP."; exit 4
 fi
 env PYTHONPATH=. $P -m testphase status $TP 2>&1 | tail -15
 $P $R/m12/loop/status.py 2>&1 | tail -15

@@ -4,10 +4,12 @@ On the next working connection, in this order (about 2 minutes in all):
 ```
 R=/share/timotheethibault-local/l0l1
 cd $R/repo && git fetch -q origin claude/project-thread-ew1bee     # .git only; the checkout stays cc999c2
-for f in loop/bin/s013_g3_chain.sh loop/bin/s012_fold3.sh loop/deviations/D-13.md; do git show FETCH_HEAD:$f > $R/m12/loop/$(basename $f); done
+git show FETCH_HEAD:loop/deviations/D-13.md > $R/m12/loop/D-13.md
 git rev-parse HEAD; git status --porcelain | head                  # must be cc999c2..., and empty
-nohup bash $R/m12/loop/s013_g3_chain.sh 3879145 > $R/m12/loop/s013.out 2>&1 &
-sleep 30; nohup bash $R/m12/loop/s012_fold3.sh > $R/m12/loop/s012.out 2>&1 &
+# fetch a script ONLY if it has not started (never overwrite a running script)
+[ -d $R/m12/loop/013.started ] && echo "013 already started" || { git show FETCH_HEAD:loop/bin/s013_g3_chain.sh > $R/m12/loop/s013_g3_chain.sh && nohup bash $R/m12/loop/s013_g3_chain.sh 3879145 > $R/m12/loop/s013.out 2>&1 < /dev/null & }
+sleep 30
+[ -d $R/m12/loop/012.started ] && echo "012 already started" || { git show FETCH_HEAD:loop/bin/s012_fold3.sh > $R/m12/loop/s012_fold3.sh && nohup bash $R/m12/loop/s012_fold3.sh > $R/m12/loop/s012.out 2>&1 < /dev/null & }
 ```
 (If git fetch cannot reach GitHub, paste the three files with a heredoc from your machine.)
 
