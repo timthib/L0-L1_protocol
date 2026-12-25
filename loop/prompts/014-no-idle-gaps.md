@@ -21,6 +21,12 @@ s014_tests.sh (every 60 s, never D0, never touches the search):
   (8 or fewer fold-3 runs running) W=8 S=16; search ended: 35 API slots and 49 scoring jobs split across the folds
   still testing (e.g. 17/18 for two folds, 11-12 each for three).
 
+**2 % rule set aside (25 Dec 14:35 Paris, Claude, agreed with the coordinator):** loop 015 measured 16 % non-200 rows,
+87 % of the calls coming from the search, not the tests. Halving the test W would remove under 7 % of the calls and cost a
+7.5 min drain, and failed calls are retried in the L1 client (5 tries) and then as a whole unit (never cached as a model
+outcome). So: 429 / 5xx / timeouts -> no w_cap, no change. Any 400/401/402/403 -> no w_cap, stop nothing, post at once.
+The paragraph below applies only if Claude re-enables it on PR 43.
+
 **API errors (you watch this at each check):** if non-200 gateway rows exceed 2 % over 15 min, write half the current
 W into the cap file: `echo <W> > $R/m12/loop/w_cap`. s014 then restarts the tests at that W (with the in-flight wait).
 `rm $R/m12/loop/w_cap` to lift it. s014 waits 450 s after stopping a test before resuming it (in-flight L1 jobs), and
