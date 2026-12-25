@@ -21,7 +21,7 @@ Each cycle: `$P $R/m12/loop/status.py` and `$P -m testphase status $TP`. Post a 
 - Restore fold 3's modes: `while read m d; do chmod "$m" "$M/runs/$d"; done < $R/m12/loop/fold3_modes.txt`
 - Expected: fold_1.done and fold_2.done exist, and only fold-3 runs are not done.
 - If a fold 1 or 2 run is not done, resume as in 001 F (snapshot, relaunch, proof after 15 min), at most 3 times,
-  and only with a launch gate under 24 h old (renew it as in 001 E). Fence fold 3 again first (001 D).
+  and only with a launch gate under 24 h old (renew it as in 001 E). (012: do not fence fold 3.)
 - Stall: if the runner is up, api.py prints 200, and no L1 doc was written for 30 min, send one `kill -INT`, then
   resume the same way.
 
