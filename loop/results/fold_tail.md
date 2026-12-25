@@ -143,3 +143,11 @@ loadavg ['88.81', '89.71', '81.65']
 ```
 Fold 2 has 0 work dirs without a unit doc. Fold 1 printed one work dir whose newest file is 15.5 min ago. fold_tail prints only the newest 10 open dirs, so 10 of fold 1's 20 and 14 of fold 3's 24 were not listed.
 Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
+
+## Run 20:08 Paris
+Local fetch of claude/project-thread-ew1bee: 4d2f6af2c6ed5f5c1a78e0babbb4ed64453f6ee6. Highest prompt 017. No prompt above 017.
+fold_tail.py sha256 c29e2db85c32d65eea12fb339bf77454947c49a6d98dec3e8c156da6ae4bb332. Hash matched.
+redrawn.py sha256 ea209d7e9eecee6a9e0a7c59f8d01b128f3bb6d50d9185f23400beceffdb86c4. Hash matched.
+One SSH attempt at 20:09:00 Paris. Connection failed: timed out during banner exchange. SSH exit 255. Ended 20:09:20 Paris.
+Stopped with no retry. fold_tail.py not run. No fold_tail output.
+Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
