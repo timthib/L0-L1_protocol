@@ -104,9 +104,19 @@ for n in os.listdir(wd) if os.path.isdir(wd) else []:
     except OSError:
         pass
     open_dirs.append((newest, n, cnt))
-print(f"fold {F}: {len(open_dirs)} work dirs without a unit doc")
-for newest, n, cnt in sorted(open_dirs)[-10:]:
-    print(f"   {n}: newest file {(now - newest) / 60:.1f} min ago, {cnt} files")
+stale = [d for d in open_dirs if now - d[0] > 600]
+print(f"fold {F}: {len(open_dirs)} work dirs without a unit doc, {len(stale)} untouched for over 10 min")
+for newest, n, cnt in sorted(open_dirs)[:12]:  # oldest first: a stale dir = an L1 call that ended in an exception
+    line = f"   {n}: newest file {(now - newest) / 60:.1f} min ago, {cnt} files"
+    pj = os.path.join(wd, n, "progress.json")
+    if os.path.exists(pj):
+        try:
+            st = os.stat(pj)
+            line += f"; progress.json uid {st.st_uid} mode {oct(st.st_mode & 0o777)} readable_by_me {os.access(pj, os.R_OK)}"
+        except OSError as e:
+            line += f"; progress.json stat {type(e).__name__}"
+    print(line)
+print(f"me: uid {os.getuid()}")
 
 if shutil.which("py-spy") and run:
     for rp in run:
