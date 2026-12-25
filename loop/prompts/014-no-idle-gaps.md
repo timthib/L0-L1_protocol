@@ -1,0 +1,29 @@
+# 014: no idle gaps until D0 (Tim, 25 Dec 12:39 Paris: "everything in order but we don't lose time waiting")
+
+From now on, at every check also read new comments on PR 43 from the Claude side and act on them like loop prompts.
+Never put data, scores, hosts or credentials in GitHub comments or files (the repo is public).
+
+**On the next connection (one command block, ~1 min):**
+```
+R=/share/timotheethibault-local/l0l1; cd $R/repo && git fetch -q origin claude/project-thread-ew1bee
+[ -d $R/m12/loop/014.started ] && echo "014 already started" || { git show FETCH_HEAD:loop/bin/s014_tests.sh > $R/m12/loop/s014_tests.sh && nohup bash $R/m12/loop/s014_tests.sh > $R/m12/loop/s014.out 2>&1 < /dev/null & }
+git show FETCH_HEAD:loop/bin/d0_checks.sh > $R/m12/loop/d0_checks.sh     # read-only, safe to refresh
+git rev-parse --short HEAD; git status --porcelain | head -3
+```
+s014_tests.sh (every 60 s, never D0, never touches the search):
+- freezes fold 3 as soon as fold_3.done exists and the runner has exited; stops managing fold 3 if that freeze fails;
+- starts each frozen, unfinished fold's test once the lock exists (folds 1-2 only after s013 has ended);
+- worker counts by phase, with one kill -TERM + resume per phase change only: search busy W=4 S=16; search tail
+  (8 or fewer fold-3 runs running) W=8 S=16; search ended: 35 API slots and 49 scoring jobs split across the folds
+  still testing (e.g. 17/18 for two folds, 11-12 each for three).
+
+**G7 as soon as the lock exists** (the sudo agent, gate command only, as approved): 001 G7 with
+`L0L1_DENY_READ=$R/m11:$R/m11c:$R/m11c/testphase.lock.json`; copy to launch_gate.log only on PASS. This also renews the
+gate's 24 h window for D0.
+
+**Each check:** post `tail -n 15` of s013.out and s014.out, plus `testphase status` (units_done per fold).
+
+**D0 (manual, once):** when s014.out says ALL THREE FOLDS COMPLETE, run
+`bash $R/m12/loop/d0_checks.sh <lock_sha256 posted when the lock was written>` and post its output. Only if it ends
+with ALL CHECKS PASS and the spend line is under 1.32 B tokens: 012 step 5 (d0-batch --folds 1,2,3, LOKY_MAX_CPU_COUNT=4
+inline). Never print a D0 value.
