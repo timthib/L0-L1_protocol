@@ -15,7 +15,7 @@ If the handover fails, comment on PR 43 and carry on with everything that does n
 **2. Alibaba.** Run api.py every 15 min all night, with no end time. Resume (001 F) as soon as it prints 200, whatever the hour.
 
 **3. Late resume.** Whatever the hour, continue folds 1 and 2, and test each fold as soon as it completes (002 step 1).
-No deviation: fold 3 stays dropped, fold 2 is never dropped, and nothing is cut short.
+[Superseded by 012: fold 3 is back.] No deviation: fold 3 stays dropped, fold 2 is never dropped, and nothing is cut short.
 D0 (002 step 4) may START only before 09:00 Paris (16:00 CST), and only if every check passes. If it cannot start by then,
 leave the sealed data closed. Keep the search and the test runs going, do the copy below, and post "D0 NOT STARTED: <reason>"
 with status.py and testphase status, for Tim's morning.

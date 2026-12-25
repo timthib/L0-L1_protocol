@@ -6,7 +6,7 @@ Start after 001 H. Same shell setup as 001, plus in every test-phase shell:
 Guard: `mkdir $R/m12/loop/002.started` once. Then repeat the cycle below every 15 min while you can connect.
 Each cycle: `$P $R/m12/loop/status.py` and `$P -m testphase status $TP`. Post a short result line every hour, and at once on any trigger below.
 
-**1. Fold F test (F = 1, then 2; never 3).** Trigger: `$M/fold_F.done` exists AND the 001 lock exists AND 001 G7 passed.
+**1. Fold F test (F = 1, 2, then 3 per 012).** Trigger: `$M/fold_F.done` exists AND the 001 lock exists AND 001 G7 passed.
 - Freeze: `nice -n 10 $P -m testphase freeze --fold F $TP` must print "status": "pass". On a refusal, post freeze/foldF.failed.json and STOP.
 - Run it in tmux window tpF, in the fold's own shell setup:
   `$P -m testphase run --fold F $TP $PLAN --parallel-gate W --score-parallel S 2>&1 | tee -a $R/m11c/runF.log`
@@ -33,16 +33,16 @@ If api.py stops printing 200, post "WAITING FOR ALIBABA" and keep checking.
 
 **4. D0 batch (Tim approved on 24 Dec: only if EVERY check below passes; if any fails, is skipped or is unclear, STOP and ask Tim).**
 Trigger: test-phase folds 1 and 2 are both "complete": true. Check, and post each result:
-  a. `$P -m testphase status $TP`: lock true; folds 1 and 2 frozen true and complete true; fold 3 not frozen; d0_batch_done false.
+  a. `$P -m testphase status $TP`: lock true; folds 1 and 2 frozen true and complete true; folds 1-3 per 012 step 5; d0_batch_done false.
   b. `git rev-parse HEAD` is cc999c2..., `git status --porcelain` prints nothing.
   c. `$P -m m8.hash_plan verify --plan m8/test_plan.v3.md --lock m8/test_plan.v3.lock.json` prints 705fe16d...
   d. `sha256sum $R/m11c/testphase.lock.json` matches the lock_sha256 in loop/results/001.md.
   e. launch_gate.log ends in LAUNCH_GATE=PASS, is under 24 h old, and shows read_denied PASS for m11c and its lock.
-  f. `$M/fold_1.done` and `$M/fold_2.done` exist; `$M/fold_3.done` does not.
+  f. `$M/fold_1.done` and `$M/fold_2.done` exist; and `$M/fold_3.done` (012).
   g. No G3 ALERT in g3_watch.log since T0; spend since T0 under 1.32 B tokens.
   h. Every proof posted after a resume said MISSING 0 CHANGED 0.
 If all pass: push "002: D0 checks all pass, starting D0", then
-  `$P -m testphase d0-batch $TP $PLAN --folds 1,2 --score-parallel 49 2>&1 | tee $R/m11c/d0_batch.log`
+  `$P -m testphase d0-batch $TP $PLAN --folds 1,2,3 --score-parallel 49 2>&1 | tee $R/m11c/d0_batch.log`
 It prints masked numbers only. Never print, cat or summarise a D0 value or any file under $R/m11c/analysis_registry.
 Post only the masked summary and the exit code.
 

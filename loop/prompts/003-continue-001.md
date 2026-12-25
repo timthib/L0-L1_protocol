@@ -1,4 +1,5 @@
 # 003: continue 001 step by step (replaces the "only run A2" guard)
+> Superseded by 012 for fold 3: do not fence, drop or skip fold 3.
 
 The 001.started guard stopped a second session from continuing. From now on, guards are per step:
 before a step, `mkdir $R/m12/loop/001.<STEP>` (STEP = C, D, E, F, G2, G3, G4, G5, G7). If that mkdir fails, the step

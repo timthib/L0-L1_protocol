@@ -1,4 +1,5 @@
 # 006: keep running straight through (Tim, 25 Dec 07:31 Paris: "keep the running straight through")
+> Superseded by 012 for fold 3: do not fence, drop or skip fold 3.
 
 This is the "Extended" switch in 005 step 9. Server access past 18:00 CST is NOT confirmed; run as if it may end at any time.
 

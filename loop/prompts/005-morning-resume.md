@@ -1,4 +1,5 @@
 # 005: morning resume, 25 Dec (replaces 003 and 004 where they differ)
+> Superseded by 012 for fold 3: do not fence, drop or skip fold 3.
 
 Context: api.py prints 200 since about 14:20 CST. The runner (pid 1445103) exited after the one `kill -INT` at 06:10 CST.
 Nothing was fenced, copied or tested overnight. Access to the server ends today at 18:00 CST (11:00 Paris).

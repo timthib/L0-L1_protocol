@@ -1,4 +1,5 @@
 # 001: resume the search on folds 1 and 2, and prepare the test phase (T1b)
+> Superseded by 012 for fold 3: do not fence, drop or skip fold 3.
 
 Run once, at the first SSH connection after the jump host is fixed.
 Shell setup on the server: R=/share/timotheethibault-local/l0l1; P=/share/timotheethibault-nfs/miniconda3/envs/arf/bin/python; M=$R/m9c-runs
