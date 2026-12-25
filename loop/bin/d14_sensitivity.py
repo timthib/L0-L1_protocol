@@ -24,8 +24,8 @@ import json
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO))
+# Run from the repo root (cd $R/repo); the script itself may sit outside the repo.
+sys.path.insert(0, str(Path.cwd()))
 
 # fold, arm, run_index, framework, task, seed  (copied from loop/deviations/D-14.md)
 REDRAWN = [
