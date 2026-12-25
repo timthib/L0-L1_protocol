@@ -17,6 +17,15 @@ s014_tests.sh (every 60 s, never D0, never touches the search):
   (8 or fewer fold-3 runs running) W=8 S=16; search ended: 35 API slots and 49 scoring jobs split across the folds
   still testing (e.g. 17/18 for two folds, 11-12 each for three).
 
+**API errors (you watch this at each check):** if non-200 gateway rows exceed 2 % over 15 min, write half the current
+W into the cap file: `echo <W> > $R/m12/loop/w_cap`. s014 then restarts the tests at that W (with the in-flight wait).
+`rm $R/m12/loop/w_cap` to lift it. s014 waits 450 s after stopping a test before resuming it (in-flight L1 jobs), and
+gives up on a fold whose test exits 4 times without done.json (posts it in s014.out).
+
+**If an older s014 is already running** (started before commit 014b): `pkill -f s014_tests.sh` (the bash loop only;
+the test runs keep going in tmux), `rmdir $R/m12/loop/014.started`, then the start block again. The new copy adopts
+the running tests and does not restart them unless their W is wrong for the phase.
+
 **G7 as soon as the lock exists** (the sudo agent, gate command only, as approved): 001 G7 with
 `L0L1_DENY_READ=$R/m11:$R/m11c:$R/m11c/testphase.lock.json`; copy to launch_gate.log only on PASS. This also renews the
 gate's 24 h window for D0.

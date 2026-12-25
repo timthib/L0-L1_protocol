@@ -1,30 +1,58 @@
 #!/bin/bash
-# Read-only D0 pre-checks (002 step 4, updated for D-13: folds 1-3). Prints PASS/FAIL per check and a final line.
-# Usage: bash $R/m12/loop/d0_checks.sh <lock_sha256 as posted off the server when the lock was written>
+# Read-only D0 pre-checks (002 step 4, updated for D-13: folds 1-3). Every check must print PASS; any FAIL, or any
+# value that cannot be read, gives NOT READY. Usage: bash d0_checks.sh <lock_sha256 posted when the lock was written>
 set -u
-R=/share/timotheethibault-local/l0l1; M=$R/m9c-runs; P=/share/timotheethibault-nfs/miniconda3/envs/arf/bin/python
-TP="--root $R/m11c --search-root $M"; WANT_LOCK=${1:-}; BAD=0
+R=${R:-/share/timotheethibault-local/l0l1}; M=$R/m9c-runs; P=${P:-/share/timotheethibault-nfs/miniconda3/envs/arf/bin/python}
+TP="--root $R/m11c --search-root $M"; WANT_LOCK=${1:-}; BAD=0; CAP=1320000000
 ok(){ echo "PASS $*"; }; no(){ echo "FAIL $*"; BAD=1; }
-cd $R/repo || exit 1
+cd ${REPO:-$R/repo} || { echo "NOT READY: no repo"; exit 1; }
+
+# a. status: lock, folds 1-3 frozen and complete, D0 not done
 S=$(env PYTHONPATH=. $P -m testphase status $TP 2>/dev/null)
-echo "$S" | $P -c "
-import json,sys; s=json.load(sys.stdin); f=s['folds']
-bad=[k for k in ('1','2','3') if not (f[k]['frozen'] and f[k]['complete'])]
-print(('PASS' if s['lock'] and not s['d0_batch_done'] and not bad else 'FAIL'),
-      'a status: lock', s['lock'], 'd0_batch_done', s['d0_batch_done'], 'folds not frozen+complete', bad)" || no "a status unreadable"
-echo "$S" | grep -q . || no "a status empty"
-[ "$(git rev-parse HEAD | cut -c1-7)" = cc999c2 ] && [ -z "$(git status --porcelain)" ] && ok "b HEAD cc999c2, clean" || no "b HEAD/porcelain"
-env PYTHONPATH=. $P -m m8.hash_plan verify --plan m8/test_plan.v3.md --lock m8/test_plan.v3.lock.json 2>&1 | grep -q 705fe16d && ok "c plan hash 705fe16d" || no "c plan hash"
+A=$(echo "$S" | python3 -c "
+import json,sys
+try:
+    s=json.load(sys.stdin); f=s['folds']
+    bad=[k for k in ('1','2','3') if not (f[k]['frozen'] is True and f[k]['complete'] is True)]
+    print('OK' if s['lock'] is True and s['d0_batch_done'] is False and not bad else 'BAD lock=%s d0_done=%s not_ready=%s'%(s['lock'],s['d0_batch_done'],bad))
+except Exception as e: print('BAD unreadable', type(e).__name__)" 2>&1)
+[ "$A" = OK ] && ok "a status: lock, folds 1-3 frozen+complete, D0 not done" || no "a status: $A"
+
+# b. code
+[ "$(git rev-parse HEAD 2>/dev/null | cut -c1-7)" = cc999c2 ] && [ -z "$(git status --porcelain 2>/dev/null)" ] && ok "b HEAD cc999c2, clean" || no "b HEAD or porcelain"
+
+# c. plan hash
+env PYTHONPATH=. $P -m m8.hash_plan verify --plan m8/test_plan.v3.md --lock m8/test_plan.v3.lock.json 2>&1 | grep -q 705fe16d900f823020d9cf64b8c00241d493c3983978cec24dc9c0914959c432 && ok "c plan hash" || no "c plan hash"
+
+# d. lock file unchanged since it was posted
 L=$(sha256sum $R/m11c/testphase.lock.json 2>/dev/null | cut -c1-64)
-[ -n "$WANT_LOCK" ] && [ "$L" = "$WANT_LOCK" ] && ok "d lock sha256 $L" || no "d lock sha256 $L vs posted '$WANT_LOCK'"
-G=$R/m12/launch_gate.log; AGE=$(( ($(date +%s) - $(stat -c %Y $G)) / 3600 ))
-tail -1 $G | grep -q LAUNCH_GATE=PASS && [ $AGE -lt 24 ] && grep -q "testphase.lock.json" $G && ok "e gate PASS, ${AGE} h old, lock path covered" || no "e gate (age ${AGE} h; needs G7 with the lock in DENY_READ)"
-grep -iE "read_denied" $G | tail -4
+[ -n "$WANT_LOCK" ] && [ -n "$L" ] && [ "$L" = "$WANT_LOCK" ] && ok "d lock sha256" || no "d lock sha256 '$L' vs posted '$WANT_LOCK'"
+
+# e. gate: PASS, < 24 h, read_denied PASS for m11c AND for the lock file (G7)
+G=$R/m12/launch_gate.log
+if [ -f $G ]; then
+  AGE=$(( ($(date +%s) - $(stat -c %Y $G)) / 3600 ))
+  tail -1 $G | grep -q LAUNCH_GATE=PASS && [ $AGE -lt 24 ] \
+    && grep -E 'read_denied' $G | grep -E 'PASS' | grep -q 'testphase\.lock\.json' \
+    && grep -E 'read_denied' $G | grep -E 'PASS' | grep -v 'testphase\.lock\.json' | grep -q 'm11c' \
+    && ok "e gate PASS, ${AGE} h old, read_denied PASS for m11c and the lock" || no "e gate (age ${AGE} h; needs LAUNCH_GATE=PASS and read_denied PASS lines for m11c and testphase.lock.json)"
+  grep -E 'read_denied' $G | tail -4
+else no "e no launch_gate.log"; fi
+
+# f. search markers
 [ -f $M/fold_1.done ] && [ -f $M/fold_2.done ] && [ -f $M/fold_3.done ] && ok "f fold_1/2/3.done" || no "f fold markers"
-A=$(ls $R/m12/*watch*.log 2>/dev/null | xargs grep -l ALERT 2>/dev/null)
-[ -z "$A" ] && ok "g no ALERT in watch logs" || no "g ALERT in $A"
-$P $R/m12/loop/status.py 2>/dev/null | grep -iE "spend|token" | tail -2
-echo "   g spend: check by eye that spend since T0 is under 1.32 B tokens (line above)"
-PR=$(grep -h "MISSING" $R/m12/loop/*.out $R/m12/loop/*.log 2>/dev/null | grep -v "MISSING 0 CHANGED 0" | grep -c CHECKED)
-[ "$PR" = 0 ] && ok "h every proof MISSING 0 CHANGED 0" || no "h $PR proof lines not clean"
-[ $BAD = 0 ] && echo "ALL CHECKS PASS (spend line to confirm by eye). D0 may be started by hand, once, --folds 1,2,3." || echo "NOT READY: do not start D0."
+
+# g. validity alert and spend
+W=$R/m12/g3_watch.log
+if [ -f $W ]; then grep -q ALERT $W && no "g ALERT in g3_watch.log" || ok "g no ALERT in g3_watch.log"; else no "g no g3_watch.log"; fi
+tail -2 $R/m12/spend_watch.log 2>/dev/null
+SP=$(tail -5 $R/m12/spend_watch.log 2>/dev/null | grep -ioE '(spend|tokens)[^0-9]{0,20}[0-9]{6,}' | tail -1 | grep -oE '[0-9]{6,}$')
+if [ -n "$SP" ] && [ "$SP" -lt $CAP ]; then ok "g spend since T0 $SP < $CAP"; else no "g spend '${SP:-unreadable}' (cap $CAP)"; fi
+
+# h. proofs: the fold-3 relaunch proof must be there and clean, and no proof line anywhere may be unclean
+CLEAN=$(grep -h "^CHECKED" $R/m12/loop/s012.out 2>/dev/null | grep -c "MISSING 0 CHANGED 0")
+UNCLEAN=$(grep -h "^CHECKED" $R/m12/loop/*.out $R/m12/loop/*.log 2>/dev/null | grep -vc "MISSING 0 CHANGED 0")
+[ "$CLEAN" -ge 1 ] && [ "$UNCLEAN" = 0 ] && ok "h proofs clean ($CLEAN in s012.out; the 07:49 proof is in SERVER_LOG)" || no "h proofs: clean in s012.out=$CLEAN, unclean anywhere=$UNCLEAN"
+
+[ $BAD = 0 ] && echo "ALL CHECKS PASS. D0 may be started by hand, once, --folds 1,2,3." || echo "NOT READY: do not start D0."
+exit $BAD
