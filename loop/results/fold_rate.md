@@ -33,3 +33,29 @@ fold3: no units dir
 loadavg ['189.56', '186.07', '170.60'] nproc 128
 ```
 Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
+
+## Run 19:35 Paris
+Local fetch of claude/project-thread-ew1bee: e2a83be1ec50778c27dc58d00d221f4b969f0471. Highest prompt 017. No prompt above 017.
+fold_rate.py sha256 6457674539a86279dfcf805b63b15c3962f11d2c1aa2173cb473f9a571f14fc0. Hash matched.
+One SSH attempt at 19:35:53 Paris. Succeeded. SSH exit 0 at 19:36:14 Paris.
+No git fetch on the server. Nothing written on the server. Status reads ran first on the same connection. Archive streamed after fold_rate.py.
+Task-value maps omitted. No score or D0 value.
+testphase units_done: fold 1 1310 / 1470; fold 2 1392 / 1395; fold 3 379 / 1500. All complete false.
+```
+now 2026-12-25T18:36:06Z  since 2026-12-25T17:36:43Z  (59.4 min)
+live testphase run pids: {3493439: fold1, 3493457: fold2, 3493479: fold3}
+fold1: finished since 2026-12-25T17:36:43Z: 384  (388/h)
+   work dirs touched in last 10 min: 0
+   run1.log error-like lines in last 400: 0
+fold2: finished since 2026-12-25T17:36:43Z: 70  (71/h)
+   first finish +3.9 min, last +21.8 min, longest gap 4.7 min
+   work dirs touched in last 10 min: 0
+   run2.log error-like lines in last 400: 0
+fold3: finished since 2026-12-25T17:36:43Z: 380  (384/h)
+   work dirs touched in last 10 min: 0
+   run3.log error-like lines in last 400: 0
+no fold child or ORPHAN work-process line printed
+loadavg ['63.15', '62.52', '73.17'] nproc 128
+```
+Fold 2 last finish was +21.8 min after 17:36:43Z. No fold 2 work dir was touched in the last 10 min. No fold 2 retry or error-like line in the last 400 of run2.log. The last 3 units are not in flight.
+Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
