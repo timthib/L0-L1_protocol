@@ -1,5 +1,17 @@
 # 014: no idle gaps until D0 (Tim, 25 Dec 12:39 Paris: "everything in order but we don't lose time waiting")
 
+**RULE FIRST (25 Dec 15:40 Paris): never `git fetch` on the server.** The server's GitHub link fails often (GnuTLS -110,
+HTTP2 framing). Fetch on your own machine only. Every connection starts with the read-only status reads; nothing on the
+server ever waits on GitHub. If a script must be updated on the server, send it from your machine with
+`ssh nics "cat > $R/m12/loop/<name>" < <local file>` (or scp) and check its sha256 against the one Claude posts.
+The server already holds everything D0 needs: `$R/m12/loop/d0_checks.sh` (sha256 a6b61147b819b36d5104a431018190c2610dcbd266833b61e72ef2c211866a4d)
+and the repo at cc999c2 for `d0-batch`. Neither the checks nor the D0 start use a fetch. The `git fetch` / `FETCH_HEAD`
+lines below and in 015 / 017 are replaced by this rule (s014 already started; diag_rate.py and api_bias_check.py are already there).
+
+**Status reads (every connection, first):** status.py fold-3 line (planned / running / done, l1_docs, newer_15min),
+`testphase status` (units_done per fold), last 3 lines of s014.out and s016.out, newest E<n> size + sha256,
+last line of spend_watch.log, gw15 line of diag_rate.py. Nothing restarted.
+
 From now on, at every check also read new comments on PR 43 from the Claude side and act on them like loop prompts.
 Never put data, scores, hosts or credentials in GitHub comments or files (the repo is public).
 
