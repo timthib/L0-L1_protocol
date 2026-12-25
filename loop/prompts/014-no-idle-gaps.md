@@ -6,7 +6,11 @@ Never put data, scores, hosts or credentials in GitHub comments or files (the re
 **On the next connection (one command block, ~1 min):**
 ```
 R=/share/timotheethibault-local/l0l1; cd $R/repo && git fetch -q origin claude/project-thread-ew1bee
-[ -d $R/m12/loop/014.started ] && echo "014 already started" || { git show FETCH_HEAD:loop/bin/s014_tests.sh > $R/m12/loop/s014_tests.sh && nohup bash $R/m12/loop/s014_tests.sh > $R/m12/loop/s014.out 2>&1 < /dev/null & }
+if [ -d $R/m12/loop/014.started ]; then echo "014 already started"; else
+  git show FETCH_HEAD:loop/bin/s014_tests.sh > $R/m12/loop/s014_tests.sh
+  setsid nohup bash $R/m12/loop/s014_tests.sh > $R/m12/loop/s014.out 2>&1 < /dev/null &
+  disown; sleep 3; head -5 $R/m12/loop/s014.out
+fi
 git show FETCH_HEAD:loop/bin/d0_checks.sh > $R/m12/loop/d0_checks.sh     # read-only, safe to refresh
 git rev-parse --short HEAD; git status --porcelain | head -3
 ```
