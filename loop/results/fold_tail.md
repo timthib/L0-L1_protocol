@@ -280,3 +280,10 @@ py-spy not installed or no run pid
 loadavg ['86.28', '77.14', '71.73']
 ```
 Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
+
+## Run 20:30 Paris
+Local fetch of claude/project-thread-ew1bee: 35a5f074a582d234a2f1878bb41c9ed9d0c0f6c2. Highest prompt 017. No prompt above 017.
+fold_tail.py sha256 c29e2db85c32d65eea12fb339bf77454947c49a6d98dec3e8c156da6ae4bb332. Hash matched.
+One SSH attempt at 20:30:49 Paris. Connection failed: timed out during banner exchange. SSH exit 255. Ended 20:31:09 Paris.
+Stopped with no retry. fold_tail.py not run. No fold_tail output.
+Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
