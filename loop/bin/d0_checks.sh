@@ -46,8 +46,11 @@ else no "e no launch_gate.log"; fi
 W=$R/m12/g3_watch.log
 if [ -f $W ]; then grep -q ALERT $W && no "g ALERT in g3_watch.log" || ok "g no ALERT in g3_watch.log"; else no "g no g3_watch.log"; fi
 tail -2 $R/m12/spend_watch.log 2>/dev/null
-SP=$(tail -5 $R/m12/spend_watch.log 2>/dev/null | grep -ioE '(spend|tokens)[^0-9]{0,20}[0-9]{6,}' | tail -1 | grep -oE '[0-9]{6,}$')
+# spend_watch.log prints every 1800 s: "<T0 iso> <tokens since T0, HTTP 200 only> <usd> USD"
+SP=$(tail -5 $R/m12/spend_watch.log 2>/dev/null | grep -E '^[^ ]+ [0-9]{6,} [0-9.]+ USD$' | tail -1 | awk '{print $2}')
+AGE=$(( $(date +%s) - $(stat -c %Y $R/m12/spend_watch.log 2>/dev/null || echo 0) ))
 if [ -n "$SP" ] && [ "$SP" -lt $CAP ]; then ok "g spend since T0 $SP < $CAP"; else no "g spend '${SP:-unreadable}' (cap $CAP)"; fi
+[ $AGE -le 2700 ] && ok "g spend_watch.log updated ${AGE}s ago" || no "g spend_watch.log stale (${AGE}s, writer stopped?)"
 
 # h. proofs: the fold-3 relaunch proof must be there and clean, and no proof line anywhere may be unclean
 CLEAN=$(grep -h "^CHECKED" $R/m12/loop/s012.out 2>/dev/null | grep -c "MISSING 0 CHANGED 0")
