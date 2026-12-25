@@ -91,17 +91,21 @@ def load_runs(path: Path) -> list[list[str]] | None:
         runs = data["runs"]
         if all(isinstance(r, list) for r in runs):
             return [[x["text"] if isinstance(x, dict) else str(x) for x in r] for r in runs]
-    rows = data.get("responses") if isinstance(data, dict) else data
+    rows = (data.get("rows") or data.get("responses")) if isinstance(data, dict) else data
     if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-        pk = next((k for k in ("prompt_index", "prompt", "prompt_id", "p") if k in rows[0]), None)
-        rk = next((k for k in ("repeat", "rep", "run", "r") if k in rows[0]), None)
-        tk = next((k for k in ("text", "content", "output", "answer") if k in rows[0]), None)
+        pk = next((k for k in ("prompt_index", "prompt_idx", "prompt_no", "prompt_id", "idx", "i", "p", "prompt")
+                   if k in rows[0]), None)
+        rk = next((k for k in ("repeat", "rep", "repeat_index", "run", "r") if k in rows[0]), None)
+        tk = next((k for k in ("text", "content", "output", "answer", "response") if k in rows[0]), None)
         if pk and rk and tk:
             reps = sorted({row[rk] for row in rows})
             prompts = sorted({row[pk] for row in rows}, key=lambda v: (str(type(v)), v))
             table = {(row[rk], row[pk]): str(row[tk]) for row in rows}
             if len(prompts) == 10:
                 return [[table[(r, p)] for p in prompts] for r in reps]
+    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+        print(f"compare {path}: row keys {sorted(rows[0])}; skipped")
+        return None
     print(f"compare {path}: unknown format, top-level keys "
           f"{list(data)[:10] if isinstance(data, dict) else type(data).__name__}; skipped")
     return None
@@ -112,8 +116,24 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--compare", type=Path, action="append", default=[])
     ap.add_argument("--baseline", type=Path)
+    ap.add_argument("--compare-only", type=Path,
+                    help="an existing raw file of this script: no API call, only the comparisons")
     ap.add_argument("--url", default=f"http://127.0.0.1:{os.environ.get('L0L1_GATEWAY_PORT', '8787')}/v1/chat/completions")
     args = ap.parse_args()
+    if args.compare_only:
+        texts = load_runs(args.compare_only)
+        models = sorted({x["model"] for r in json.loads(args.compare_only.read_text())["runs"] for x in r}, key=str)
+        print("compare-only, no API call; models", models)
+        for path in args.compare:
+            other = load_runs(path)
+            if other:
+                nine = [em_ned(n, o) for n in texts for o in other]
+                print(f"vs {path.name}: {len(nine)}-pair mean EM {sum(p[0] for p in nine)/len(nine):.3f} "
+                      f"NED {sum(p[1] for p in nine)/len(nine):.3f}")
+                for i in range(10):
+                    if len({o[i].strip() for o in other} | {n[i].strip() for n in texts}) > 1:
+                        print(f"  prompt {i+1} differs across the 6 runs")
+        return 0
     if args.out.exists():
         raise SystemExit(f"{args.out} exists; refusing to overwrite (one check, one file)")
     args.out.parent.mkdir(parents=True, exist_ok=True)
