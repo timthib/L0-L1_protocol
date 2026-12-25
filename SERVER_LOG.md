@@ -357,3 +357,5 @@ S1 can be run. T1 continues without waiting. No sudo. Runner and tmux m9c not to
 - 25 Dec 17:21 CST, Grok: G3 restarted with 1 thread, no nice, timeout 14400. Fold 1 freeze pass. index_sha256 070795d42a11747de3c2b3315d0900aef6684202faef0e7c8e4630fc6d8fd555. Search runner had already exited. folds_done [1, 2], runs_done 48, abort_reason empty. Fold 3 modes restored.
 - 25 Dec 18:03 CST, Grok: Copy C tar exit 0. C_final.tgz.part_aa size 1148801 sha256 3df556ecddfb2bd534711fb4576c270fc0bcf354d54c094bd6f89e447390bcfa. Copied off the server; local sha256 matched. G3 still running. Lock absent. D0 not started.
 - Work continues past the planned end (25 Dec 2026, 18:00 CST, D-10). Deviation D-12 is drafted and awaits Tim's approval.
+- 25 Dec 18:42 CST, Grok: 011 live affinity cap. G3 pid 3879145 left running. taskset -acp 96-103 exit 0. Affinity became 96,98-100,103. First 2 min window files_per_min=0, synthetic files 6855. Timeout counts: launch log 3, score logs 0. Lock absent. D0 not started.
+- 25 Dec 18:52 CST, Grok: SSH timed out during banner exchange. Second 011 window not measured. G3 not touched. Fold 3 not relaunched. D-13 not logged. D0 not started.
