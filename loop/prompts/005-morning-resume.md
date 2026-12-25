@@ -30,7 +30,16 @@ Do not wait on an scp, a report or a push before the next step. Steps 2b, 6 and 
 6. **T1b now, in parallel** (001 G2 to G6): G2, then G3 and G4 at the same time, then the lock (G5).
    G7 (the gate handover after the lock, 004 step 1) runs in parallel with step 7 and does not hold it up: m11c, which
    holds the lock, is already read-denied in the 06:22 gate. G7 must pass before any D0, which stays closed until Tim says go.
-7. **Test each fold as soon as it is done** (002 step 1; F = 1, then 2; never 3). Trigger: `fold_F.done` and the lock.
+6b. **Watch the rehearsals (the lock is now the bottleneck).** Every 10 min, for each of G3 and G4: the newest lines of its
+   .stacks file and the newest file time under $R/m11c/rehearsal. A stall is two dumps in a row with the same top frames and
+   no new file in 20 min. On a stall: post the last 80 stack lines, one Ctrl-C in that window, then start the same command
+   again with `OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1` and half the parallelism
+   (synthetic `--parallel 2`; teval `--parallel-gate 2 --score-parallel 4`). Same tasks, same frameworks, same code:
+   never cut the task list, skip a rehearsal or touch testphase/. A second stall: post it and wait for a new prompt.
+   Post at once when the lock is written (lock_sha256, tree_sha256, test_plan_hash).
+7. **Test each fold as soon as it is done** (002 step 1; F = 1, then 2; never 3). Freeze fold F as soon as `fold_F.done` exists, without waiting for the lock
+   (freeze does not need it; the plan asks only that the lock exist before the first test-phase L1 run). Start the
+   fold's test run once the lock also exists.
    While the search runner is up, use W=16 and S=16 (not 8/16). Once the runner has exited, W=35/S=49 for one fold,
    or 17/24 and 18/25 for two. The 2 % non-200 rule in 002 step 1 stays: if it trips, halve W and post it.
    002 steps 2 and 3 (validity alert, 1.32 B token stop, proof) stay in force.
