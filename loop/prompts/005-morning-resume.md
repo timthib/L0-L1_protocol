@@ -5,7 +5,7 @@ Nothing was fenced, copied or tested overnight. Access to the server ends today 
 Same shell setup and variables as 001 (`R`, `M=$R/m9c-runs`, `P`). Per-step guards: `mkdir $R/m12/loop/005.<STEP>`.
 The repository is PUBLIC: never push data, records or archives to GitHub.
 
-**No D0 today.** 002 step 4 does not run, whatever the state. The sealed data stays closed.
+**No D0 without a new go from Tim.** 002 step 4 does not run under this prompt, whatever the state. The sealed data stays closed.
 
 **Speed first (Tim, 25 Dec 07:29 Paris): finish as fast as possible.** Overlap everything below that can overlap.
 Do not wait on an scp, a report or a push before the next step. Steps 2b, 6 and 7 run in parallel with the search.
@@ -29,7 +29,7 @@ Do not wait on an scp, a report or a push before the next step. Steps 2b, 6 and 
    Fold-3 independent runs end `blocked`.
 6. **T1b now, in parallel** (001 G2 to G6): G2, then G3 and G4 at the same time, then the lock (G5).
    G7 (the gate handover after the lock, 004 step 1) runs in parallel with step 7 and does not hold it up: m11c, which
-   holds the lock, is already read-denied in the 06:22 gate. G7 must pass before any D0, which stays closed today.
+   holds the lock, is already read-denied in the 06:22 gate. G7 must pass before any D0, which stays closed until Tim says go.
 7. **Test each fold as soon as it is done** (002 step 1; F = 1, then 2; never 3). Trigger: `fold_F.done` and the lock.
    While the search runner is up, use W=16 and S=16 (not 8/16). Once the runner has exited, W=35/S=49 for one fold,
    or 17/24 and 18/25 for two. The 2 % non-200 rule in 002 step 1 stays: if it trips, halve W and post it.
