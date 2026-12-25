@@ -23,6 +23,7 @@ cur_w(){ ps -o args= -p "$1" | sed -n 's/.*--parallel-gate \([0-9]*\).*/\1/p'; }
 f3_running(){ $P -c "import json;s=json.load(open('$M/status.json'));print(sum(1 for k,v in s.items() if '-f3-' in k and v.get('state')=='running'))" 2>/dev/null || echo 99; }
 frozen(){ [ -f $R/m11c/freeze/fold$1.json ] && grep -q '"status": "pass"' $R/m11c/freeze/fold$1.json; }
 complete(){ [ -f $R/m11c/fold$1/done.json ]; }
+left(){ $P -c "import json,pathlib;d=pathlib.Path('$R/m11c/fold$1');print(len(json.load(open(d/'units.json'))['units'])-sum(1 for _ in (d/'units').rglob('*.json')))" 2>/dev/null || echo 0; }
 start_test(){ # fold W S
   local C="cd ${REPO:-$R/repo} && $TENV $P -m testphase run --fold $1 $TP $PLAN --parallel-gate $2 --score-parallel $3 2>&1 | tee -a $R/m11c/run$1.log"
   if [ -n "${TESTMODE:-}" ]; then bash -c "$C" >/dev/null 2>&1 & else tmux new-window -d -t m9c -n tp$1 "$C; exec bash"; fi
@@ -54,7 +55,12 @@ for loop in $(seq 1 1440); do   # up to 24 h
   # 1. running tests whose W must change (phase change or a w_cap below their W): stop them all at once
   RESTART=""; KILLED=""
   for F in $ACTIVE; do TPID=$(test_pid $F); [ -z "$TPID" ] && continue; SEEN[$F]=1; CW=$(cur_w $TPID)
-    if { [ "$PHASE" != "$LAST_PHASE" ] && [ "$CW" != "$W" ]; } || { [ -n "$CAPW" ] && [ "$CW" -gt "$CAPW" ]; }; then
+    # in "end", a fold that finished frees slots: raise the others once if they still have more than 300 units
+    RAISE=0
+    if [ "$PHASE" = end ] && [ "$PHASE" = "$LAST_PHASE" ] && [ "$CW" -lt "$W" ]; then OTH=0
+      for G in $ACTIVE; do [ $G = $F ] && continue; GP=$(test_pid $G); [ -n "$GP" ] && OTH=$((OTH + $(cur_w $GP))); done
+      [ $((35 - OTH)) -gt $((CW + 2)) ] && [ "$(left $F)" -gt 300 ] && RAISE=1; fi
+    if { [ "$PHASE" != "$LAST_PHASE" ] && [ "$CW" != "$W" ]; } || { [ -n "$CAPW" ] && [ "$CW" -gt "$CAPW" ]; } || [ $RAISE = 1 ]; then
       log "phase ${LAST_PHASE:-start} -> $PHASE (w_cap ${CAPW:-none}): fold $F W $CW -> $W"; kill -TERM $TPID; KILLED="$KILLED $TPID"; RESTART="$RESTART $F"; fi
   done
   # 2. tests that stopped on their own (not complete): count them; give up on a fold after 3 such exits
@@ -73,7 +79,7 @@ for loop in $(seq 1 1440); do   # up to 24 h
     log "waiting ${ORPHAN_WAIT}s for in-flight L1 jobs to end before resuming:$RESTART"; sleep $ORPHAN_WAIT
   fi
   for F in $RESTART; do WF=$W
-    if [ "$PHASE" = end ]; then USED=0; for G in 1 2 3; do GP=$(test_pid $G); [ -n "$GP" ] && USED=$((USED + $(cur_w $GP))); done
+    if [ "$PHASE" = end ]; then USED=0; for G in $ACTIVE; do GP=$(test_pid $G); [ -n "$GP" ] && USED=$((USED + $(cur_w $GP))); done
       FREE=$((35 - USED)); [ $FREE -lt $WF ] && WF=$FREE; [ $WF -lt 4 ] && WF=4; fi
     start_test $F $WF $S; SEEN[$F]=1; done
   [ "$PHASE" != "$LAST_PHASE" ] && log "phase=$PHASE active=[$ACTIVE] W=$W S=$S"
