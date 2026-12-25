@@ -43,13 +43,20 @@ Do not wait on an scp, a report or a push before the next step. Steps 2b, 6 and 
    While the search runner is up, use W=16 and S=16 (not 8/16). Once the runner has exited, W=35/S=49 for one fold,
    or 17/24 and 18/25 for two. The 2 % non-200 rule in 002 step 1 stays: if it trips, halve W and post it.
    002 steps 2 and 3 (validity alert, 1.32 B token stop, proof) stay in force.
+   **Changing W (overrides 002 step 1): Ctrl-C does NOT stop `testphase run`.** It has no interrupt handler, so one
+   Ctrl-C makes it finish every queued unit before exiting. Instead:
+   `kill -TERM <pid of that testphase python>`; it exits at once. Each unit's doc is written atomically, so saved units
+   are kept and only in-flight ones are lost. Then wait 7 min (the 380 s hang guard) so the orphaned uid-999 L1 jobs end,
+   and start the same command with the new W and S. It resumes: only units with no doc run. Post the units_done count from
+   `testphase status` before the kill and after the restart (it must not drop).
+   Switch only if more than 40 min of test work is left; otherwise let it finish at the width it has.
 8. **Copy B at 17:15 CST (10:15 Paris) at the latest**, as in 004 step 4, under `nice -n 10`. Then scp it.
 9. **At 17:30 CST (10:30 Paris), check for an extension first.**
    - **Extended:** if loop/prompts has a file 006-extended.md, or Tim has told you directly that access goes past
      18:00 CST, do NOT stop anything. Make copy C (step 10) at 17:45 CST without stopping, and keep following 002
      (folds, test runs) until the new end time.
-   - **Not extended (the default):** ONE `kill -INT` to the runner's python pid, and one Ctrl-C in each test-phase window
-     (tp1, tp2). Wait up to 15 min. If the runner is still up at 17:45 CST, a second `kill -INT` (it exits at once; only
+   - **Not extended (the default):** ONE `kill -INT` to the runner's python pid, and `kill -TERM` to each test-phase python
+     (tp1, tp2; see step 7: Ctrl-C does not stop them). Wait up to 15 min. If the runner is still up at 17:45 CST, a second `kill -INT` (it exits at once; only
      in-flight L1 work is lost, every saved file stays). Then restore fold 3's modes (002 step 2).
 10. **Copy C before 17:55 CST**: the same as copy B, but with `-newer` set from the first B part
     (`touch -d "$(stat -c %y $R/export/B_final.tgz.part_aa)" /dev/shm/B.ref`) and the output `export/C_final.tgz.part_`.
