@@ -6,11 +6,14 @@ which run one scoring job at a time. Under `nice -n 10`, beside a search that ho
 
 Same shell setup as 001 G. Guard: `mkdir $R/m12/loop/007.G3`.
 1. Run G3 again with the same wrapper and the same arguments, with three changes only:
-   no `nice`, `timeout 14400` instead of 5400, and `OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8`
+   no `nice`, `timeout 14400` instead of 5400, and `OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1`
    for this window only (synthetic data; the thread count is not part of the lock and the real test runs keep 2).
+   Off the server with every core loaded, 1, 2 and 8 threads all took about 100 s; 1 avoids any thread-pool contention.
+   If you already started it with 8 threads and no new file appears within 10 min, restart it with 1.
    Same `--r 1 --s 1 --outer-i 2 --parallel 4`, all tasks (never `--tasks-per-bank`), no change to testphase/.
    The rehearsal starts from scratch by design (it clears its own work folder).
-2. Watch it as in 005 step 6b, but a stall now means NO new file under $R/m11c/rehearsal for 30 min.
+2. Watch it as in 005 step 6b, but a stall now means NO new file under $R/m11c/rehearsal for 30 min
+   (10 min right after the start). Off the server the whole rehearsal takes about 2 min.
    Slow progress is not a stall. Post a one-line progress note every 30 min (newest file time, top frame).
 3. When it prints "status": "pass", do 001 G5 (lock) at once, then G6, then G7 (gate handover). Post lock_sha256,
    tree_sha256 and test_plan_hash. Then 005 step 7 (freeze on fold_F.done; test runs once the lock exists).
