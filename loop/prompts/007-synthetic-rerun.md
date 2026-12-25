@@ -1,0 +1,19 @@
+# 007: rerun the synthetic rehearsal (G3) so the lock can be written
+
+G3 did not stall: the 16:18 CST files and the stack dumps show it was still scoring the GBM and HW-1 references,
+which run one scoring job at a time. Under `nice -n 10`, beside a search that holds every core, it was too slow for the
+90 min limit. G4 (teval) passed and stays valid: do not rerun it.
+
+Same shell setup as 001 G. Guard: `mkdir $R/m12/loop/007.G3`.
+1. Run G3 again with the same wrapper and the same arguments, with three changes only:
+   no `nice`, `timeout 14400` instead of 5400, and `OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8`
+   for this window only (synthetic data; the thread count is not part of the lock and the real test runs keep 2).
+   Same `--r 1 --s 1 --outer-i 2 --parallel 4`, all tasks (never `--tasks-per-bank`), no change to testphase/.
+   The rehearsal starts from scratch by design (it clears its own work folder).
+2. Watch it as in 005 step 6b, but a stall now means NO new file under $R/m11c/rehearsal for 30 min.
+   Slow progress is not a stall. Post a one-line progress note every 30 min (newest file time, top frame).
+3. When it prints "status": "pass", do 001 G5 (lock) at once, then G6, then G7 (gate handover). Post lock_sha256,
+   tree_sha256 and test_plan_hash. Then 005 step 7 (freeze on fold_F.done; test runs once the lock exists).
+4. If it prints "status": "fail", post the whole report and STOP G.
+
+Meanwhile keep everything else in 005 and 006 going (search, freezes, copies). D0 stays closed.
