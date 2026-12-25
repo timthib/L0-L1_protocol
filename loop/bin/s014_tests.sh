@@ -51,6 +51,8 @@ for loop in $(seq 1 1440); do   # up to 24 h
   if [ -n "$RP" ]; then
     if [ "$LAST_PHASE" = tail ] || [ "$(f3_running)" -le 8 ]; then PHASE=tail; W=8; else PHASE=busy; W=4; fi; S=16
   else PHASE=end; W=$((35 / N)); S=$((49 / N)); fi
+  # w_set (015): a fixed W per fold while the search runs (busy/tail), set only on Claude's PR 43 request after the rate diagnostic
+  WSET=$(cat $R/m12/loop/w_set 2>/dev/null | grep -oE '^[0-9]+$'); [ "$PHASE" != end ] && [ -n "$WSET" ] && [ "$WSET" -ge 2 ] && [ "$WSET" -le 16 ] && W=$WSET || WSET=""
   CAPW=$(cat $R/m12/loop/w_cap 2>/dev/null | grep -oE '^[0-9]+$'); [ -n "$CAPW" ] && [ $W -gt $CAPW ] && W=$CAPW
   # 1. running tests whose W must change (phase change or a w_cap below their W): stop them all at once
   RESTART=""; KILLED=""
@@ -60,7 +62,8 @@ for loop in $(seq 1 1440); do   # up to 24 h
     if [ "$PHASE" = end ] && [ "$PHASE" = "$LAST_PHASE" ] && [ "$CW" -lt "$W" ]; then OTH=0
       for G in $ACTIVE; do [ $G = $F ] && continue; GP=$(test_pid $G); [ -n "$GP" ] && OTH=$((OTH + $(cur_w $GP))); done
       [ $((35 - OTH)) -gt $((CW + 2)) ] && [ "$(left $F)" -gt 300 ] && RAISE=1; fi
-    if { [ "$PHASE" != "$LAST_PHASE" ] && [ "$CW" != "$W" ]; } || { [ -n "$CAPW" ] && [ "$CW" -gt "$CAPW" ]; } || [ $RAISE = 1 ]; then
+    if { [ "$PHASE" != "$LAST_PHASE" ] && [ "$CW" != "$W" ]; } || { [ -n "$CAPW" ] && [ "$CW" -gt "$CAPW" ]; } || [ $RAISE = 1 ] \
+       || { [ -n "$WSET" ] && [ "$CW" != "$W" ]; }; then
       log "phase ${LAST_PHASE:-start} -> $PHASE (w_cap ${CAPW:-none}): fold $F W $CW -> $W"; kill -TERM $TPID; KILLED="$KILLED $TPID"; RESTART="$RESTART $F"; fi
   done
   # 2. tests that stopped on their own (not complete): count them; give up on a fold after 3 such exits
