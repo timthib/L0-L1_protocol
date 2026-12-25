@@ -405,3 +405,4 @@ At the cut-off about 525 of fold 3's ~8,640 T_train L1 runs were saved. Fold 3 w
 The decision depends only on outages and on wanting the pre-planned 3-fold power (85 % vs 71 % at the design effect),
 not on any test or D0 result, none of which existed.
 ```
+- 25 Dec 19:11 CST (12:11 Paris), Grok: loop 013 tails. SSH succeeded. s013 pid 3880089 and s012 pid 3880140 still running; neither restarted. tmux windows g3c and fold3 exist. HEAD cc999c2, porcelain empty. s013: old G3 3879145 stopped; new G3 pid 3880113; LOKY_MAX_CPU_COUNT=2; files_per_min=870. s012: no m11c fold* outputs; D-13 sha256 matched; fold-3 modes all 755; SNAP 19755 UNREADABLE 0; fold-3 L1 docs before 525; fold-3 relaunch started. D0 not started. G7 not run.
