@@ -20,3 +20,126 @@ loadavg ['73.42', '72.23', '73.30']
 ```
 s014.out at the same check: 2026-12-25T18:39:58Z fold 2 test exited without done.json (exit 1 of 3 allowed); waiting 450s for in-flight L1 jobs to end before resuming: 2.
 Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
+
+## Run 19:57 Paris
+Local fetch of claude/project-thread-ew1bee: 434805eab2cdacd6fd3b66abe761feb8065e924f. Highest prompt 017. No prompt above 017.
+fold_tail.py sha256 19b3f10f8abbe88f213e139d918aaf0e31c78a44ccdcdd1726e0c27a44f980fd. Hash matched.
+One SSH attempt at 19:58:00 Paris. Succeeded. SSH exit 0 at 19:58:23 Paris.
+No git fetch on the server. Nothing written on the server. Status reads and extra reads ran first on the same connection. Archive streamed after fold_tail.py.
+s014.out: 2026-12-25T18:47:28Z fold 2 test started W=11 S=16. No second fold 2 exit in the tail.
+FOLD=2 full output:
+```
+fold 2: live testphase run pids [4031894]
+pid 4031894: 9 threads; wchan counts {'do_poll.constprop.0': 1, 'futex_wait_queue_me': 8}
+pid 4031894: 2 live descendant processes
+   pid 4108256 age 0.4 min scope - module testphase.scorer
+   pid 4108259 age 0.4 min scope - module testphase.scorer
+fold 2: 1394 unit docs
+fold 2: 0 work dirs without a unit doc
+py-spy not installed or no run pid
+loadavg ['88.81', '89.71', '81.65']
+```
+FOLD=1 full output:
+```
+fold 1: live testphase run pids [3493439]
+pid 3493439: 37 threads; wchan counts {'0': 1, 'do_poll.constprop.0': 10, 'futex_wait_queue_me': 26}
+pid 3493439: 27 live descendant processes
+   pid 4093399 age 2.3 min scope - module smoke.agent_entry
+   pid 4093404 age 2.3 min scope - module smoke.agent_entry
+   pid 4097985 age 1.7 min scope - module smoke.agent_entry
+   pid 4097989 age 1.7 min scope - module smoke.agent_entry
+   pid 4100133 age 1.4 min scope - module smoke.agent_entry
+   pid 4100144 age 1.4 min scope - module smoke.agent_entry
+   pid 4100167 age 1.4 min scope - module smoke.agent_entry
+   pid 4100172 age 1.4 min scope - module smoke.agent_entry
+   pid 4100763 age 1.3 min scope - module smoke.agent_entry
+   pid 4100777 age 1.3 min scope - module smoke.agent_entry
+   pid 4103251 age 1.0 min scope - module smoke.agent_entry
+   pid 4103257 age 1.0 min scope - module smoke.agent_entry
+   pid 4103994 age 0.9 min scope - module smoke.agent_entry
+   pid 4104020 age 0.9 min scope - module smoke.agent_entry
+   pid 4105934 age 0.7 min scope - module smoke.agent_entry
+   pid 4105938 age 0.7 min scope - module smoke.agent_entry
+   pid 4106989 age 0.6 min scope - module agents.modelproc
+   pid 4108142 age 0.5 min scope - module smoke.agent_entry
+   pid 4108145 age 0.5 min scope - module smoke.agent_entry
+   pid 4111306 age 0.1 min scope - module agents.modelproc
+   pid 4111330 age 0.1 min scope - module testphase.scorer
+   pid 4111339 age 0.1 min scope - module testphase.scorer
+   pid 4111525 age 0.1 min scope - module agents.modelproc
+   pid 4111791 age 0.0 min scope - module agents.modelproc
+   pid 4111959 age 0.0 min scope - module agents.modelproc
+   pid 4111995 age 0.0 min scope - module agents.modelproc
+   pid 4112026 age 0.0 min scope - module agents.modelproc
+fold 1: 1449 unit docs
+fold 1: 20 work dirs without a unit doc
+   m9-f1-l0-r8-beta-IRCEL-s1803: newest file 15.5 min ago, 1 files
+   m9-f1-independent-r8-robust_ensemble-XVPCA-s1802: newest file 0.7 min ago, 0 files
+   m9-f1-independent-r8-robust_ensemble-MUENCHEN_RAD-s1801: newest file 0.2 min ago, 1 files
+   m9-f1-independent-r8-robust_ensemble-XVPCA-s1801: newest file 0.1 min ago, 1 files
+   m9-f1-independent-r8-robust_ensemble-WATERINFO_VL-s1803: newest file 0.1 min ago, 1 files
+   m9-f1-independent-r8-robust_ensemble-WATERINFO_VL-s1802: newest file 0.1 min ago, 1 files
+   m9-f1-independent-r8-robust_ensemble-XVPCA-s1803: newest file 0.1 min ago, 1 files
+   m9-f1-independent-r8-robust_ensemble-WATERINFO_VL-s1801: newest file 0.0 min ago, 1 files
+   m9-f1-independent-r8-robust_ensemble-STACKEX-s1803: newest file 0.0 min ago, 1 files
+   m9-f1-independent-r8-robust_ensemble-STACKEX-s1801: newest file -0.0 min ago, 1 files
+py-spy not installed or no run pid
+loadavg ['88.81', '89.71', '81.65']
+```
+FOLD=3 full output:
+```
+fold 3: live testphase run pids [3493479]
+pid 3493479: 41 threads; wchan counts {'do_poll.constprop.0': 14, 'futex_wait_queue_me': 27}
+pid 3493479: 35 live descendant processes
+   pid 4082375 age 3.7 min scope - module smoke.agent_entry
+   pid 4082378 age 3.7 min scope - module smoke.agent_entry
+   pid 4085225 age 3.3 min scope - module smoke.agent_entry
+   pid 4085229 age 3.3 min scope - module smoke.agent_entry
+   pid 4086500 age 3.2 min scope - module smoke.agent_entry
+   pid 4086506 age 3.2 min scope - module smoke.agent_entry
+   pid 4107240 age 0.6 min scope - module smoke.agent_entry
+   pid 4107247 age 0.6 min scope - module smoke.agent_entry
+   pid 4107671 age 0.5 min scope - module smoke.agent_entry
+   pid 4107675 age 0.5 min scope - module smoke.agent_entry
+   pid 4108604 age 0.4 min scope - module smoke.agent_entry
+   pid 4108606 age 0.4 min scope - module smoke.agent_entry
+   pid 4108833 age 0.4 min scope - module smoke.agent_entry
+   pid 4108839 age 0.4 min scope - module smoke.agent_entry
+   pid 4109570 age 0.3 min scope - module agents.modelproc
+   pid 4109755 age 0.3 min scope - module smoke.agent_entry
+   pid 4109758 age 0.3 min scope - module smoke.agent_entry
+   pid 4109910 age 0.3 min scope - module testphase.scorer
+   pid 4109932 age 0.3 min scope - module testphase.scorer
+   pid 4110378 age 0.2 min scope - module smoke.agent_entry
+   pid 4110384 age 0.2 min scope - module smoke.agent_entry
+   pid 4110626 age 0.2 min scope - module smoke.agent_entry
+   pid 4110631 age 0.2 min scope - module smoke.agent_entry
+   pid 4111049 age 0.1 min scope - module agents.modelproc
+   pid 4111205 age 0.1 min scope - module testphase.scorer
+   pid 4111210 age 0.1 min scope - module testphase.scorer
+   pid 4111653 age 0.1 min scope - module agents.modelproc
+   pid 4111847 age 0.0 min scope - module agents.modelproc
+   pid 4111895 age 0.0 min scope - module agents.modelproc
+   pid 4112015 age 0.0 min scope - module smoke.agent_entry
+   pid 4112019 age 0.0 min scope - module smoke.agent_entry
+   pid 4112126 age 0.0 min scope - module agents.modelproc
+   pid 4112133 age 0.0 min scope - module testphase.scorer
+   pid 4112136 age 0.0 min scope - module testphase.scorer
+   pid 4112140 age 0.0 min scope - module agents.modelproc
+fold 3: 626 unit docs
+fold 3: 24 work dirs without a unit doc
+   m9-f3-l0-r4-beta-MUENCHEN_RAD-s3403: newest file 0.2 min ago, 0 files
+   m9-f3-independent-r3-alpha-GIOS-s3301: newest file 0.2 min ago, 1 files
+   m9-f3-independent-r3-alpha-ENERGINET-s3301: newest file 0.1 min ago, 1 files
+   m9-f3-l0-r4-beta-BFE-s3401: newest file 0.1 min ago, 1 files
+   m9-f3-l0-r4-beta-BFE-s3402: newest file 0.1 min ago, 1 files
+   m9-f3-l0-r4-beta-BFE-s3403: newest file 0.1 min ago, 1 files
+   m9-f3-l0-r4-beta-STACKEX-s3401: newest file 0.0 min ago, 1 files
+   m9-f3-l0-r4-beta-MUENCHEN_RAD-s3402: newest file 0.0 min ago, 1 files
+   m9-f3-l0-r4-beta-STACKEX-s3402: newest file 0.0 min ago, 0 files
+   m9-f3-l0-r4-beta-MUENCHEN_RAD-s3401: newest file 0.0 min ago, 1 files
+py-spy not installed or no run pid
+loadavg ['88.81', '89.71', '81.65']
+```
+Fold 2 has 0 work dirs without a unit doc. Fold 1 printed one work dir whose newest file is 15.5 min ago. fold_tail prints only the newest 10 open dirs, so 10 of fold 1's 20 and 14 of fold 3's 24 were not listed.
+Nothing restarted. w_cap not written. w_set not written. No sudo. D0 not started. G7 not run.
