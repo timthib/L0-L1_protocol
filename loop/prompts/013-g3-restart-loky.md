@@ -23,3 +23,7 @@ sleep 30; nohup bash $R/m12/loop/s012_fold3.sh > $R/m12/loop/s012.out 2>&1 &
 On every later connection: `tail -40 $R/m12/loop/s013.out $R/m12/loop/s012.out` and post it. Also append D-13.md and
 its sha256 to SERVER_LOG.md and push (012 step 1), with your line on what you have read.
 Then G7 (sudo agent, gate only) after the lock. D0 only by 012 step 5 (by hand, never in a script).
+
+**Connection (Tim, 25 Dec 11:58 Paris):** if `ssh nics` keeps timing out, switch once to a different VM, stop retries on
+the old one, then try once every 10 min from the new VM only. No further rotation. Both scripts are safe to start
+twice: each exits at once if its `$R/m12/loop/01x.started` folder exists, so check `s013.out` / `s012.out` first.
