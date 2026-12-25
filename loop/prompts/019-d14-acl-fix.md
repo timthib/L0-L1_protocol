@@ -1,4 +1,4 @@
-# 019: D-14 permission fix for the last 3 fold-3 units. ONLY after Tim approves it in his own words.
+# 019: D-14 permission fix for the last 3 fold-3 units. APPROVED by Tim, 25 Dec 22:17 Paris ("1) ok yes, go.").
 
 Why: 3 fold-3 units (no_feedback-r8, framework sigma_damped_trend: FLUNET s3801, FLUNET s3803, IRCEL s3801) failed
 twice with PermissionError (exits 1 and 2). Their L1 sandbox is killed every time (hang guard or cap). The runner then

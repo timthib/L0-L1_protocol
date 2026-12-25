@@ -44,11 +44,11 @@ Post the outputs on PR 43 and in SERVER_LOG.md / loop/results on grok/m9c-gate, 
 
 ## 4. D0 (012 step 5), only when s014.out shows "ALL THREE FOLDS COMPLETE"
 1. `bash $R/m12/loop/d0_checks.sh f8e00ddd3c76b985645f5140b90564dd8575726d486fe95723edf7f2b4479515`. Post its full output.
-2. Only if it prints `ALL CHECKS PASS`, the spend is under 1.32 B tokens, AND the time is before 00:00 Paris on
-   26 Dec: start D0 once, exactly as in 012 step 5 (`d0-batch --folds 1,2,3`, plan v3 files, `--root $R/m11c
+2. Only if it prints `ALL CHECKS PASS`, the spend is under 1.32 B tokens, AND the time is before 03:00 Paris on
+   26 Dec (Tim, 25 Dec 22:17 Paris: "start as soon as the 3 finishes"): start D0 once, exactly as in 012 step 5 (`d0-batch --folds 1,2,3`, plan v3 files, `--root $R/m11c
    --search-root $R/m9c-runs`, LOKY_MAX_CPU_COUNT=4 inline, nohup, output to a log). Post "D0 STARTED HH:MM".
    Never print a D0 value.
-3. If it is 00:00 Paris or later: do NOT start D0. Post "D0 READY, WAITING FOR TIM" and wait for Tim's word on PR 43
+3. If it is 03:00 Paris on 26 Dec or later: do NOT start D0. Post "D0 READY, WAITING FOR TIM" and wait for Tim's word on PR 43
    or from Tim directly.
 4. If any check fails: start nothing, post the output, and wait.
 
