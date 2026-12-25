@@ -1,14 +1,25 @@
-# 013: restart G3 now with LOKY_MAX_CPU_COUNT (replaces 011 steps 1-2; do this before 012)
+# 013 (with 012): one short SSH connection is enough. Fold 3's search is the critical path and does NOT wait for G3.
 
-The live taskset left the fits already running with ~64 OpenMP threads squeezed onto 5 cores (affinity came out as
-96,98-100,103, so part of that range is not allowed here), hence 0 files/min. Do not wait for another window:
+On the next working connection, in this order (about 2 minutes in all):
 ```
-kill -TERM 3879145; sleep 20; ps -p 3879145 && kill -KILL 3879145
+R=/share/timotheethibault-local/l0l1
+cd $R/repo && git fetch -q origin claude/project-thread-ew1bee     # .git only; the checkout stays cc999c2
+for f in loop/bin/s013_g3_chain.sh loop/bin/s012_fold3.sh loop/deviations/D-13.md; do git show FETCH_HEAD:$f > $R/m12/loop/$(basename $f); done
+git rev-parse HEAD; git status --porcelain | head                  # must be cc999c2..., and empty
+nohup bash $R/m12/loop/s013_g3_chain.sh 3879145 > $R/m12/loop/s013.out 2>&1 &
+sleep 30; nohup bash $R/m12/loop/s012_fold3.sh > $R/m12/loop/s012.out 2>&1 &
 ```
-Restart the exact 009 G3 command in tmux window `m9c:g3c`, with `LOKY_MAX_CPU_COUNT=2` added to the same inline `env`
-prefix (no taskset). With --parallel 4 that is at most 8 LightGBM threads. After 2 min post: environ (grep LOKY),
-`ps -o nlwp,pcpu -p <pid>`, files/min. Expect roughly 100-300 files/min and about 15-25 min to pass.
-If files/min is still 0 after 4 min, post `py-spy dump --pid <pid>` if py-spy exists, else
-`cat /proc/<pid>/task/*/wchan | sort | uniq -c`, and continue with 012 anyway (the lock waits for G3).
+(If git fetch cannot reach GitHub, paste the three files with a heredoc from your machine.)
 
-Then 012 from step 1. Test runs and D0 keep LOKY_MAX_CPU_COUNT=4 as written in 012.
+- s013_g3_chain.sh: stops the old G3 (checks it is rehearse-synthetic), restarts it in tmux `g3c` with
+  LOKY_MAX_CPU_COUNT=2, logs environ and files/min, waits for pass, writes the lock (only on a clean testphase/ at
+  cc999c2), then starts the fold 1 and 2 test runs (W=4 S=16 while the runner is up) with LOKY_MAX_CPU_COUNT=4.
+  It stops at the first failed check. It never runs G7 or D0.
+- s012_fold3.sh: lists m11c (no test output may exist yet), logs the D-13 sha256, restores any fold-3 mode 000,
+  checks the gate, takes the pre-sha of fold_1.done, fold_2.done and the freezes, proof snapshot, relaunches the runner
+  (same command, LOKY_MAX_CPU_COUNT=4) in tmux `fold3`, and after 15 min checks proof MISSING 0 CHANGED 0 and
+  pre-sha all OK (one kill -INT and stop otherwise), then reports fold-3 L1 docs per hour.
+
+On every later connection: `tail -40 $R/m12/loop/s013.out $R/m12/loop/s012.out` and post it. Also append D-13.md and
+its sha256 to SERVER_LOG.md and push (012 step 1), with your line on what you have read.
+Then G7 (sudo agent, gate only) after the lock. D0 only by 012 step 5 (by hand, never in a script).
