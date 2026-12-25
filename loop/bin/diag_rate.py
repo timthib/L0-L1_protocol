@@ -49,13 +49,16 @@ if gw:
         if NOW - t > 900:
             continue
         g = "test" if str(r.get("run_id", "")).startswith("m11") else "search"
-        a = agg.setdefault(g, {"calls": 0, "non200": 0, "tok": 0})
+        a = agg.setdefault(g, {"calls": 0, "non200": 0, "tok": 0, "codes": {}})
+        k = f"{r.get('status')}/{r.get('upstream', '')}/{r.get('error', '')}"
+        a["codes"][k] = a["codes"].get(k, 0) + 1
         a["calls"] += 1
         a["non200"] += int(r.get("status") != 200)
         a["tok"] += int(r.get("total_tokens") or 0)
     for g, a in sorted(agg.items()):
         print(f"gw15 {g}: calls {a['calls']} ({a['calls'] / 15:.1f}/min) non200 {a['non200']} "
               f"({100 * a['non200'] / max(1, a['calls']):.2f}%) tokens {a['tok']}")
+        print(f"  codes {g}: " + ", ".join(f"{k}={v}" for k, v in sorted(a["codes"].items(), key=lambda x: -x[1])[:8]))
     tot = sum(a["calls"] for a in agg.values())
     bad = sum(a["non200"] for a in agg.values())
     print(f"gw15 all: calls {tot} non200 {bad} ({100 * bad / max(1, tot):.2f}%) unparsed_lines {bad_ts}")
