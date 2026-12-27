@@ -1,9 +1,9 @@
-# Test plan (M8), version 1
+# Test plan (M8), version 3
 
 **What this file is.** The list of every choice that can touch the final test, written down before the
 search starts and then hashed. After the hash nobody can change a metric, a test, an arm, R, S or I
 because of what the results look like. A reviewer checks the hash against this text. `methodology.md`
-explains every rule, including the deviations D-1 to D-7 recorded before this hash. This file fixes
+explains every rule, including the deviations D-1 to D-11 recorded before this hash. This file fixes
 the values. If the two disagree, this file is wrong and is re-rendered before the hash; a disagreement
 found after the hash is logged as a deviation and resolved by the methodology text as hashed.
 
@@ -15,11 +15,11 @@ decision or a record still missing; the renderer refuses to produce the final pl
 
 | Item | Value |
 | --- | --- |
-| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-7) | Tim, 18 Dec 2026 (T2), 2026-12-18T12:24+08:00 |
-| Methodology | `methodology.md` at commit `1eb4d519dbd58b4711a9d1180600be9cd790ad3b`, SHA-256 `11742f3179893a278e04c9fc49bcdac0a73a1baa40f5db871c249ef3034637d3` |
-| Planned search start | 2026-12-18T12:00:00+08:00 |
-| All work ends | 24 Dec 2026, 00:00 CST: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine ends on 25 Dec 2026 (D-7). |
-| Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback). Methodology, "Deviations recorded before the hash". |
+| Confirmed by Tim (R = 8, S = 3, I = 5, temperature 0.7, waiver D-2, deviations D-3 to D-11) | Tim, 23 Dec 2026 (D-10, D-11), 2026-12-24T01:12+08:00 |
+| Methodology | `methodology.md` at commit `ff1a4f744a49b098c01e3e94c090ccd44900a177`, SHA-256 `278207e6014fcf50302574ed8117cf0032a8b192c7b269e08fd27dd72e3a1ae3` |
+| Planned search start | 2026-12-24T01:12:00+08:00 |
+| All work ends | 25 Dec 2026, 18:00 CST: search, freeze, test phase, the one D0 batch, and the copy off the server. Access to the machine lasts through 25 Dec 2026 (D-7, D-8, D-10). |
+| Deviations declared before this hash | D-1 (seed gate is SD_seed/√S); D-2 (S = 3 with the seed gate failed, a waiver); D-3 (pilot measured with a scoring shortcut); D-4 (n = 4, I = 5); D-5 (stricter B.7 (1) readings); D-6 (CPU only); D-7 (deadline, fold-by-fold schedule, fold-3 fallback); D-8 (full rerun on the corrected L1 harness v2, design choices C1 to C5, new end date); D-9 (gate pilot: run 0 of each arm in fold 1, its thresholds, and its runs count); D-10 (end date 25 Dec 2026, 18:00 CST, fold-3 fallback 25 Dec 2026, 06:00 CST); D-11 (first gate pilot failed on two intake faults, fixed; gate pilot repeated on a new root). Methodology, "Deviations recorded before the hash". |
 
 ## 1. Arms, runs and seeds
 
@@ -139,7 +139,7 @@ Cutoff probe, run on 17 Dec 2026 (`m8/cutoff_probe_result.json`, questions `m8/c
 - No browsing and no search tools. The agent user's only network route is the Model Studio endpoint
   (M1: `firewall_apply_ok uid=999`, `sandbox_checks=PASS`). The M1 sandbox probe is re-run on the
   launch machine before the search, and its output is kept with the launch lock.
-- Shared starting context, the same text for all three arms: `agents/context.py`, SHA-256 `8cc1dd24b53ef7edad53edf3e8a082463afdad1db8e0494c21bd634750f7860f`.
+- Shared starting context, the same text for all three arms: `agents/context.py`, SHA-256 `5f0a273ca19fcbf2c90af842525f4bc0389bdf2c3e907d2a60e742f866038f34`.
 - Python environment: lock file `experiment_design/arf_env.lock`, SHA-256 `e9d279f98f158ea1b4a9ecf80883c7bcfd1a0e82d073acebfa85c1b859c08019` (conda explicit + pip).
 
 **Three hashes, three moments.**
@@ -162,7 +162,8 @@ Why: the pilot measured how noisy the study is, and the schedule is fixed by the
 
 The pilot ran on fold 1 T_train only, at I = 10, with GPUs visible, was scored on T_train only, and
 is discarded. Its checkpoints were scored with each L1 run's final model, not the best model so far
-(D-3). Every number below carries that caveat.
+(D-3). It also ran on the old L1 harness, where about half of all L1 runs produced no valid model
+(D-8). Every number below carries both caveats.
 
 | Quantity | Value |
 | --- | --- |
@@ -175,7 +176,7 @@ is discarded. Its checkpoints were scored with each L1 run's final model, not th
 | SD_run | 0.2000 |
 | SD_run / √R at R = 8 | 0.0707, so the run gate **pass** (measured at I = 10) |
 | Smallest R that passes the run gate | 8 |
-| Largest R that finishes by 24 Dec 2026, 00:00 CST at S = 3 | 8 |
+| Largest R that finishes by 25 Dec 2026, 18:00 CST at S = 3 | 8 |
 | Signal reading | null_rq1_expected_b7_2_leads (spread between frameworks / spread across seeds = 0.740) |
 
 **R, S, I.** R = 8, S = 3 and the temperature are fixed by D-2; I = 5 by D-4. The waiver covers the
@@ -225,13 +226,15 @@ about 5 points of power: the limit is the 15 clusters.
   runs, which use only D1_train and D1_eval, start then.
 - **D0 stays one batch.** All D0 scoring happens in one batch after the last fold. No D0 number
   exists earlier.
-- **Fallback.** If fold 3's search cannot finish by **22 Dec 2026, 12:00 CST**, fold 3 is dropped
+- **Fallback.** If fold 3's search cannot finish by **25 Dec 2026, 06:00 CST** (D-10), fold 3 is dropped
   whole and RQ1 is computed on the 10 clusters of folds 1 and 2 (2¹⁰ = 1,024 sign patterns). The
   paper reports the cut. A cut inside a fold is not allowed: it would fall on independent sampling,
   which runs last.
+- **Gate pilot (D-9).** The search opens with run 0 of each arm in fold 1 and stops. It continues
+  on the same root only if the D-9 thresholds hold; those three runs are then the first runs of fold 1.
 - **Throughput.** 35 L1 inner loops at once (the API limit measured in M1). Scoring runs in its own
   pool, outside those 35 (49 at once), sized from the machine's memory at 4 GB per
-  job. Per-run times: M6 debrief (inner loop 193.803 s, scoring 401.354 s per model); k = 1.17 from the M9 tiny run, 18 Dec 2026.
+  job. Per-run times: 22 Dec 2026: inner loop 128.6 s (v1/v2 replay), scoring job 11.1 s wall and 13.3 CPU-s, 3 jobs per L1 run.
 
 ## 7. How a framework is scored
 
@@ -252,7 +255,9 @@ about 5 points of power: the limit is the 15 clusters.
 - Hand-over: each run sends its 4 best frameworks by J_sel on T_train, over all iterations. The same
   rule applies to every arm. Election: the best of those 4 by J_sel on T_eval, after full L1 runs on
   T_eval with S seeds.
-- Harness code: `harness/`, SHA-256 `90e3b7f2591e5f39cfd45334c09588c1218913e5bf16eb29549dd60a073f35d1`.
+- Harness code: `harness/`, SHA-256 `723696a78caee8c2294764d12c47ea5569f0c027f684bcdef1598ef49d4a64d5`.
+- Agent code (L0 and L1 loops, model loader, sandbox): `agents/`, SHA-256 `70bacd58a802ca27131acc87b5e42a8b16bb41ca4fba8c7632b4df74c80f4562`.
+- L1 entry point and its helpers: `smoke/`, SHA-256 `8981e0de76d3f8784885addb165f56a3fc324e97b0cc70673dfdd5e14cac6775`.
 
 ## 8. Reference points (descriptive, not tests)
 
@@ -333,7 +338,7 @@ about 5 points of power: the limit is the 15 clusters.
   the pinned LLM at temperature 0 from a fixed prompt; plus counts from the registry (models per seed,
   families, T_1 reached, failed submits, tokens). Never shown to an agent, never used in a choice, and
   labelled exploratory in the paper.
-- Analysis code: `analysis/`, SHA-256 `453494e586dd076e46a0b36b1fa5c8105f829bc54026baed23b0b0e63697ca21`. Running this code is the analysis.
+- Analysis code: `analysis/`, SHA-256 `93bd65f71a183345bea080287f861311aa6e39bd4e5b17789949b34fa0625870`. Running this code is the analysis.
 
 ## 10. Test phase (M11)
 
@@ -365,4 +370,4 @@ Then its directory is hashed into the test-phase lock (section 5).
 **Copies off the server.**
 - The registry index, the hashes and the logs, daily.
 - The full registry at each fold's freeze.
-- The D0 batch results and the analysis output as soon as they exist, and before 24 Dec 2026, 00:00 CST.
+- The D0 batch results and the analysis output as soon as they exist, and before 25 Dec 2026, 18:00 CST.

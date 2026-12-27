@@ -1,36 +1,35 @@
-# L0-L1 monitor
+# L0-L1 site
 
-A static site: the explainer, the live run view, and the pre-registered result frames. Localhost is where it is built. Vercel is where it will be published later. This tree does not deploy.
+The public site of the study, deployed by Vercel from `main` (project root `monitor/`). A static Vite and
+React build with five pages: Overview, Design, Plan, Status and, once published, Results.
 
-The cluster is not reachable from Vercel. A feed reaches the site only when a later laptop deploy copies a file into this project and builds again. There is no switch that turns sealed figures on.
+- Every fact the pages state lives in `src/content/study.ts`. Update the status there (`STATUS_DATE`,
+  `TIMELINE`) when the study moves on.
+- `/plan` shows the hashed test plan v3, copied into `src/plan/` by `scripts/sync_plan.py` (see below).
+- `/results` shows raw results only when `public/data/results.json` exists. That path is gitignored, and
+  without the file the site says the results are not public and hides the Results link. Nothing in the
+  repository holds a result value. `scripts/build_results.py` writes the file from the analysis output
+  archive (numbers only, no readings); publishing it is the study lead's decision.
+- The old live-run board and the empty result frames were retired once the search ended. The reader below
+  is kept as a record and is no longer used by the site.
 
 ## Localhost
 
 ```bash
 cd monitor
-npm install
-npm run dev
+npm ci
+npm run dev        # http://127.0.0.1:5173
+npm run build && npm run preview   # http://127.0.0.1:4173
 ```
 
-The dev server listens on `http://127.0.0.1:5173`.
+To preview the results page locally, without committing anything:
 
 ```bash
-npm run build
-npm run preview
+PYTHONPATH=. python3 monitor/scripts/build_results.py --m11c <extracted F_final>/m11c \
+    --archive-sha256 <sha256 of F_final.tgz>
 ```
 
-`npm run preview` serves the production build on `http://127.0.0.1:4173`. That build does not include `fixtures/results.sample.json`. With neither data file present, the live page draws the search with every node not started, and each result frame says it is waiting for the sealed batch.
-
-## Two files, both gitignored
-
-| File | When it exists | What the site does without it |
-| --- | --- | --- |
-| `monitor/data/live.json` | During the search, written by `monitor/reader` on a laptop | The live board is drawn. Every node is not started |
-| `monitor/data/results.json` | After the test phase, written by the hashed analysis program | Each frame says the figure is waiting for the sealed batch |
-
-Neither file is in the first git deploy. Do not commit them. The reader refuses to publish while either path is staged, and it never writes `results.json`.
-
-## Reader
+## Reader (retired from the site)
 
 The reader walks a monitor root on a laptop. It accepts `<root>/<arm>/summary.json` and, later, `<root>/<fold>/<arm>/<run>/`. It writes the live feed only.
 
@@ -52,8 +51,6 @@ python3 -m unittest discover -s monitor/reader/tests -v
 
 The harness check cells say "not recorded" unless a `harness_checks.json` sidecar is in the run directory. That sidecar is not written by the arm driver today.
 
-In development only, when `results.json` is absent, the result frames may fill from `fixtures/results.sample.json`. Those numbers are a layout sample. They are not the sealed batch.
-
 ## Test plan page
 
 `/plan` shows a copy of the test plan kept in `src/plan/test_plan.md`, with its source path, git commit and SHA-256 in `src/plan/plan_source.json`. The build reads nothing outside `monitor/`. Refresh the copy with `scripts/sync_plan.py`, which reads the plan through `git show` at a ref:
@@ -62,27 +59,18 @@ In development only, when `results.json` is absent, the result frames may fill f
 git fetch origin
 # Stage 1: the draft Tim validated on 18 Dec 2026
 python3 monitor/scripts/sync_plan.py --ref origin/main --source m8/test_plan.DRAFT.md
-# Stage 2: the hashed plan, after the launch lock
-python3 monitor/scripts/sync_plan.py --ref test-plan-v1 \
-    --source m8/test_plan.md --lock m8/test_plan.lock.json
+# Stage 2: the hashed plan, after the launch lock (v3 is the plan in force)
+python3 monitor/scripts/sync_plan.py --ref origin/grok/test-plan-v3 \
+    --source m8/test_plan.v3.md --lock m8/test_plan.v3.lock.json
 ```
 
 With `--lock`, the script refuses unless the copy's SHA-256 equals the plan hash recorded in the lock (`body.plan.sha256`, the same hash `m8/hash_plan.py` takes), and it records `TEST_PLAN_HASH`. The page then drops the draft banner and shows that hash.
 
 ## Vercel
 
-Set the project root directory to `monitor/`. `vercel.json` in this folder is the Vite build. It sets no environment variables.
+Project `l0-l1-protocol-fj9h`, root directory `monitor/`, linked to this repository: production follows
+`main`, and every other branch gets a preview URL. `vercel.json` here is the Vite build. It sets no
+environment variables, and the site has no API key and no server path.
 
-The rewrite sends every path except `/data/` and `/assets/` to `index.html`, so `/live` and `/results` open directly. A missing `/data/*.json` still answers 404, which the pages read as "not published".
-
-Git-linked setup (dashboard): Add New → Project → import `timthib/L0-L1_protocol` → Root Directory `monitor` → Deploy. Production follows `main`; other branches get preview URLs.
-
-`vercel link`, and the first deploy, need Tim's Vercel login. This session stops at the project files and that command. It does not deploy, and it does not log in.
-
-```bash
-cd monitor
-vercel link
-vercel deploy
-```
-
-Do not add Vercel environment variables. The site has no API key and no server path.
+A second Vercel project, `l0-l1-protocol` (root `setup/probes`), fails on every commit and does not serve
+this site. It can be disconnected in the Vercel dashboard.

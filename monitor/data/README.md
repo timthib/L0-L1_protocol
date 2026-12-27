@@ -1,1 +1,1 @@
-`live.json` and `results.json` are gitignored. They are not created in this tree. A later laptop deploy copies in whichever file it has, then builds. Until then the live board is drawn with every node not started, and each result frame stays empty.
+`live.json` and `results.json` are gitignored and are not created in this tree. The site no longer reads this folder: the live board was retired after the search, and raw results, if published, go to `public/data/results.json` (also gitignored). See `monitor/README.md`.
