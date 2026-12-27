@@ -1,0 +1,185 @@
+/**
+ * Every fact the site states about the study, in one place.
+ *
+ * This site is public. It describes the design, the plan and where the study stands. It never
+ * carries a result: no D0 score, no test outcome, no reading of RQ1. Results stay sealed until
+ * the study's lead publishes them.
+ */
+
+export const REPO = "https://github.com/timthib/L0-L1_protocol";
+
+export function repoFile(path: string, ref = "main"): string {
+  return `${REPO}/blob/${ref}/${path}`;
+}
+
+export const STATUS_DATE = "27 December 2026";
+
+export const MODEL = {
+  id: "deepseek-v4-flash-0731",
+  host: "Alibaba Model Studio, Singapore endpoint",
+  cutoff: "some data collected approximately no later than May 2025",
+  temperature: 0.7,
+};
+
+export const SEALED_WINDOW = "1 July 2025 to 30 June 2026";
+
+export type Fact = { value: string; label: string };
+
+export const HEADLINE_FACTS: Fact[] = [
+  { value: "15", label: "independent data sources, one series each" },
+  { value: "3", label: "folds, each source tested exactly once" },
+  { value: "72", label: "search runs, 24 per arm" },
+  { value: "1,320", label: "frameworks written by the agents" },
+  { value: "4,365", label: "sealed test-phase units" },
+  { value: "1", label: "batch of sealed scores, computed once" },
+];
+
+export type ArmInfo = { key: string; name: string; role: string; sees: string[]; hidden: string[]; body: string };
+
+export const ARMS: ArmInfo[] = [
+  {
+    key: "l0",
+    name: "Guided search",
+    role: "The method",
+    sees: ["Its earlier frameworks", "Their scores and failure reports"],
+    hidden: [],
+    body:
+      "An LLM agent (L0) writes four forecasting frameworks per round for five rounds. After each round it reads how its frameworks scored and writes the next ones.",
+  },
+  {
+    key: "no_feedback",
+    name: "Search without feedback",
+    role: "The mechanism control",
+    sees: ["Its earlier frameworks"],
+    hidden: ["Scores and failure reports"],
+    body:
+      "The same agent, the same rounds, the same history, with every score removed. If guided search wins and this arm does not improve over rounds, the gain comes from the feedback, not from trying more often.",
+  },
+  {
+    key: "independent",
+    name: "Independent sampling",
+    role: "The primary comparator",
+    sees: [],
+    hidden: ["History", "Scores"],
+    body:
+      "Fresh frameworks drawn from the same starting prompt, each on its own, until this arm has spent exactly what its paired guided run spent. The equal-cost baseline any search method has to beat.",
+  },
+];
+
+export type Step = { n: number; title: string; body: string; who: "agent" | "harness" };
+
+export const PROTOCOL_STEPS: Step[] = [
+  { n: 1, title: "Context", body: "The objective, the training tasks and the budget caps. The same text for every arm.", who: "harness" },
+  { n: 2, title: "L0 writes frameworks", body: "Four per round: code, prompts and a configuration that tell L1 how to build a forecaster.", who: "agent" },
+  { n: 3, title: "L1 builds models", body: "For each framework, task and seed, an inner agent writes and refines forecasting code for 6 to 20 iterations.", who: "agent" },
+  { n: 4, title: "Harness scores", body: "Checks every model, picks the best so far on a selection window and scores it on a later window the agents never see.", who: "harness" },
+  { n: 5, title: "Report", body: "Training-task scores go back to L0 (guided arm only). Then the next round starts.", who: "harness" },
+  { n: 6, title: "Election", body: "After five rounds, the top four frameworks are re-run on election sources the search never used, and one is elected.", who: "harness" },
+  { n: 7, title: "Sealed test", body: "The elected framework is run fresh on test sources nobody used, and scored once on the sealed year.", who: "harness" },
+];
+
+export type FoldRow = { fold: number; train: string; elect: string; test: string };
+
+export const GROUPS: Record<string, string[]> = {
+  A: ["ARXIV", "ENERGINET", "GIOS", "TREASURY", "ZENODO"],
+  B: ["BFE", "MUENCHEN_RAD", "STACKEX", "WATERINFO_VL", "XVPCA"],
+  C: ["FLUNET", "IRCEL", "LYFT", "RIVM", "TOR"],
+};
+
+export const FOLDS: FoldRow[] = [
+  { fold: 1, train: "A", elect: "B", test: "C" },
+  { fold: 2, train: "B", elect: "C", test: "A" },
+  { fold: 3, train: "C", elect: "A", test: "B" },
+];
+
+export type Window = { name: string; share: string; use: string; tone: "agent" | "harness" | "sealed" };
+
+export const WINDOWS: Window[] = [
+  { name: "D1_train", share: "50%", use: "L1 fits models", tone: "agent" },
+  { name: "D1_eval", share: "20%", use: "L1 checks its own work", tone: "agent" },
+  { name: "D1_sel", share: "15%", use: "Harness picks the best model", tone: "harness" },
+  { name: "D1_score", share: "15%", use: "Harness scores it", tone: "harness" },
+  { name: "D0", share: "12 months", use: "Sealed test year, scored once", tone: "sealed" },
+];
+
+export type Hash = { label: string; value: string; note: string; href?: string };
+
+export const PLAN_COMMIT = "cc999c2e498ac0c71fbfda4fb704e03c830e63be";
+
+export const HASHES: Hash[] = [
+  {
+    label: "Test plan v3 (in force)",
+    value: "705fe16d900f823020d9cf64b8c00241d493c3983978cec24dc9c0914959c432",
+    note: "Hashed 23 Dec 2026, 17:12 UTC, before the corrected search started. Pins the plan text, the methodology, the analysis code, the harness, the data manifest and the environment.",
+    href: repoFile("m8/test_plan.v3.lock.json", PLAN_COMMIT),
+  },
+  {
+    label: "Test plan v1 (superseded)",
+    value: "caee57efdad771574069570d11283f8b85412a779f1806a1ea5d013bc922bd5b",
+    note: "Hashed 19 Dec 2026 for the first search, which was replaced (deviation D-8). Kept as a record.",
+    href: repoFile("m8/test_plan.lock.json"),
+  },
+];
+
+export type Deviation = { id: string; title: string; when: string; href: string };
+
+const METHOD = repoFile("methodology.md");
+const DEV_REF = "claude/project-thread-ew1bee";
+
+export const DEVIATIONS: Deviation[] = [
+  { id: "D-1", when: "before the hash", title: "The seed gate is corrected to the spread of the mean over seeds, as its stated purpose requires.", href: METHOD },
+  { id: "D-2", when: "10 Dec", title: "The search runs at 3 seeds with the seed gate failed. Recorded as a waiver, not a pass.", href: METHOD },
+  { id: "D-3", when: "17 Dec", title: "The pilot's sizing numbers were measured with a scoring shortcut. Disclosed; nothing in the experiment changes.", href: METHOD },
+  { id: "D-4", when: "17 Dec", title: "Four frameworks per round and five rounds, the same for every arm.", href: METHOD },
+  { id: "D-5", when: "17 Dec", title: "Stricter readings for the headline result: a gain is claimed only when every check passes.", href: METHOD },
+  { id: "D-6", when: "17 Dec", title: "CPU only, so a hardware change can never fall unevenly on the arms.", href: METHOD },
+  { id: "D-7", when: "17 Dec", title: "Schedule, fold-by-fold freezes, and a pre-declared fallback that drops fold 3 whole.", href: METHOD },
+  { id: "D-8", when: "22 Dec", title: "The first search ran on an inner-agent harness that hid basic facts from the agent. The search is rerun in full on a corrected harness.", href: METHOD },
+  { id: "D-9", when: "22 Dec", title: "A gate pilot opens the rerun, with pass thresholds fixed in advance.", href: METHOD },
+  { id: "D-10", when: "23 Dec", title: "The end date and the fold-3 cut-off move to 25 Dec.", href: METHOD },
+  { id: "D-11", when: "23 Dec", title: "The first gate pilot failed on two intake faults of ours. Both are fixed; the gate pilot is repeated under plan v3 and passes.", href: METHOD },
+  { id: "D-13", when: "25 Dec", title: "Fold 3 is brought back after its cut-off, which outside outages had caused. Decided before any test-phase output existed. (Replaces a draft, D-12, never used.)", href: repoFile("loop/deviations/D-13.md", DEV_REF) },
+  { id: "D-14", when: "25 Dec", title: "32 test units hit by a sandbox permission fault were run again. The analysis is reported both ways: as recorded, and with all 32 counted as failures.", href: repoFile("loop/deviations/D-14.md", DEV_REF) },
+  { id: "D-15", when: "25 Dec", title: "The model drift checks on the rerun ran late; the final one ran after the sealed batch had started.", href: repoFile("loop/deviations/D-15.md", DEV_REF) },
+];
+
+export type Milestone = { date: string; title: string; body: string; state: "done" | "now" | "next" };
+
+export const TIMELINE: Milestone[] = [
+  { date: "Nov 2026", state: "done", title: "Protocol and design", body: "The seven-step protocol, the 15 sources chosen under a written contamination rule, and the fold assignment." },
+  { date: "4 Dec", state: "done", title: "Pilot", body: "One fold, used only to size the study. Its runs are discarded." },
+  { date: "19–20 Dec", state: "done", title: "First search", body: "Plan v1 hashed and 72 runs completed. An audit then found that most inner-agent runs failed because of our harness, so this search was replaced (D-8)." },
+  { date: "22–23 Dec", state: "done", title: "Corrected harness and plan v3", body: "Harness fixed, plan v3 hashed, and a gate pilot with pass thresholds set in advance. It failed once, was fixed and then passed (D-9, D-11)." },
+  { date: "24–25 Dec", state: "done", title: "Search, on the corrected harness", body: "72 runs and 1,320 frameworks across 3 folds, through a full disk, an API billing stop and a host outage. Fold 3 was brought back after its cut-off (D-13)." },
+  { date: "25 Dec", state: "done", title: "Freeze and sealed test phase", body: "Each fold frozen, the test-phase runner locked, then 4,365 units run fresh on test sources (D-14)." },
+  { date: "25 Dec", state: "done", title: "Sealed scores and analysis", body: "The sealed year scored once, in one batch. The pre-registered analysis and its sensitivity version were run as hashed." },
+  { date: "Now", state: "now", title: "Reading the sealed results", body: "As the plan requires, the study's lead reads the sealed results first, before any interpretation is written." },
+  { date: "Next", state: "next", title: "Write-up", body: "The results, every deviation and both versions of the analysis, reported whatever they show." },
+];
+
+export const ALWAYS_REPORTED = [
+  {
+    title: "The one primary test",
+    body: "Guided search against independent sampling on the sealed score, one-sided, with its intervals and the three fold means.",
+  },
+  {
+    title: "The smallest gain the design rules out",
+    body: "So that a null result reads as \"no gain larger than this\" instead of \"no evidence\".",
+  },
+  {
+    title: "How much a naive evaluation overstates",
+    body: "Scores measured without the task and time seals, set against the sealed ones. A headline result in its own right.",
+  },
+  {
+    title: "Whether feedback helps over rounds",
+    body: "The score of the framework that would have been elected after each round, guided against no-feedback.",
+  },
+  {
+    title: "Diagnostics",
+    body: "How well the election picks, how optimistic it is, overfitting, failure rates, and how diverse each arm's frameworks were.",
+  },
+  {
+    title: "Every deviation",
+    body: "Including the replaced first search and the 32 re-drawn test units, with the analysis reported both ways.",
+  },
+];

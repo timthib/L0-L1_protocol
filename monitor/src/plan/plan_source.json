@@ -1,12 +1,12 @@
 {
-  "git_commit": "74e624082f778b30f436e314318116c70aad5e97",
-  "git_ref": "test-plan-v1",
-  "lock_created_utc": "2026-12-19T02:29:13Z",
-  "lock_git_commit": "99049f85e51c717ea1096935e58d9f9e75969cd8",
-  "lock_path": "m8/test_plan.lock.json",
-  "lock_plan_sha256": "c4062d097679b5d9816f6a5a303fd533286d0bc57451689aa4808ce13a3386b7",
-  "sha256": "c4062d097679b5d9816f6a5a303fd533286d0bc57451689aa4808ce13a3386b7",
-  "source_path": "m8/test_plan.md",
+  "git_commit": "cc999c2e498ac0c71fbfda4fb704e03c830e63be",
+  "git_ref": "origin/grok/test-plan-v3",
+  "lock_created_utc": "2026-12-23T17:12:41Z",
+  "lock_git_commit": "910f5613c81f4075617bba9739ffb72d2719f23f",
+  "lock_path": "m8/test_plan.v3.lock.json",
+  "lock_plan_sha256": "483292a9d9875caf6939d1dc4783fee735c8537889621514df93bddc6f1f68f7",
+  "sha256": "483292a9d9875caf6939d1dc4783fee735c8537889621514df93bddc6f1f68f7",
+  "source_path": "m8/test_plan.v3.md",
   "stage": "hashed",
-  "test_plan_hash": "caee57efdad771574069570d11283f8b85412a779f1806a1ea5d013bc922bd5b"
+  "test_plan_hash": "705fe16d900f823020d9cf64b8c00241d493c3983978cec24dc9c0914959c432"
 }
