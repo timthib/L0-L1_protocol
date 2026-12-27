@@ -6,10 +6,11 @@ React build with five pages: Overview, Design, Plan, Status and, once published,
 - Every fact the pages state lives in `src/content/study.ts`. Update the status there (`STATUS_DATE`,
   `TIMELINE`) when the study moves on.
 - `/plan` shows the hashed test plan v3, copied into `src/plan/` by `scripts/sync_plan.py` (see below).
-- `/results` shows raw results only when `public/data/results.json` exists. That path is gitignored, and
-  without the file the site says the results are not public and hides the Results link. Nothing in the
-  repository holds a result value. `scripts/build_results.py` writes the file from the analysis output
-  archive (numbers only, no readings); publishing it is the study lead's decision.
+- `/results` shows the raw results from `public/data/results.json`, with explanations of how to read
+  them and no interpretation. The study's lead approved publishing them on 27 Dec 2026, so the file is
+  committed. `scripts/build_results.py` writes it from the analysis output archive (numbers only, no
+  readings) and refuses unless the recomputed report equals the official one. Without the file, the site
+  says the results are not public and hides the Results link.
 - The old live-run board and the empty result frames were retired once the search ended. The reader below
   is kept as a record and is no longer used by the site.
 
@@ -22,7 +23,7 @@ npm run dev        # http://127.0.0.1:5173
 npm run build && npm run preview   # http://127.0.0.1:4173
 ```
 
-To preview the results page locally, without committing anything:
+To rebuild the results file from the analysis output archive:
 
 ```bash
 PYTHONPATH=. python3 monitor/scripts/build_results.py --m11c <extracted F_final>/m11c \

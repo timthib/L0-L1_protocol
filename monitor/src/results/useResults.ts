@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 /**
  * The raw-results file, written by monitor/scripts/build_results.py into monitor/public/data/
- * (gitignored). It holds numbers only: no reading, no "settled" flag, no interpretation.
+ * (committed since 27 Dec 2026). It holds numbers only: no reading, no "settled" flag, no interpretation.
  * When the file is absent, the site says the results are not public.
  */
 

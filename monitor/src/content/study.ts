@@ -1,9 +1,10 @@
 /**
  * Every fact the site states about the study, in one place.
  *
- * This site is public. It describes the design, the plan and where the study stands. It never
- * carries a result: no D0 score, no test outcome, no reading of RQ1. Results stay sealed until
- * the study's lead publishes them.
+ * This site is public. It describes the design, the plan and where the study stands. The raw
+ * results live in public/data/results.json (built by monitor/scripts/build_results.py) and are
+ * shown on the results page as numbers with explanations of how to read them. The site states no
+ * conclusion and no reading of RQ1 until the study's lead writes one.
  */
 
 export const REPO = "https://github.com/timthib/L0-L1_protocol";
@@ -153,7 +154,8 @@ export const TIMELINE: Milestone[] = [
   { date: "24–25 Dec", state: "done", title: "Search, on the corrected harness", body: "72 runs and 1,320 frameworks across 3 folds, through a full disk, an API billing stop and a host outage. Fold 3 was brought back after its cut-off (D-13)." },
   { date: "25 Dec", state: "done", title: "Freeze and sealed test phase", body: "Each fold frozen, the test-phase runner locked, then 4,365 units run fresh on test sources (D-14)." },
   { date: "25 Dec", state: "done", title: "Sealed scores and analysis", body: "The sealed year scored once, in one batch. The pre-registered analysis and its sensitivity version were run as hashed." },
-  { date: "Now", state: "now", title: "Reading the sealed results", body: "As the plan requires, the study's lead reads the sealed results first, before any interpretation is written." },
+  { date: "27 Dec", state: "done", title: "Raw results published", body: "The study's lead read the sealed results first, as the plan requires. The raw numbers are now public, with explanations and without interpretation." },
+  { date: "Now", state: "now", title: "Interpreting the results", body: "The readings the plan defines, and the discussion, are being written." },
   { date: "Next", state: "next", title: "Write-up", body: "The results, every deviation and both versions of the analysis, reported whatever they show." },
 ];
 
@@ -182,4 +184,17 @@ export const ALWAYS_REPORTED = [
     title: "Every deviation",
     body: "Including the replaced first search and the 32 re-drawn test units, with the analysis reported both ways.",
   },
+];
+
+/**
+ * Sources where the gradient-boosting reference scores the failure value. Found by reading the
+ * test-phase records (27 Dec 2026); the pinned analysis is unchanged.
+ */
+export const GBM_FAILURES: { source: string; cause: "gap" | "timeout"; detail: string }[] = [
+  { source: "FLUNET", cause: "gap", detail: "All 8 grid points stop on D1_eval at an origin with a missing lag; the tie rule picks point 0, which stops the same way on D1_score." },
+  { source: "IRCEL", cause: "gap", detail: "All 8 grid points stop on D1_eval at an origin with a missing lag; the tie rule picks point 0, which stops the same way on D1_score." },
+  { source: "RIVM", cause: "gap", detail: "All 8 grid points stop on D1_eval at an origin with a missing lag; the tie rule picks point 0, which stops the same way on D1_score." },
+  { source: "TOR", cause: "gap", detail: "All 8 grid points stop on D1_eval at an origin with a missing lag; the tie rule picks point 0, which stops the same way on D1_score." },
+  { source: "GIOS", cause: "gap", detail: "The grid runs on D1_eval, but the chosen point meets an origin with a missing lag on D1_score." },
+  { source: "ENERGINET", cause: "timeout", detail: "The D1_score job hit the 380 s time limit during the busiest scoring hour of the test phase. Rerun off the server, the same code passes the checks in about 20 s." },
 ];
