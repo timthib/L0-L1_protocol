@@ -108,7 +108,6 @@ Desktop.ini
 monitor/.vercel/
 monitor/data/live.json
 monitor/data/results.json
-monitor/public/data/
 monitor/node_modules/
 monitor/dist/
 

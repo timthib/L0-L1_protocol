@@ -1,11 +1,26 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { GBM_FAILURES, SEALED_WINDOW } from "../content/study";
 import { useResults, type Arm, type Comparison, type ResultsFile, type Version } from "../results/useResults";
 
 const ARM: Record<string, string> = { l0: "Guided", no_feedback: "No feedback", independent: "Independent", contrast: "Contrast" };
 const CMP: Record<Comparison, string> = { l0_vs_independent: "Guided − independent", l0_vs_no_feedback: "Guided − no feedback" };
 const VER: Record<Version, string> = { main: "As recorded", d14: "D-14 sensitivity" };
 const FOLD_CLASS = ["", "f1", "f2", "f3"];
+const FAILURE_S = -Math.log(2);
+const isFailure = (v: number | null | undefined) => v != null && Math.abs(v - FAILURE_S) < 1e-6;
+
+/** What each group of measures is, in plain words. Definitions only, no reading. */
+const GROUPS: { group: string; title: string; text: string }[] = [
+  { group: "J0", title: "Sealed score", text: "J₀ averaged over each fold's test sources. P is the same score taken at the last round only. The log gap to gradient boosting compares J₀ with the reference, only on the sources where the reference beats seasonal naive by at least 5% in MASE on the sealed year." },
+  { group: "failure", title: "Failures", text: "The share of sealed-year scores that are failures (no valid forecast), each counted at −log 2." },
+  { group: "b7", title: "How much an unsealed evaluation overstates", text: "From the tasks: the elected framework's score on the election (or training) sources during the search, minus its sealed score on the test sources. From the period: on the test sources, its score on the last D1 window minus its sealed score, minus the same difference for gradient boosting (so the 6 boosting failures enter this row). The arm-gap rows: the difference between two arms read on election sources (the naive gap) minus the same difference on the sealed year. Positive means the unsealed number is higher." },
+  { group: "rq2", title: "Model election inside a run", text: "At the last round of each test unit. π: the share of the other models built there that the picked model beats on the sealed year. Optimism: the picked model's drop from its D1_score score to its sealed score, minus the average drop of the models not picked. Election gap: for each run, the elected framework's election score minus its sealed score; shown as independent minus guided." },
+  { group: "rq3", title: "Overfitting across the fold rotation", text: "Each source is a training source in one fold, an election source in another and a test source in the third. The sealed score of the arm's elected frameworks on a source in its training (or election) role, minus the same in its test role." },
+  { group: "rq4", title: "Rounds", text: "How the sealed score of the elected framework moves from round 1 to round 5, guided minus no feedback, and how many runs stopped before round 5." },
+  { group: "handover", title: "Hand-over", text: "The 4 frameworks a run hands over to the election step: how much their score drops from training to election sources, and which round they came from." },
+  { group: "diversity", title: "Diversity", text: "How different a run's frameworks are from each other (1 − Jaccard similarity of their components) and how many model families a run uses." },
+];
 
 const f3 = (v: number | null | undefined) => (v == null ? "—" : v.toFixed(3));
 const fp = (v: number | null | undefined) => (v == null ? "—" : v < 1e-4 ? "<0.0001" : v.toFixed(4));
@@ -187,6 +202,58 @@ function Results({ data }: { data: ResultsFile }) {
         </p>
       </header>
 
+      <section className="section">
+        <header className="section-head">
+          <h2>How to read these numbers</h2>
+          <p className="section-lede">Definitions only. What the numbers mean for the research questions is left to the write-up.</p>
+        </header>
+        <dl className="glossary">
+          <dt>Score s</dt>
+          <dd>
+            −log(MASE of the model ÷ MASE of seasonal naive) on one source. 0 means as good as seasonal naive; higher is
+            better. A score of 0.1 is about a 10% lower error than seasonal naive, −0.1 about 10% higher.
+          </dd>
+          <dt>Failure</dt>
+          <dd>
+            A model that returns no valid forecast, or fails the checks, scores −log 2 ≈ −0.693, as if its error were
+            twice that of seasonal naive. The sensitivity table replaces this value with −log 1.5 and −log 4.
+          </dd>
+          <dt>J₀, the sealed score</dt>
+          <dd>
+            The score on the sealed year ({SEALED_WINDOW}), on test sources no agent saw during the
+            search, of the framework a run elected. Scored once, in one batch.
+          </dd>
+          <dt>Arms</dt>
+          <dd>
+            Guided: the outer agent sees feedback on its frameworks. No feedback: it does not. Independent: frameworks
+            drawn independently at matched cost. 24 runs per arm, 8 per fold.
+          </dd>
+          <dt>D(g) and D̄</dt>
+          <dd>
+            On one test source g, the guided arm's J₀ minus the other arm's J₀, averaged over the 8 paired runs of the fold.
+            D̄ is the mean over the 15 test sources. Positive favours guided search.
+          </dd>
+          <dt>Intervals and tests</dt>
+          <dd>
+            Sign-flip p: the pre-registered exact one-sided test over the 15 sources. Source bootstrap: 10,000 draws over
+            sources; U is its 95th percentile. Two-level: runs resampled within each fold, then sources. Holm p: the
+            adjusted p of the secondary comparison; its family has one member, so the adjustment changes nothing. δ =
+            log 1.05 is the threshold the plan uses for its "no gain of δ or more" reading. The plan's decision rules
+            are on the <Link to="/plan">plan page</Link>.
+          </dd>
+          <dt>Two versions</dt>
+          <dd>
+            As recorded: the units of the test phase as they ran. D-14 sensitivity: the 32 units affected by the
+            permission fault counted as failures. The plan reports both. The toggle below switches every table.
+          </dd>
+          <dt>Gradient boosting</dt>
+          <dd>
+            A fixed reference model (LightGBM), not part of any test. It shows the failure score on 6 sources; see the
+            note under the sealed-score table.
+          </dd>
+        </dl>
+      </section>
+
       <div className="sticky-controls">
         <Toggle label="Version" value={version} options={VER} onChange={setVersion} />
       </div>
@@ -323,13 +390,61 @@ function Results({ data }: { data: ResultsFile }) {
                     <td className="num">{f3(get("l0")?.j0)}</td>
                     <td className="num">{f3(get("no_feedback")?.j0)}</td>
                     <td className="num">{f3(get("independent")?.j0)}</td>
-                    <td className="num">{f3(get("l0")?.gbm_d0)}</td>
+                    <td className="num">
+                      {isFailure(get("l0")?.gbm_d0) ? (
+                        <span title="Failure score: see the note below">
+                          {f3(get("l0")?.gbm_d0)}
+                          <sup>*</sup>
+                        </span>
+                      ) : (
+                        f3(get("l0")?.gbm_d0)
+                      )}
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="section" id="gbm-note">
+        <header className="section-head">
+          <h2>
+            <sup>*</sup> Why gradient boosting shows the failure score on 6 sources
+          </h2>
+          <p className="section-lede">
+            These are real failures in the records, not a display error. The test-phase records give two causes. The
+            pinned analysis was not changed.
+          </p>
+        </header>
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Cause</th>
+                <th>What happened</th>
+              </tr>
+            </thead>
+            <tbody>
+              {GBM_FAILURES.map((g) => (
+                <tr key={g.source}>
+                  <td>{g.source}</td>
+                  <td>{g.cause === "gap" ? "Missing values" : "Time limit"}</td>
+                  <td className="muted-cell wrap">{g.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="note">
+          Missing values: the reference builds each forecast from past values at fixed lags and, as written in the hashed
+          code, stops when one of them is missing. This is deterministic and was reproduced off the server. Time limit:
+          the job ran out of time on a loaded machine; it is a failure of our run, not of the model. In both cases the
+          reference failed the checks on D1_score, and the test-phase code then records the failure score on the sealed
+          year as well, even where its sealed-year run itself was valid (ENERGINET and FLUNET).
+        </p>
       </section>
 
       <section className="section">
@@ -347,6 +462,14 @@ function Results({ data }: { data: ResultsFile }) {
           <h2>Measures and diagnostics</h2>
           <p className="section-lede">Means with source-bootstrap 95% intervals where the plan defines one.</p>
         </header>
+        <dl className="glossary compact">
+          {GROUPS.map((g) => (
+            <div key={g.group}>
+              <dt>{g.title}</dt>
+              <dd>{g.text}</dd>
+            </div>
+          ))}
+        </dl>
         <div className="table-wrap">
           <table className="data">
             <thead>

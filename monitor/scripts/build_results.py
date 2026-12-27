@@ -10,7 +10,8 @@ or nothing is written).
 
 The file holds numbers only. Readings ("settled", "unresolved", reading texts) are left out on
 purpose: the site shows raw results and no interpretation until the study's lead decides otherwise.
-The output path is gitignored. This script never stages or commits it.
+The study's lead approved publishing the raw results on 27 Dec 2026; the output is committed.
+This script never stages or commits it itself.
 """
 
 from __future__ import annotations
