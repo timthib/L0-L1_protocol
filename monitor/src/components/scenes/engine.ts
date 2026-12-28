@@ -156,3 +156,51 @@ export function cameraAt(keys: CamKey[], t: number, camera: THREE.PerspectiveCam
   camera.position.set(at[0] + dir.x, at[1] + dir.y, at[2] + dir.z);
   camera.lookAt(at[0], at[1], at[2]);
 }
+
+/**
+ * Place the camera so a box of world size (w, h) around `at` fills the view, looking from the
+ * direction `dir` (need not be normalised). `margin` > 1 leaves room around it.
+ */
+export function fitCamera(
+  camera: THREE.PerspectiveCamera,
+  at: THREE.Vector3,
+  w: number,
+  h: number,
+  dir: THREE.Vector3,
+  margin = 1.1,
+) {
+  const vfov = (camera.fov * Math.PI) / 180;
+  const dh = (h * margin) / 2 / Math.tan(vfov / 2);
+  const dw = (w * margin) / 2 / (Math.tan(vfov / 2) * camera.aspect);
+  const d = Math.max(dh, dw);
+  const n = dir.clone().normalize().multiplyScalar(d);
+  camera.position.copy(at).add(n);
+  camera.lookAt(at);
+}
+
+/** Camera keyframes given as a look-at point, a view direction and the world box to frame. */
+export type FitKey = { t: number; at: [number, number, number]; dir: [number, number, number]; w: number; h: number };
+
+export function fitPath(keys: FitKey[], t: number, camera: THREE.PerspectiveCamera) {
+  let i = 0;
+  while (i < keys.length - 1 && t > keys[i + 1].t) i++;
+  const a = keys[i];
+  const b = keys[Math.min(i + 1, keys.length - 1)];
+  const k = a === b ? 1 : ease((t - a.t) / (b.t - a.t));
+  const at = new THREE.Vector3(lerp(a.at[0], b.at[0], k), lerp(a.at[1], b.at[1], k), lerp(a.at[2], b.at[2], k));
+  const dir = new THREE.Vector3(lerp(a.dir[0], b.dir[0], k), lerp(a.dir[1], b.dir[1], k), lerp(a.dir[2], b.dir[2], k));
+  fitCamera(camera, at, lerp(a.w, b.w, k), lerp(a.h, b.h, k), dir);
+}
+
+/** Standard materials, so every scene has the same look. */
+export function solid(color: number, opts: { emissive?: number; opacity?: number; metal?: number } = {}) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.38,
+    metalness: opts.metal ?? 0.1,
+    emissive: color,
+    emissiveIntensity: opts.emissive ?? 0.18,
+    transparent: true,
+    opacity: opts.opacity ?? 1,
+  });
+}

@@ -13,7 +13,7 @@ export function OverviewPage() {
         <h1>Does feedback make an LLM better at designing forecasting systems?</h1>
         <p className="lede">
           An LLM agent writes forecasting frameworks, sees how they scored, and writes better ones. Or so the story goes.
-          This study puts that story to a sealed, pre-registered test: equal budgets, sources the search never saw, and
+          This study puts that story to a sealed, pre-registered test: equal budgets, tasks the search never saw, and
           a test year that starts after the model's training data ends.
         </p>
         <div className="hero-actions">
@@ -49,7 +49,7 @@ export function OverviewPage() {
           </p>
           <p>
             Forecasting fixes the second problem: a time series keeps going after the model's training cutoff. Scoring on
-            a year that starts after that cutoff, on sources with no competition or benchmark history, gives a test that
+            a year that starts after that cutoff, on tasks with no competition or benchmark history, gives a test that
             neither the search nor the model can have seen. The question itself is about automated design, not about
             forecasting.
           </p>
@@ -87,10 +87,10 @@ export function OverviewPage() {
         </div>
         <div className="seals">
           <div className="seal">
-            <h3>A seal on sources</h3>
+            <h3>A seal on tasks</h3>
             <p>
-              Fifteen sources in three groups. In each fold one group is searched on, one elects the winner, and one is
-              kept back for the test. The tested sources played no part in the search.
+              Fifteen tasks in three groups. In each fold one group is searched on, one elects the winner, and one is
+              kept back for the test. The tested tasks played no part in the search.
             </p>
           </div>
           <div className="seal">

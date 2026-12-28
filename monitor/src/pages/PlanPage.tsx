@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Marked } from "marked";
 import planText from "../plan/test_plan.md?raw";
 import source from "../plan/plan_source.json";
-import { ALWAYS_REPORTED, DEVIATIONS, HASHES, REPO } from "../content/study";
+import { DEVIATIONS, HASHES, REPO, RQS, RUN_LOG } from "../content/study";
+import { RqCard } from "../components/RQ";
 
 type PlanSource = {
   stage: "draft" | "hashed";
@@ -21,6 +22,19 @@ function slug(text: string): string {
     .replace(/<[^>]+>/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+function renderSections(text: string): { intro: string; sections: { id: string; n: string; label: string; html: string }[] } {
+  const body = text.replace(/^# .*\n/, "");
+  const parts = body.split(/\n(?=## )/);
+  const intro = render(parts[0].startsWith("## ") ? "" : parts.shift() ?? "").html;
+  const sections = parts.map((part) => {
+    const first = part.split("\n", 1)[0].replace(/^## /, "");
+    const m = first.match(/^(\d+)\.\s*(.*)$/);
+    const rest = part.slice(part.indexOf("\n") + 1);
+    return { id: `plan-${slug(first)}`, n: m ? m[1] : "", label: m ? m[2] : first, html: render(rest).html };
+  });
+  return { intro, sections };
 }
 
 function render(text: string): { html: string; toc: { id: string; label: string }[] } {
@@ -73,11 +87,11 @@ function DecisionRule() {
         <div>
           <h4>Otherwise, is a meaningful gain ruled out?</h4>
           <p>
-            Both one-sided 95% upper bounds, from the source bootstrap and from the two-level bootstrap, are below δ =
+            Both one-sided 95% upper bounds, from the task bootstrap and from the two-level bootstrap, are below δ =
             log 1.05, a 5% improvement in MASE.
           </p>
         </div>
-        <p className="decision-out mid">Yes: "no gain of 5% or more, at this budget, on these sources"</p>
+        <p className="decision-out mid">Yes: "no gain of 5% or more, at this budget, on these tasks"</p>
       </div>
       <div className="decision-step">
         <span className="decision-n">3</span>
@@ -97,45 +111,127 @@ function DecisionRule() {
 }
 
 export function PlanPage() {
-  const { html, toc } = useMemo(() => render(planText), []);
-  const [open, setOpen] = useState(false);
+  const { intro, sections } = useMemo(() => renderSections(planText), []);
+  const before = DEVIATIONS.filter((d) => !["D-13", "D-14", "D-15"].includes(d.id));
+  const after = DEVIATIONS.filter((d) => ["D-13", "D-14", "D-15"].includes(d.id));
+  const [all, setAll] = useState(false);
   return (
     <>
       <header className="page-head">
         <p className="eyebrow">Pre-registration</p>
         <h1>The plan, fixed before the search</h1>
         <p className="lede">
-          After the hash, nobody can change a metric, a test, an arm or the number of runs because of what the results
-          look like. A reviewer can check every hash against the files in the repository.
+          Four research questions, each with its metric, how it is measured and how it is read, all written and hashed
+          before the search began. After the hash nobody can change a metric, a test, an arm or the number of runs
+          because of what the results look like.
         </p>
       </header>
 
-      <section className="section">
+      <section className="section" id="questions">
         <header className="section-head">
-          <h2>The one primary test</h2>
+          <h2>Research questions</h2>
           <p className="section-lede">
-            Guided search against independent sampling, on the sealed score J<sub>0</sub>, one-sided. For each run and
-            test source, the difference between the two arms' elected frameworks; averaged over the 8 runs, then over the
-            15 sources.
+            RQ1 is the one test. RQ4 explains it. RQ2 and RQ3 check whether it could be an artifact of the election or of
+            the tasks. B.7 is reported whatever RQ1 shows.
           </p>
         </header>
-        <DecisionRule />
+        <nav className="rq-nav" aria-label="Questions">
+          {RQS.map((q) => (
+            <a key={q.id} href={`#rq-${q.id.toLowerCase().replace(".", "")}`}>
+              {q.id} · {q.short}
+            </a>
+          ))}
+        </nav>
+        <div className="rq-list">
+          {RQS.map((q) => (
+            <RqCard key={q.id} rq={q} />
+          ))}
+        </div>
       </section>
 
       <section className="section">
         <header className="section-head">
-          <h2>Reported whatever the test shows</h2>
+          <h2>How RQ1 is read</h2>
+          <p className="section-lede">The decision rule, in the order the plan applies it.</p>
+        </header>
+        <DecisionRule />
+      </section>
+
+      <section className="section" id="changes">
+        <header className="section-head">
+          <h2>What changed during and after the search</h2>
           <p className="section-lede">
-            The plan expected a null result to be likely and was written for it. These are reported with the same
-            prominence in every outcome.
+            Paris time. Changes made before the search started cannot have been steered by its results; the ones made
+            during or after it are the ones a reader should check. Orange: a change to the study. Red: an outage. Every
+            change was decided before anyone saw a sealed score.
           </p>
         </header>
-        <div className="grid-cards">
-          {ALWAYS_REPORTED.map((r) => (
-            <div key={r.title} className="mini-card">
-              <h3>{r.title}</h3>
-              <p>{r.body}</p>
-            </div>
+        <p className="runlog-legend">
+          <span className="c">Change (deviation)</span>
+          <span className="s">Outage</span>
+          <span>Milestone</span>
+        </p>
+        <ol className="runlog">
+          {RUN_LOG.map((e) => (
+            <li key={e.when + e.what} className={e.kind}>
+              <time>{e.when}</time>
+              <p>{e.what}</p>
+            </li>
+          ))}
+        </ol>
+        <ul className="deviations compact">
+          {after.map((d) => (
+            <li key={d.id}>
+              <a href={d.href} className="dev-id">
+                {d.id}
+              </a>{" "}
+              full record
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="button ghost" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Hide" : "Show"} the {before.length} changes made before the search
+        </button>
+        {all ? (
+          <ol className="deviations">
+            {before.map((d) => (
+              <li key={d.id}>
+                <a href={d.href} className="dev-id">
+                  {d.id}
+                </a>
+                <span className="dev-when">{d.when}</span>
+                <p>{d.title}</p>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+      </section>
+
+      <section className="section" id="full-plan">
+        <header className="section-head">
+          <h2>The hashed plan</h2>
+          <p className="section-lede">
+            The full text, section by section, exactly as hashed: <code>{meta.source_path}</code> at commit{" "}
+            <a href={`${REPO}/commit/${meta.git_commit}`}>
+              <code>{meta.git_commit.slice(0, 7)}</code>
+            </a>
+            . SHA-256 of the text: <code className="hash inline">{meta.sha256}</code>
+          </p>
+        </header>
+        <div className="plan-sections">
+          <details className="plan-sec">
+            <summary>
+              <span className="plan-sec-n">·</span> What this file is
+            </summary>
+            <article className="plan-text" dangerouslySetInnerHTML={{ __html: intro }} />
+          </details>
+          {sections.map((sec) => (
+            <details key={sec.id} className="plan-sec" id={sec.id}>
+              <summary>
+                <span className="plan-sec-n">{sec.n || "·"}</span> {sec.label}
+              </summary>
+              <article className="plan-text" dangerouslySetInnerHTML={{ __html: sec.html }} />
+            </details>
           ))}
         </div>
       </section>
@@ -164,57 +260,6 @@ export function PlanPage() {
             </div>
           ))}
         </div>
-      </section>
-
-      <section className="section" id="deviations">
-        <header className="section-head">
-          <h2>Deviations</h2>
-          <p className="section-lede">
-            Every departure from the plan, with the date it was decided. Each was recorded before anyone saw a
-            sealed score.
-          </p>
-        </header>
-        <ol className="deviations">
-          {DEVIATIONS.map((d) => (
-            <li key={d.id}>
-              <a href={d.href} className="dev-id">
-                {d.id}
-              </a>
-              <span className="dev-when">{d.when}</span>
-              <p>{d.title}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="section" id="full-plan">
-        <header className="section-head">
-          <h2>The hashed plan, in full</h2>
-          <p className="section-lede">
-            <code>{meta.source_path}</code> at commit{" "}
-            <a href={`${REPO}/commit/${meta.git_commit}`}>
-              <code>{meta.git_commit.slice(0, 7)}</code>
-            </a>
-            . SHA-256 of this text: <code className="hash inline">{meta.sha256}</code>
-          </p>
-        </header>
-        <button type="button" className="button ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? "Hide the plan text" : "Read the plan text"}
-        </button>
-        {open ? (
-          <div className="plan-layout">
-            <nav className="plan-toc" aria-label="Plan sections">
-              <ol>
-                {toc.map((entry) => (
-                  <li key={entry.id}>
-                    <a href={`#${entry.id}`}>{entry.label}</a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-            <article className="plan-text" dangerouslySetInnerHTML={{ __html: html }} />
-          </div>
-        ) : null}
       </section>
     </>
   );

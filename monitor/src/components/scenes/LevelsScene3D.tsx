@@ -1,6 +1,12 @@
 import { ScenePlayer } from "./ScenePlayer";
-import { buildLevelsScene } from "./LevelsScene";
+import { buildTreeScene } from "./TreeScene";
 
 export default function LevelsScene3D() {
-  return <ScenePlayer build={buildLevelsScene} title="Animation: L0 builds frameworks, L1 builds models, models forecast" />;
+  return (
+    <ScenePlayer
+      build={buildTreeScene}
+      title="Animation: L0 writes four L1 frameworks; each runs on five tasks with three seeds; each seed writes a model per round"
+      aspect={{ wide: "16 / 9", narrow: "4 / 5" }}
+    />
+  );
 }

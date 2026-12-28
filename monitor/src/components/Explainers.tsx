@@ -80,7 +80,7 @@ const BASE: Record<string, Node> = {
   },
   run: {
     title: "L1 runs each framework",
-    body: "On each of the 5 training sources, with 3 seeds: 15 separate L1 runs per framework, each within fixed token, CPU and time caps.",
+    body: "On each of the 5 training tasks, with 3 seeds: 15 separate L1 runs per framework, each within fixed token, CPU and time caps.",
     chips: ["T_train", "D1_train", "D1_eval"],
   },
   score: {
@@ -95,16 +95,16 @@ const BASE: Record<string, Node> = {
   rounds: { title: "5 rounds", body: "L0 reads the report and writes the next 4 frameworks." },
   handover: {
     title: "Hand-over",
-    body: "The top 4 frameworks of all rounds, by J_sel on the training sources. Same rule in every arm.",
+    body: "The top 4 frameworks of all rounds, by J_sel on the training tasks. Same rule in every arm.",
   },
   elect: {
     title: "Election",
-    body: "The 4 run in full, frozen, on the 5 election sources with 3 seeds. The best J_sel there is elected: L1*.",
+    body: "The 4 run in full, frozen, on the 5 election tasks with 3 seeds. The best J_sel there is elected: L1*.",
     chips: ["T_eval", "D1 windows"],
   },
   test: {
     title: "Sealed test",
-    body: "L1* is run fresh on the 5 test sources, and its selected models are scored once on the sealed year. That score is J₀.",
+    body: "L1* is run fresh on the 5 test tasks, and its selected models are scored once on the sealed year. That score is J₀.",
     chips: ["T_test", "D0"],
   },
 };
@@ -146,7 +146,7 @@ const ARM_NOTES: Record<ArmKey, string[]> = {
   independent: [
     "No loop: each framework is a fresh draw from the starting context.",
     "It spends the same budget as its paired guided run. Any search method has to beat this to be worth its feedback loop.",
-    "The harness still scores every draw on the training sources, only to pick the 4 handed over. Nothing is shown to the writer.",
+    "The harness still scores every draw on the training tasks, only to pick the 4 handed over. Nothing is shown to the writer.",
   ],
 };
 
@@ -230,7 +230,7 @@ export function ProtocolExplorer() {
           </header>
           <Card node={n("test")} id="test" />
           <p className="px-out">
-            A researcher never has this step: it needs sources and a year that nobody touched. The study adds it to measure
+            A researcher never has this step: it needs tasks and a year that nobody touched. The study adds it to measure
             what the protocol above actually delivers.
           </p>
         </section>
@@ -252,7 +252,7 @@ export function ProtocolExplorer() {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Task sets and time windows: which part of which source is used, by whom, for what.
+ * Task sets and time windows: which part of which task is used, by whom, for what.
  * ---------------------------------------------------------------------------------------------- */
 
 type Use = { who: "l1" | "harness" | "sealed" | "none"; text: string };
@@ -263,7 +263,7 @@ const ROLE_ROWS: { key: "train" | "elect" | "test"; set: string; title: string; 
   {
     key: "train",
     set: "T_train",
-    title: "Search sources",
+    title: "Search tasks",
     judges: "Scores every framework the search writes",
     cells: [
       { who: "l1", text: "L1 fits its models" },
@@ -276,7 +276,7 @@ const ROLE_ROWS: { key: "train" | "elect" | "test"; set: string; title: string; 
   {
     key: "elect",
     set: "T_eval",
-    title: "Election sources",
+    title: "Election tasks",
     judges: "Elects one framework among the 4 handed over",
     cells: [
       { who: "l1", text: "L1 fits its models" },
@@ -289,7 +289,7 @@ const ROLE_ROWS: { key: "train" | "elect" | "test"; set: string; title: string; 
   {
     key: "test",
     set: "T_test",
-    title: "Test sources",
+    title: "Test tasks",
     judges: "Measures the elected framework, once",
     cells: [
       { who: "l1", text: "L1 fits its models" },
@@ -305,9 +305,9 @@ export function DataRoles() {
   const [fold, setFold] = useState(1);
   const f = FOLDS.find((x) => x.fold === fold)!;
   return (
-    <figure className="roles" aria-label="Which part of which source is used by whom">
+    <figure className="roles" aria-label="Which part of which task is used by whom">
       <div className="px-controls">
-        <span className="px-controls-label">Sources in</span>
+        <span className="px-controls-label">Tasks in</span>
         <div className="toggle" role="group" aria-label="Fold">
           {FOLDS.map((x) => (
             <button key={x.fold} type="button" aria-pressed={fold === x.fold} onClick={() => setFold(x.fold)}>
@@ -353,10 +353,10 @@ export function DataRoles() {
       </div>
       <figcaption>
         Two different cuts. <b>Time windows</b> split every series into parts, so that a model is never judged on data
-        used to build or pick it: they evaluate <b>models</b>, the output of L1. <b>Task sets</b> split the sources, so
-        that a framework is never judged on sources used to search for it or elect it: they evaluate <b>frameworks</b>,
-        the output of the protocol. The fold decides which group of five sources plays which role. D0 is {SEALED_WINDOW},
-        the same dates for every source.
+        used to build or pick it: they evaluate <b>models</b>, the output of L1. <b>Task sets</b> split the tasks, so
+        that a framework is never judged on tasks used to search for it or elect it: they evaluate <b>frameworks</b>,
+        the output of the protocol. The fold decides which group of five tasks plays which role. D0 is {SEALED_WINDOW},
+        the same dates for every task.
       </figcaption>
     </figure>
   );
@@ -368,7 +368,7 @@ export function DataRoles() {
 
 const T1 = 8;
 const CHECKPOINTS = [0, 1, 2, 3, 4].map((j) => 1 + Math.floor((j * (T1 - 1)) / 4 + 0.5)); // 1, 3, 5, 6, 8
-const TASKS = ["Source 1", "Source 2", "Source 3", "Source 4", "Source 5"];
+const TASKS = ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"];
 const SEEDS = ["Seed 1", "Seed 2", "Seed 3"];
 
 // Illustrative per-iteration model values for the focused run (task 1, seed 1): null = failed model.
@@ -398,14 +398,14 @@ const f2 = (v: number) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
 
 const STEPS: { title: string; want: string; so: string }[] = [
   {
-    title: "One framework, five sources",
+    title: "One framework, five tasks",
     want: "A framework is a recipe for searching for models. We want to know how well it works across different series, not on one.",
-    so: "So it is run on every source of the task set: five sources, each its own series.",
+    so: "So it is run on every task of the task set: five tasks, each its own series.",
   },
   {
-    title: "Each source, three seeds",
-    want: "One run of an LLM agent is noisy. We want the framework's typical outcome on a source, not one lucky or broken run.",
-    so: "So each source gets 3 separate L1 runs with different seeds. They never share anything, as in real use, where a researcher has one run and not the others.",
+    title: "Each task, three seeds",
+    want: "One run of an LLM agent is noisy. We want the framework's typical outcome on a task, not one lucky or broken run.",
+    so: "So each task gets 3 separate L1 runs with different seeds. They never share anything, as in real use, where a researcher has one run and not the others.",
   },
   {
     title: "Each run, rounds of models",
@@ -425,12 +425,12 @@ const STEPS: { title: string; want: string; so: string }[] = [
   {
     title: "Median over seeds",
     want: "We want one lucky or one broken seed not to move the result.",
-    so: "So each source takes the median of its 3 runs.",
+    so: "So each task takes the median of its 3 runs.",
   },
   {
-    title: "Mean over sources",
-    want: "We want one number per framework that treats every source alike, on series with very different scales.",
-    so: "So the five source scores are averaged. Each score is a log ratio to seasonal naive, so this mean is the log of the geometric mean of the error ratios, the usual way to average relative errors. That number is J_sel.",
+    title: "Mean over tasks",
+    want: "We want one number per framework that treats every task alike, on series with very different scales.",
+    so: "So the five task scores are averaged. Each score is a log ratio to seasonal naive, so this mean is the log of the geometric mean of the error ratios, the usual way to average relative errors. That number is J_sel.",
   },
 ];
 
@@ -535,7 +535,7 @@ export function ScoringWalkthrough() {
           </div>
           {show(6) ? (
             <div className="wv-j">
-              J_sel = mean over sources = <b>{f2(J_SEL)}</b>
+              J_sel = mean over tasks = <b>{f2(J_SEL)}</b>
             </div>
           ) : null}
           <p className="wv-note">Illustrative values, not study data. 0 = seasonal naive; higher is better.</p>

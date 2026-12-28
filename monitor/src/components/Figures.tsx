@@ -91,7 +91,7 @@ const ROLE_LABEL: Record<string, string> = { train: "Search", elect: "Election",
 
 export function FoldGrid() {
   return (
-    <figure className="folds" aria-label="Which group of sources plays which role in each fold">
+    <figure className="folds" aria-label="Which group of tasks plays which role in each fold">
       <div className="fold-table" role="table">
         <div className="fold-head" role="row">
           <span role="columnheader" />
@@ -116,8 +116,8 @@ export function FoldGrid() {
         ))}
       </div>
       <figcaption>
-        Three groups of five sources rotate through three roles. Each fold is a separate experiment: nothing passes
-        between folds, and every source is a sealed test source exactly once.
+        Three groups of five tasks rotate through three roles. Each fold is a separate experiment: nothing passes
+        between folds, and every task is a sealed test task exactly once.
       </figcaption>
     </figure>
   );

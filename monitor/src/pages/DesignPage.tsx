@@ -1,9 +1,11 @@
 import { lazy, Suspense } from "react";
 import { ArmCards, FoldGrid, WindowBar } from "../components/Figures";
-import { DataRoles, ProtocolExplorer, ScoringWalkthrough } from "../components/Explainers";
-import { ENFORCED, MODEL, MODEL_DECISIONS, SOURCES_COMPARATOR } from "../content/study";
+import { DataRoles } from "../components/Explainers";
+import { ENFORCED, HOW_WE_DIFFER, MODEL, MODEL_DECISIONS, RELATED_SYSTEMS, SOURCES_COMPARATOR } from "../content/study";
 
 const LevelsScene3D = lazy(() => import("../components/scenes/LevelsScene3D"));
+const ProtocolGraph3D = lazy(() => import("../components/scenes/ProtocolGraph3D"));
+const ScoringScene3D = lazy(() => import("../components/scenes/ScoringScene3D"));
 
 export function DesignPage() {
   return (
@@ -21,10 +23,11 @@ export function DesignPage() {
         <a href="#purpose">Purpose</a>
         <a href="#levels">L0, L1, models</a>
         <a href="#protocol">Protocol</a>
-        <a href="#data">Sources and windows</a>
+        <a href="#data">Tasks and windows</a>
         <a href="#framework-score">Scoring a framework</a>
         <a href="#model-score">Scoring a model</a>
         <a href="#arms">Why these arms</a>
+        <a href="#related">ADAS, AIDE</a>
         <a href="#budget">Budget</a>
         <a href="#model">LLM</a>
       </nav>
@@ -37,14 +40,14 @@ export function DesignPage() {
           <div>
             <h3>The protocol: a researcher's search</h3>
             <p>
-              Search on some sources, then elect the best framework on other sources the search never used. This is what a
+              Search on some tasks, then elect the best framework on other tasks the search never used. This is what a
               careful researcher looking for the most efficient framework would do. Its output is one framework.
             </p>
           </div>
           <div>
             <h3>The test: is that search any good?</h3>
             <p>
-              The elected framework is run fresh on sources nobody used, and scored on a year no one could see, after the
+              The elected framework is run fresh on tasks nobody used, and scored on a year no one could see, after the
               LLM's training cutoff. The test does not pick anything. It measures how good the search process really is.
             </p>
           </div>
@@ -76,22 +79,24 @@ export function DesignPage() {
             fade.
           </p>
         </header>
-        <ProtocolExplorer />
+        <Suspense fallback={<div className="scene scene-loading" />}>
+          <ProtocolGraph3D />
+        </Suspense>
       </section>
 
       <section className="section" id="data">
         <header className="section-head">
-          <h2>Sources and time windows</h2>
+          <h2>Tasks and time windows</h2>
           <p className="section-lede">
-            Fifteen univariate series from fifteen independent public sources, one series per source. Each series is cut
-            in time; the sources are split into three groups that rotate through three roles.
+            Fifteen univariate series from fifteen independent public sources, one series per task. Each series is cut
+            in time; the tasks are split into three groups that rotate through three roles.
           </p>
         </header>
         <WindowBar />
         <DataRoles />
         <FoldGrid />
         <p className="note">
-          The sources were screened before any run under a written contamination rule: no forecasting competition, no
+          The tasks were screened before any run under a written contamination rule: no forecasting competition, no
           benchmark, no published forecasting work on the series. The rule and the screening record are in the repository.
         </p>
       </section>
@@ -104,14 +109,16 @@ export function DesignPage() {
             elects the framework. Each step below starts from what we want to measure, then the rule that measures it.
           </p>
         </header>
-        <ScoringWalkthrough />
+        <Suspense fallback={<div className="scene scene-loading" />}>
+          <ScoringScene3D />
+        </Suspense>
         <div className="cols">
           <div>
-            <h3>Why seeds sit inside sources</h3>
+            <h3>Why seeds sit inside tasks</h3>
             <p>
-              An L1 run is one framework on one source with one seed. Seed 1 on one source and seed 1 on another are separate
-              runs that share nothing, so the seed-to-seed spread exists only within a source. It is settled there, by the
-              median, before sources are averaged.
+              An L1 run is one framework on one task with one seed. Seed 1 on one task and seed 1 on another are separate
+              runs that share nothing, so the seed-to-seed spread exists only within a task. It is settled there, by the
+              median, before tasks are averaged.
             </p>
           </div>
           <div>
@@ -133,7 +140,7 @@ export function DesignPage() {
         </div>
         <p className="note">
           The sealed score J<sub>0</sub> uses the same rule with the sealed year as the scoring window, on the test
-          sources.
+          tasks.
         </p>
       </section>
 
@@ -177,6 +184,68 @@ export function DesignPage() {
                 <a href={s.href}>{s.label}</a> {s.note}
               </li>
             ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="section" id="related">
+        <header className="section-head">
+          <h2>ADAS, AIDE and other agentic search systems</h2>
+          <p className="section-lede">
+            Where this study sits next to the systems it is most often compared with, and why it does not race them.
+          </p>
+        </header>
+        <div className="table-wrap">
+          <table className="data related">
+            <thead>
+              <tr>
+                <th>System</th>
+                <th>What it searches over</th>
+                <th>How it is judged</th>
+                <th>Relation to this study</th>
+              </tr>
+            </thead>
+            <tbody>
+              {RELATED_SYSTEMS.map((r) => (
+                <tr key={r.name}>
+                  <th scope="row">
+                    <a href={r.href}>{r.name}</a>
+                  </th>
+                  <td className="wrap">{r.searches}</td>
+                  <td className="wrap">{r.judged}</td>
+                  <td className="wrap">{r.here}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="grid-cards">
+          {HOW_WE_DIFFER.map((d) => (
+            <div key={d.title} className="mini-card">
+              <h3>{d.title}</h3>
+              <p>{d.body}</p>
+            </div>
+          ))}
+        </div>
+        <div className="callout">
+          <h3>Why they are not arms of the experiment</h3>
+          <p>
+            The study does not ask which system is best. It asks whether an LLM search guided by feedback beats the same
+            budget spent on independent tries. The design records two reasons for leaving ADAS, AIDE, evolutionary top-k
+            search and BOHB out: the budget carries three arms, and the comparison of ADAS with independent sampling has
+            already been made (Gideoni, Risi and Gal 2026, who also compared AIDE and ShinkaEvolve with simple baselines).
+          </p>
+          <ul className="sources">
+            {RELATED_SYSTEMS.map((r) => (
+              <li key={r.href}>
+                <a href={r.href}>{r.cite}</a>
+              </li>
+            ))}
+            <li>
+              <a href="https://arxiv.org/abs/2602.16805">
+                Gideoni, Risi and Gal, Simple Baselines are Competitive with Code Evolution, arXiv:2602.16805 (2026)
+              </a>
+            </li>
           </ul>
         </div>
       </section>
