@@ -1,6 +1,9 @@
+import { lazy, Suspense } from "react";
 import { ArmCards, FoldGrid, WindowBar } from "../components/Figures";
-import { DataRoles, LevelsDiagram, ProtocolExplorer, ScoringWalkthrough } from "../components/Explainers";
+import { DataRoles, ProtocolExplorer, ScoringWalkthrough } from "../components/Explainers";
 import { ENFORCED, MODEL, MODEL_DECISIONS, SOURCES_COMPARATOR } from "../content/study";
+
+const LevelsScene3D = lazy(() => import("../components/scenes/LevelsScene3D"));
 
 export function DesignPage() {
   return (
@@ -60,7 +63,9 @@ export function DesignPage() {
           <h2>L0 builds L1 frameworks; L1 builds models</h2>
           <p className="section-lede">Three levels, each searching over the level below it.</p>
         </header>
-        <LevelsDiagram />
+        <Suspense fallback={<div className="scene scene-loading" />}>
+          <LevelsScene3D />
+        </Suspense>
       </section>
 
       <section className="section" id="protocol">
