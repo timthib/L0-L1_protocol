@@ -1,7 +1,8 @@
 /**
  * Every fact the site states about the study, in one place.
  *
- * This site is public. It describes the design, the plan and where the study stands. The raw
+ * This site is public. It describes the design, the plan and where the study stands. Reasons
+ * given for design choices must be the ones recorded in methodology.md or the plan. The raw
  * results live in public/data/results.json (built by monitor/scripts/build_results.py) and are
  * shown on the results page as numbers with explanations of how to read them. The site states no
  * conclusion and no reading of RQ1 until the study's lead writes one.
@@ -63,7 +64,7 @@ export const ARMS: ArmInfo[] = [
     sees: [],
     hidden: ["History", "Scores"],
     body:
-      "Fresh frameworks drawn from the same starting prompt, each on its own, until this arm has spent exactly what its paired guided run spent. The equal-cost baseline any search method has to beat.",
+      "Fresh frameworks drawn from the same starting prompt, each on its own, until this arm has spent what its paired guided run spent on any one resource. The equal-cost baseline any search method has to beat.",
   },
 ];
 
@@ -72,7 +73,7 @@ export type Step = { n: number; title: string; body: string; who: "agent" | "har
 export const PROTOCOL_STEPS: Step[] = [
   { n: 1, title: "Context", body: "The objective, the training tasks and the budget caps. The same text for every arm.", who: "harness" },
   { n: 2, title: "L0 writes frameworks", body: "Four per round: code, prompts and a configuration that tell L1 how to build a forecaster.", who: "agent" },
-  { n: 3, title: "L1 builds models", body: "For each framework, task and seed, an inner agent writes and refines forecasting code for 6 to 20 iterations.", who: "agent" },
+  { n: 3, title: "L1 builds models", body: "For each framework, source and seed, an inner agent writes and refines forecasting code, for up to the 6 to 20 rounds L0 set, within fixed caps.", who: "agent" },
   { n: 4, title: "Harness scores", body: "Checks every model, picks the best so far on a selection window and scores it on a later window the agents never see.", who: "harness" },
   { n: 5, title: "Report", body: "Training-task scores go back to L0 (guided arm only). Then the next round starts.", who: "harness" },
   { n: 6, title: "Election", body: "After five rounds, the top four frameworks are re-run on election sources the search never used, and one is elected.", who: "harness" },
@@ -197,4 +198,64 @@ export const GBM_FAILURES: { source: string; cause: "gap" | "timeout"; detail: s
   { source: "TOR", cause: "gap", detail: "All 8 grid points stop on D1_eval at an origin with a missing lag; the tie rule picks point 0, which stops the same way on D1_score." },
   { source: "GIOS", cause: "gap", detail: "The grid runs on D1_eval, but the chosen point meets an origin with a missing lag on D1_score." },
   { source: "ENERGINET", cause: "timeout", detail: "The D1_score job hit the 380 s time limit during the busiest scoring hour of the test phase. Rerun off the server, the same code passes the checks in about 20 s." },
+];
+
+/** Each limit of the search, how the harness enforces it, and who is told about it. */
+export const ENFORCED: { limit: string; value: string; how: string; told: string }[] = [
+  { limit: "LLM tokens, per L1 run", value: "62,000", how: "The harness adds up the usage of every API call and stops the run once the total crosses the cap. A model from the call that crosses it is not kept, so a run can overshoot by one call at most.", told: "L0" },
+  { limit: "CPU, per L1 run", value: "1,306 core-seconds", how: "Measured from the run's control group; the whole process tree is killed at the cap.", told: "—" },
+  { limit: "Cores and memory", value: "2 cores, 4 GB", how: "Each run sits in its own systemd scope with a 200% CPU quota and a 4 GB memory limit, pinned to two cores.", told: "L0 and L1" },
+  { limit: "Wall clock, per L1 run", value: "380 s", how: "The run is killed when it is reached. It catches hangs; it is not counted as spend.", told: "L0" },
+  { limit: "One fit and its predictions", value: "60 s", how: "Checked by the harness on every submitted model.", told: "L0 and L1" },
+  { limit: "Tool calls", value: "30 per round", how: "Counted in the L1 harness.", told: "L0" },
+  { limit: "Rounds, T₁", value: "6 to 20, set by L0", how: "Read from the framework's configuration and moved to the nearest end if outside the range; 6 if missing.", told: "L0" },
+  { limit: "GPU", value: "None", how: "No GPU is visible to any run (deviation D-6), so the GPU cap never binds.", told: "—" },
+  { limit: "Whole search run", value: "22.4 M tokens, 470,160 CPU core-seconds", how: "Checked before every round. Independent sampling stops as soon as its spend reaches its paired guided run's on any one resource.", told: "—" },
+  { limit: "L0 calls", value: "500 per run", how: "Capped in the client that sends L0's calls.", told: "—" },
+];
+
+/** Model scoring: what we want, then the rule that gives it (methodology.md, steps 4 and the harness checks). */
+export const MODEL_DECISIONS: { want: string; decision: string; detail?: string }[] = [
+  {
+    want: "Scores that compare across series with very different scales, where doubling the error and halving it are equally far from the baseline.",
+    decision: "A model's score is −log(MASE ÷ MASE of seasonal naive) on a window. 0 means as good as repeating the last season; higher is better.",
+    detail: "The mean of these scores over sources is the log of the geometric mean of the error ratios, the usual way to average relative errors.",
+  },
+  {
+    want: "A model is never judged on data used to build or to pick it.",
+    decision: "Each series is cut in time order, with a one-horizon gap between windows: L1 fits on D1_train and checks on D1_eval; the harness picks on D1_sel and scores on D1_score; D0 is sealed.",
+    detail: "Every decision uses up the data it looks at. L1 tunes on D1_eval, so scores there are optimistic; picking on D1_sel makes scores there optimistic too; so the score comes from D1_score, which played no part in any choice.",
+  },
+  {
+    want: "A framework that makes many models gains only if choosing among them really finds a better one.",
+    decision: "No cap on the number of models. The pick is made on D1_sel and the score is taken on D1_score.",
+    detail: "The lucky draw happens on D1_sel; the winner's bias stays there and does not reach the score.",
+  },
+  {
+    want: "A score counts only if the model is usable, can be rebuilt, and used no data it should not have.",
+    decision: "Three checks before scoring: valid output (the right number of finite values); a rebuild from scratch with the stored seed whose error on D1_sel is within 5% of the original's; and no read beyond the history the model was handed.",
+    detail: "The goal of the rebuild check is stable performance, not identical predictions: models may use randomness by design, and one rule covers every model, so nobody decides case by case which models may vary. Whether predictions are bit-identical is recorded, not required. The 5% tolerance was fixed before the study, with the rule.",
+  },
+  {
+    want: "A broken model counts as a bad result, never as a missing one.",
+    decision: "A failed model scores −log 2 ≈ −0.69, the score of a model twice as bad as seasonal naive, in the same units as every other score.",
+    detail: "The analysis is repeated with −log 1.5 and −log 4, and failure rates are reported beside the scores.",
+  },
+  {
+    want: "No search data of any source overlaps the test year of any source, and the test year is after the LLM's training cutoff.",
+    decision: "The sealed year starts on the same date, 1 July 2025, for every source.",
+  },
+];
+
+export const SOURCES_COMPARATOR: { label: string; href: string; note: string }[] = [
+  {
+    label: "Gideoni, Risi and Gal, Simple Baselines are Competitive with Code Evolution, arXiv:2602.16805 (2026)",
+    href: "https://arxiv.org/abs/2602.16805",
+    note: "Independent random sampling and sequential conditioned sampling against ShinkaEvolve, ADAS and AIDE.",
+  },
+  {
+    label: "Hu, Lu and Clune, Automated Design of Agentic Systems, ICLR 2025, arXiv:2408.08435",
+    href: "https://arxiv.org/abs/2408.08435",
+    note: "ADAS, the agent-design search compared above; the closest prior design to L0.",
+  },
 ];
