@@ -1,5 +1,6 @@
-import { ArmCards, FoldGrid, ProtocolLoop, WindowBar } from "../components/Figures";
-import { MODEL } from "../content/study";
+import { ArmCards, FoldGrid, WindowBar } from "../components/Figures";
+import { DataRoles, LevelsDiagram, ProtocolExplorer, ScoringWalkthrough } from "../components/Explainers";
+import { ENFORCED, MODEL, MODEL_DECISIONS, SOURCES_COMPARATOR } from "../content/study";
 
 export function DesignPage() {
   return (
@@ -8,164 +9,222 @@ export function DesignPage() {
         <p className="eyebrow">Design</p>
         <h1>How the study works</h1>
         <p className="lede">
-          One question, three arms, fifteen sources, and a harness that keeps the agents away from every number that
-          decides the outcome.
+          A search process a researcher could really use, and a sealed test that measures how good that process is. Every
+          number that decides an outcome is computed by a harness the agents cannot see into.
         </p>
       </header>
 
       <nav className="toc" aria-label="On this page">
+        <a href="#purpose">Purpose</a>
+        <a href="#levels">L0, L1, models</a>
         <a href="#protocol">Protocol</a>
-        <a href="#arms">Arms</a>
-        <a href="#sources">Sources and folds</a>
-        <a href="#time">Time windows</a>
-        <a href="#score">Scoring</a>
+        <a href="#data">Sources and windows</a>
+        <a href="#framework-score">Scoring a framework</a>
+        <a href="#model-score">Scoring a model</a>
+        <a href="#arms">Why these arms</a>
         <a href="#budget">Budget</a>
-        <a href="#model">Model</a>
+        <a href="#model">LLM</a>
       </nav>
 
-      <section className="section" id="protocol">
+      <section className="section" id="purpose">
         <header className="section-head">
-          <h2>The protocol</h2>
-          <p className="section-lede">
-            Two levels of agents. L0 designs frameworks. L1 follows one framework to build forecasting models for one
-            series. The harness does everything that decides a score.
-          </p>
+          <h2>Two parts, two jobs</h2>
         </header>
-        <ProtocolLoop />
         <div className="cols">
           <div>
-            <h3>What a framework is</h3>
+            <h3>The protocol: a researcher's search</h3>
             <p>
-              A small package L0 writes: Python code for the inner loop, the prompts L1 receives, and a configuration
-              (for example how many inner iterations L1 gets, between 6 and 20). It is a recipe for building forecasters,
-              not a forecaster.
+              Search on some sources, then elect the best framework on other sources the search never used. This is what a
+              careful researcher looking for the most efficient framework would do. Its output is one framework.
             </p>
           </div>
           <div>
-            <h3>How a framework is scored</h3>
+            <h3>The test: is that search any good?</h3>
             <p>
-              At five checkpoints during L1's run, the harness takes every model built so far, picks the best on a
-              selection window, and scores it on a later window. A framework's score averages over checkpoints, takes
-              the median over three seeds, and the mean over tasks. Being good throughout the budget counts, not only at
-              the end.
+              The elected framework is run fresh on sources nobody used, and scored on a year no one could see, after the
+              LLM's training cutoff. The test does not pick anything. It measures how good the search process really is.
             </p>
           </div>
           <div>
-            <h3>Checks before any score counts</h3>
+            <h3>The question</h3>
             <p>
-              Valid output, a re-run within 5% of the original, and no leakage. Models run in a sandbox with no network
-              except the pinned model's endpoint. A failed model scores a fixed penalty, the same in every arm.
+              Does a search that learns from feedback find better frameworks than spending the same budget on independent
+              tries? Each arm runs the same protocol; the sealed test compares what each delivers.
             </p>
           </div>
         </div>
       </section>
 
+      <section className="section" id="levels">
+        <header className="section-head">
+          <h2>L0 builds L1 frameworks; L1 builds models</h2>
+          <p className="section-lede">Three levels, each searching over the level below it.</p>
+        </header>
+        <LevelsDiagram />
+      </section>
+
+      <section className="section" id="protocol">
+        <header className="section-head">
+          <h2>The protocol, arm by arm</h2>
+          <p className="section-lede">
+            Guided search is the starting point. Switch arms to see what changes: changed steps are coloured, removed ones
+            fade.
+          </p>
+        </header>
+        <ProtocolExplorer />
+      </section>
+
+      <section className="section" id="data">
+        <header className="section-head">
+          <h2>Sources and time windows</h2>
+          <p className="section-lede">
+            Fifteen univariate series from fifteen independent public sources, one series per source. Each series is cut
+            in time; the sources are split into three groups that rotate through three roles.
+          </p>
+        </header>
+        <WindowBar />
+        <DataRoles />
+        <FoldGrid />
+        <p className="note">
+          The sources were screened before any run under a written contamination rule: no forecasting competition, no
+          benchmark, no published forecasting work on the series. The rule and the screening record are in the repository.
+        </p>
+      </section>
+
+      <section className="section" id="framework-score">
+        <header className="section-head">
+          <h2>How a framework is scored</h2>
+          <p className="section-lede">
+            The framework score, J<sub>sel</sub>, is where every decision of the search is made: it is L0's feedback and it
+            elects the framework. Each step below starts from what we want to measure, then the rule that measures it.
+          </p>
+        </header>
+        <ScoringWalkthrough />
+        <div className="cols">
+          <div>
+            <h3>Why seeds sit inside sources</h3>
+            <p>
+              An L1 run is one framework on one source with one seed. Seed 1 on one source and seed 1 on another are separate
+              runs that share nothing, so the seed-to-seed spread exists only within a source. It is settled there, by the
+              median, before sources are averaged.
+            </p>
+          </div>
+          <div>
+            <h3>Why five checkpoints</h3>
+            <p>
+              Scoring every round would cost far more and would reward chasing L1's own check window. Five snapshots give
+              every run the same number of points, at a small fixed cost. They are counted in rounds, so they never
+              coincide and need no accounting of when spend crossed a threshold.
+            </p>
+          </div>
+          <div>
+            <h3>Why three seeds</h3>
+            <p>
+              Three is what the budget and the schedule allowed. The pilot's check on seed noise would have needed about 20
+              seeds to pass. It failed at three, and the search ran at three anyway: declared before the plan was hashed, as
+              deviation D-2.
+            </p>
+          </div>
+        </div>
+        <p className="note">
+          The sealed score J<sub>0</sub> uses the same rule with the sealed year as the scoring window, on the test
+          sources.
+        </p>
+      </section>
+
+      <section className="section" id="model-score">
+        <header className="section-head">
+          <h2>How a model is scored</h2>
+          <p className="section-lede">What we want from a model score, and the rule that gives it.</p>
+        </header>
+        <ol className="goals">
+          {MODEL_DECISIONS.map((d) => (
+            <li key={d.decision}>
+              <p className="goal-want">{d.want}</p>
+              <p className="goal-so">{d.decision}</p>
+              {d.detail ? <p className="goal-detail">{d.detail}</p> : null}
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section className="section" id="arms">
         <header className="section-head">
-          <h2>Three arms</h2>
+          <h2>Why these three arms</h2>
           <p className="section-lede">
-            8 runs per arm in each of 3 folds: 72 search runs. Each run has its own seeds, shared by the three arms, so
-            the comparison inside a run is paired.
+            8 runs per arm in each of 3 folds: 72 search runs. Each run has its own seeds, shared by the three arms, so the
+            comparison inside a run is paired.
           </p>
         </header>
         <ArmCards />
         <div className="callout">
           <h3>Why independent sampling is the comparator that matters</h3>
           <p>
-            Recent work found that simple baselines match code-evolution search. If guided search cannot beat the same
-            budget spent on independent tries, its feedback loop adds nothing. Independent sampling stops when its spend
-            reaches its paired guided run's spend on any one resource.
+            A search method that learns from feedback has to beat the same budget spent on independent tries, or its loop
+            adds nothing. That bar is not a formality. Gideoni, Risi and Gal (2026) compared code-evolution and agent-design
+            systems with simple baselines, including independent random sampling from one prompt, on mathematical bounds,
+            agent scaffold design for maths questions and machine-learning competitions, and found that the simple baselines
+            matched or beat the more sophisticated methods in all three.
           </p>
-        </div>
-      </section>
-
-      <section className="section" id="sources">
-        <header className="section-head">
-          <h2>Sources and folds</h2>
-          <p className="section-lede">
-            Fifteen univariate series from fifteen independent public sources: energy, air quality, mobility, web
-            activity, public health, hydrology and finance. One series per source, so a source is the unit of the test.
-          </p>
-        </header>
-        <FoldGrid />
-        <p className="note">
-          The sources were screened before any run under a written contamination rule: no forecasting competition, no
-          benchmark, no published forecasting work on the series. The rule and the screening record are in the
-          repository.
-        </p>
-      </section>
-
-      <section className="section" id="time">
-        <header className="section-head">
-          <h2>Time windows</h2>
-          <p className="section-lede">
-            Each series is cut in time order. The agents work on the early part. The harness keeps the next two windows.
-            The last year is sealed.
-          </p>
-        </header>
-        <WindowBar />
-      </section>
-
-      <section className="section" id="score">
-        <header className="section-head">
-          <h2>Scoring</h2>
-        </header>
-        <div className="cols">
-          <div>
-            <h3>One honest scale</h3>
-            <p>
-              A model's score on a window is minus the log of its MASE relative to seasonal naive. Zero means as good as
-              repeating last season, positive is better, and log units read as ratios across very different series.
-            </p>
-          </div>
-          <div>
-            <h3>Two references, outside the test</h3>
-            <p>
-              A gradient-boosting pipeline with a small fixed grid gives an absolute reference. A hand-written framework,
-              what a careful practitioner would write, gives a no-search reference. Both are described, not tested.
-            </p>
-          </div>
-          <div>
-            <h3>The sealed score</h3>
-            <p>
-              J<sub>0</sub> is the framework score with the sealed year as the scoring window, computed for the elected
-              framework of every run. One value per test source; the unweighted mean over sources.
-            </p>
-          </div>
+          <ul className="sources">
+            {SOURCES_COMPARATOR.map((s) => (
+              <li key={s.href}>
+                <a href={s.href}>{s.label}</a> {s.note}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
       <section className="section" id="budget">
         <header className="section-head">
-          <h2>Budget</h2>
-          <p className="section-lede">Every arm runs under the same caps. Spend is counted, never estimated.</p>
+          <h2>Budget: what was enforced</h2>
+          <p className="section-lede">
+            Every arm runs under the same caps. The caps are enforced by the harness, outside the LLM: telling an agent its
+            budget is only information.
+          </p>
         </header>
-        <dl className="specs">
-          <div>
-            <dt>Per inner run</dt>
-            <dd>62,000 LLM tokens · 1,306 CPU core-seconds · 2 cores, 4 GB</dd>
-          </div>
-          <div>
-            <dt>Per search run</dt>
-            <dd>360 inner runs: 5 rounds × 4 frameworks × 3 seeds × 5 tasks, plus the election</dd>
-          </div>
-          <div>
-            <dt>Whole search</dt>
-            <dd>72 runs, about 26,000 inner runs, CPU only</dd>
-          </div>
-          <div>
-            <dt>Equal cost</dt>
-            <dd>Independent sampling stops at its paired guided run's spend on any one resource</dd>
-          </div>
-        </dl>
+        <div className="table-wrap">
+          <table className="data enforced">
+            <thead>
+              <tr>
+                <th>Limit</th>
+                <th>Value</th>
+                <th>How it is enforced</th>
+                <th>Told to</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ENFORCED.map((e) => (
+                <tr key={e.limit}>
+                  <td>{e.limit}</td>
+                  <td>{e.value}</td>
+                  <td className="wrap">{e.how}</td>
+                  <td>{e.told}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="callout muted">
+          <h3>T₁ is a ceiling, not a promise</h3>
+          <p>
+            L0 sets T₁, the rounds L1 gets, between 6 and 20; the runner moves any value outside that range to the nearest
+            end. The lower bound makes sure a completed run has five distinct checkpoints. Every L1 run has the same tokens,
+            CPU and time whatever T₁ is, so a run ends at T₁ or at the first cap it reaches. Across the 1,320 frameworks of
+            the search, L0 used the whole range, most often 6 to 12, median 8. Runs with T₁ up to 10 almost always finished
+            their rounds; from 12 upwards a growing share stopped at a cap first, and every run with T₁ of 17 or more did. In
+            the test phase, 296 of 4,365 L1 runs stopped early: 295 at the token cap, 1 at the time limit.
+          </p>
+        </div>
       </section>
 
       <section className="section" id="model">
         <header className="section-head">
-          <h2>One pinned, older model</h2>
+          <h2>One pinned, older LLM</h2>
           <p className="section-lede">
-            A sealed test needs a model whose training data ends before the test window. Current frontier models overlap
-            any test window long enough to score. The price of an honest test is an older model.
+            A sealed test needs a model whose training data ends before the test window. Current frontier models overlap any
+            test window long enough to score. The price of an honest test is an older model.
           </p>
         </header>
         <dl className="specs">
