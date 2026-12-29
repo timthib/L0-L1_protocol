@@ -7,7 +7,7 @@ import type { BuiltScene, Hotspot, Label } from "./ScenePlayer";
  * The protocol as a graph, after the study lead's drawing: context -> L0 -> 4 L1 frameworks ->
  * L1 loop on T_train -> eval + checks -> report, back to context while loop < 5; at loop 5 the top
  * 4 go to one L1 loop each on T_eval, the best is L1*, and L1* is tested on T_test. Under the L1
- * loop: tasks -> seeds -> models -> checks -> report, T₁ times. Under eval: checkpoints, best so far,
+ * loop: tasks -> seeds -> models -> checks -> report, Kₘₐₓ times. Under eval: checkpoints, best so far,
  * score, J_sel. Hover (tap) a node for its explanation. The arm toggle shows what the other two arms
  * change, with guided search as the reference.
  */
@@ -38,7 +38,7 @@ const NODES: NodeDef[] = [
   {
     id: "l0", label: "L0", tone: "l0", wide: [-8.7, 2], narrow: [-1.7, 12.5], size: [1.5, 1.1],
     title: "L0: a search over frameworks",
-    text: "An LLM agent. Each loop it writes 4 L1 frameworks. In this arm it reads the report on its earlier frameworks, scores included.",
+    text: "An LLM agent. Each outer iteration it writes 4 L1 frameworks. In this arm it reads the report on its earlier frameworks, scores included.",
     arms: {
       no_feedback: { state: "changed", label: "L0", title: "L0, without scores", text: "The same agent and prompt. It sees its earlier frameworks but none of their scores." },
       independent: { state: "changed", label: "LLM", title: "The same LLM, fresh each time", text: "Each framework is drawn from the starting context alone: no history, no scores, no loop." },
@@ -46,14 +46,14 @@ const NODES: NodeDef[] = [
   },
   {
     id: "fw", label: "4 L1\nframeworks", short: "4 L1\nframeworks", tone: "fw", wide: [-6.1, 2], narrow: [-1.7, 11], size: [2.2, 1.1],
-    title: "4 L1 frameworks per loop",
-    text: "Each is code, prompts and a configuration: L1's context, its search method over models, its training method, and T₁, the number of rounds L1 gets (6 to 20).",
+    title: "4 L1 frameworks per outer iteration",
+    text: "Each is code, prompts and a configuration: L1's context, its search method over models, its training method, and Kₘₐₓ, the number of iterations L1 gets (6 to 20).",
     arms: { independent: { state: "changed", label: "4 frameworks,\ndrawn apart", short: "4 drawn\napart", text: "Four independent draws per batch. Batches continue until this arm has spent what its paired guided run spent, on any one resource." } },
   },
   {
     id: "loop", label: "L1 loop\non T_train", tone: "l1", wide: [-3.0, 2], narrow: [-1.7, 9.5], size: [2.3, 1.1],
     title: "L1 loop on the training tasks",
-    text: "Each framework runs on the 5 training tasks with 3 seeds: 15 separate L1 runs. Each run is an LLM agent that writes a model per round, for T₁ rounds, inside fixed token, CPU and time caps.",
+    text: "Each framework runs on the 5 training tasks with 3 seeds: 15 separate L1 runs. Each run is an LLM agent that writes a model per iteration, for Kₘₐₓ iterations, inside fixed token, CPU and time caps.",
   },
   {
     id: "eval", label: "Eval +\nchecks", tone: "harness", wide: [0.6, 2], narrow: [-1.7, 8], size: [2.1, 1.1],
@@ -72,7 +72,7 @@ const NODES: NodeDef[] = [
   {
     id: "select", label: "Select\ntop 4", tone: "harness", wide: [6.6, 2], narrow: [-1.7, 5], size: [2.1, 1.1],
     title: "Hand-over: the top 4",
-    text: "After 5 loops (20 frameworks), the 4 with the best J_sel on the training tasks, over all loops. The same rule in every arm.",
+    text: "After 5 outer iterations (20 frameworks), the 4 with the best J_sel on the training tasks, over all outer iterations. The same rule in every arm.",
     arms: { independent: { state: "same", text: "The 4 best by J_sel on the training tasks, among every batch it drew. The same rule as the other arms." } },
   },
   {
@@ -101,7 +101,7 @@ const NODES: NodeDef[] = [
   },
   {
     id: "model", label: "Model m_t\ntrained on D1_train", short: "Model m_t\non D1_train", tone: "model", wide: [-4.6, -2.8], narrow: [2.3, 8.9], size: [2.6, 1.05],
-    title: "A model per round", text: "Plain fit and predict code that L1 writes in round t, trained on the D1_train window (the first 50% of the series' history).",
+    title: "A model per iteration", text: "Plain fit and predict code that L1 writes in iteration t, trained on the D1_train window (the first 50% of the series' history).",
   },
   {
     id: "check", label: "Eval + checks\non D1_eval", short: "Checks\non D1_eval", tone: "harness", wide: [-1.6, -2.8], narrow: [2.3, 7.6], size: [2.3, 1.05],
@@ -109,13 +109,13 @@ const NODES: NodeDef[] = [
   },
   {
     id: "l1report", label: "Report\nto L1", tone: "l1", wide: [-1.6, -1.4], narrow: [2.3, 6.4], size: [2.1, 0.95],
-    title: "Report to L1", text: "How the model did. L1 reads it and writes the next model: each round is built on the previous one. This repeats T₁ times.",
+    title: "Report to L1", text: "How the model did. L1 reads it and writes the next model: each iteration is built on the previous one. This repeats Kₘₐₓ times.",
   },
   // Inside eval.
   {
     id: "ckpt", label: "5 checkpoints:\nbest so far on D1_sel", short: "5 checkpoints\nbest on D1_sel", tone: "harness", wide: [2.6, -0.1], narrow: [2.3, 4.8], size: [4.0, 1.05],
     title: "Best so far at 5 checkpoints",
-    text: "At rounds 1, T₁ and 3 evenly between, the harness takes every model the seed has built so far and picks the best on D1_sel (the next 15%).",
+    text: "At iterations 1, Kₘₐₓ and 3 evenly between, the harness takes every model the seed has built so far and picks the best on D1_sel (the next 15%).",
   },
   {
     id: "score", label: "Score it\non D1_score", tone: "harness", wide: [2.6, -1.45], narrow: [2.3, 3.6], size: [4.0, 0.95],
@@ -143,13 +143,13 @@ const EDGES: EdgeDef[] = [
   { a: "loop", b: "eval" },
   { a: "eval", b: "report", arms: { independent: "removed" } },
   {
-    a: "report", b: "ctx", kind: "loop", label: "if loop < 5", arms: { independent: "changed" }, armLabel: { independent: "next batch, until equal spend" }, lo: { wide: [0, 0.3], narrow: [0.3, 0] },
+    a: "report", b: "ctx", kind: "loop", label: "if t < 5", arms: { independent: "changed" }, armLabel: { independent: "next batch, until equal spend" }, lo: { wide: [0, 0.3], narrow: [0.3, 0] },
     via: (n, narrow) =>
       narrow
         ? [n.report.clone().add(new THREE.Vector3(-1.1, 0, 0)), new THREE.Vector3(-3.55, n.report.y, 0), new THREE.Vector3(-3.55, n.ctx.y, 0), n.ctx.clone().add(new THREE.Vector3(-1.15, 0, 0))]
         : [n.report.clone().add(new THREE.Vector3(0, 0.55, 0)), new THREE.Vector3(n.report.x, 4.3, 0), new THREE.Vector3(n.ctx.x, 4.3, 0), n.ctx.clone().add(new THREE.Vector3(0, 0.6, 0))],
   },
-  { a: "report", b: "select", label: "if loop = 5", arms: { independent: "changed" }, armLabel: { independent: "at equal spend" }, lo: { wide: [0, 0.42], narrow: [0.95, 0] } },
+  { a: "report", b: "select", label: "if t = 5", arms: { independent: "changed" }, armLabel: { independent: "at equal spend" }, lo: { wide: [0, 0.42], narrow: [0.95, 0] } },
   { a: "select", b: "teval" },
   { a: "teval", b: "star" },
   { a: "star", b: "test" },
@@ -159,7 +159,7 @@ const EDGES: EdgeDef[] = [
   { a: "model", b: "check", kind: "inner" },
   { a: "check", b: "l1report", kind: "inner" },
   {
-    a: "l1report", b: "model", kind: "loop", label: "× T₁", lo: { wide: [-0.45, 0], narrow: [-0.05, 0] },
+    a: "l1report", b: "model", kind: "loop", label: "× Kₘₐₓ", lo: { wide: [-0.45, 0], narrow: [-0.05, 0] },
     via: (n, narrow) =>
       narrow
         ? [n.l1report.clone().add(new THREE.Vector3(1.1, 0, 0)), new THREE.Vector3(3.95, n.l1report.y, 0), new THREE.Vector3(3.95, n.model.y, 0), n.model.clone().add(new THREE.Vector3(1.25, 0, 0))]

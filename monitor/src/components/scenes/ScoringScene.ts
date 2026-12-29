@@ -7,7 +7,7 @@ import type { BuiltScene, Chapter, Hotspot, Label } from "./ScenePlayer";
 
 /**
  * How one framework gets one number, J_sel, built up on one schema: the framework, its 5 tasks,
- * 3 seeds per task, 8 rounds of models per seed. Each step adds to the same picture: checkpoints,
+ * 3 seeds per task, 8 iterations of models per seed. Each step adds to the same picture: checkpoints,
  * best so far, mean over checkpoints, median over seeds, mean over tasks. Values are illustrative.
  */
 
@@ -26,7 +26,7 @@ function rnd(a: number, b = 0, c = 0) {
 type Run = { sel: (number | null)[]; sc: (number | null)[]; pick: number[]; cp: number[]; mean: number };
 type TaskData = { runs: Run[]; median: number; medianSeed: number };
 
-/** Illustrative values: each task has its own level, each seed its own luck, rounds improve a little. */
+/** Illustrative values: each task has its own level, each seed its own luck, iterations improve a little. */
 function data(): { tasks: TaskData[]; jsel: number } {
   const tasks: TaskData[] = [];
   for (let k = 0; k < 5; k++) {
@@ -174,9 +174,9 @@ export function buildScoringScene(stage: Stage): BuiltScene {
   const chapters: Chapter[] = [
     { t: 0, title: "One framework, five tasks", text: "We want to know how well a framework works across different series, not on one. So it is run on every task of the task set: five tasks, each its own series." },
     { t: 4, title: "Each task, three seeds", text: "One run of an LLM agent is noisy. We want the framework's typical outcome on a task, not one lucky or broken run. So each task gets 3 separate L1 runs that share nothing." },
-    { t: 8.5, title: "Each run, rounds of models", text: "We want to judge what the framework makes L1 do with a fixed budget. So L1 works for T₁ rounds (here 8) inside fixed caps and writes a model each round. Red: a model that does not run or gives invalid output." },
-    { t: 16.5, title: "Five checkpoints, best so far", text: "We want to reward a framework that gets good early and stays good, without being fooled by luck. So at rounds 1, 3, 5, 6 and 8 the harness picks the best model so far on D1_sel (gold ring) and scores that pick on D1_score, a window no choice used. No valid model yet: −log 2." },
-    { t: 27.5, title: "Mean over checkpoints", text: "We want efficiency throughout the run, so that one lucky last round cannot decide the score. So the five checkpoint scores are averaged: one number per run." },
+    { t: 8.5, title: "Each run, iterations of models", text: "We want to judge what the framework makes L1 do with a fixed budget. So L1 works for Kₘₐₓ iterations (here 8) inside fixed caps and writes a model each iteration. Red: a model that does not run or gives invalid output." },
+    { t: 16.5, title: "Five checkpoints, best so far", text: "We want to reward a framework that gets good early and stays good, without being fooled by luck. So at iterations 1, 3, 5, 6 and 8 the harness picks the best model so far on D1_sel (gold ring) and scores that pick on D1_score, a window no choice used. No valid model yet: −log 2." },
+    { t: 27.5, title: "Mean over checkpoints", text: "We want efficiency throughout the run, so that one lucky last iteration cannot decide the score. So the five checkpoint scores are averaged: one number per run." },
     { t: 33.5, title: "Median over seeds", text: "We want one lucky or one broken seed not to move the result. So each task keeps the median of its 3 runs." },
     { t: 40, title: "Mean over tasks", text: "We want one number per framework that treats every task alike, on series with very different scales. So the five task medians are added up and divided by five." },
     { t: 48, title: "J_sel, written out", text: "That number is J_sel: L0's feedback, and the score that elects frameworks. In full: the mean over tasks of the median over seeds of the mean over checkpoints of the score on D1_score." },
@@ -188,7 +188,7 @@ export function buildScoringScene(stage: Stage): BuiltScene {
   const push = (l: Label) => labels.push(l) - 1;
   push({ anchor: fwA, text: "L1 framework", tone: "fw", show: (t) => span(t, T.fw[1] - 1, T.fw[1]) * (1 - span(t, T.jsel[0] - 0.5, T.jsel[0])) });
   push({ anchor: blocks[0].panel, text: "Task 1", tone: "src", show: (t) => span(t, 2.5, 3.5) * (1 - span(t, 8, 9)) });
-  // Seed names next to their orange points, task 1, until the rounds fill the row.
+  // Seed names next to their orange points, task 1, until the iterations fill the row.
   [0, 1, 2].forEach((s) => {
     const a = new THREE.Object3D();
     a.position.set(-0.72, 0.3 - s * ROW, 0.2);
@@ -239,7 +239,7 @@ export function buildScoringScene(stage: Stage): BuiltScene {
   push({ anchor: sumA, text: `= ${fmt(sum)}`, tone: "plain", cls: "num", center: true, show: (t) => span(t, T.sum[0], T.sum[1]) });
   push({ anchor: divA, text: `÷ 5 = ${fmt3(jv)}`, tone: "fw", cls: "num", center: true, show: (t) => span(t, T.div[0], T.div[1]) });
   const tex = (wide: boolean) => {
-    const body = String.raw`J_{\mathrm{sel}}(i;T)=\operatorname*{mean}_{\tau\in T}\ \operatorname*{median}_{k\le 3}\ \operatorname*{mean}_{c\le 5}\ s\big(\hat m_c(i,\tau,k);\,D1_{\mathrm{score}}\big)`;
+    const body = String.raw`J_{\mathrm{sel}}(\phi;T)=\operatorname*{mean}_{\tau\in T}\ \operatorname*{median}_{k\le 3}\ \operatorname*{mean}_{c\le 5}\ s\big(\hat\mu_c(\phi,\tau,k);\,D1_{\mathrm{score}}\big)`;
     const v = fmt3(jv).replace("−", "-");
     return katex.renderToString(wide ? `${body}=${v}` : String.raw`\begin{aligned}&${body}\\&=${v}\end{aligned}`, { throwOnError: false });
   };

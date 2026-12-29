@@ -11,14 +11,14 @@ const LEVELS = [
     who: "L0",
     kind: "agent",
     is: "An LLM agent that searches over frameworks.",
-    makes: "Frameworks: a recipe for how L1 should search for a model (L1's context, its search method over models, its training method, and how many rounds it gets).",
+    makes: "Frameworks: a recipe for how L1 should search for a model (L1's context, its search method over models, its training method, and how many iterations it gets).",
     question: "Which way of searching for models works best?",
   },
   {
     who: "L1",
     kind: "agent",
     is: "An LLM agent that follows one framework to search over models, for one series.",
-    makes: "Models: Python fit and predict functions, one per round.",
+    makes: "Models: Python fit and predict functions, one per iteration.",
     question: "Which model forecasts this series best?",
   },
   {
@@ -76,7 +76,7 @@ const BASE: Record<string, Node> = {
   },
   write: {
     title: "L0 writes 4 frameworks",
-    body: "Each framework is code, prompts and a configuration, including T₁, the number of rounds L1 gets (6 to 20).",
+    body: "Each framework is code, prompts and a configuration, including Kₘₐₓ, the number of iterations L1 gets (6 to 20).",
   },
   run: {
     title: "L1 runs each framework",
@@ -92,10 +92,10 @@ const BASE: Record<string, Node> = {
     title: "Report to L0",
     body: "Its frameworks, their J_sel, and per framework the share of valid models, the commonest errors and the stop reasons.",
   },
-  rounds: { title: "5 rounds", body: "L0 reads the report and writes the next 4 frameworks." },
+  iterations: { title: "5 outer iterations", body: "L0 reads the report and writes the next 4 frameworks." },
   handover: {
     title: "Hand-over",
-    body: "The top 4 frameworks of all rounds, by J_sel on the training tasks. Same rule in every arm.",
+    body: "The top 4 frameworks of all outer iterations, by J_sel on the training tasks. Same rule in every arm.",
   },
   elect: {
     title: "Election",
@@ -117,7 +117,7 @@ const DIFF: Record<ArmKey, Record<string, Partial<Node>>> = {
       title: "Report to L0, without scores",
       body: "Its earlier frameworks only. Every score, valid-model share and error summary is removed.",
     },
-    rounds: { state: "changed", title: "5 rounds", body: "L0 writes the next 4 frameworks from its history alone." },
+    iterations: { state: "changed", title: "5 outer iterations", body: "L0 writes the next 4 frameworks from its history alone." },
   },
   independent: {
     write: {
@@ -126,7 +126,7 @@ const DIFF: Record<ArmKey, Record<string, Partial<Node>>> = {
       body: "The same model writes each framework from the starting context alone: no history, no scores.",
     },
     report: { state: "removed", title: "Report to L0", body: "Nothing goes back. Each draw starts from scratch." },
-    rounds: {
+    iterations: {
       state: "changed",
       title: "Until equal spend",
       body: "Batches of 4 continue until this arm has spent what its paired guided run spent, on any one resource.",
@@ -141,7 +141,7 @@ const ARM_NOTES: Record<ArmKey, string[]> = {
   ],
   no_feedback: [
     "Only the report changes: L0 still sees what it wrote before, but not how it scored.",
-    "If guided search improves over rounds and this arm does not, the improvement comes from the feedback and not from trying more often.",
+    "If guided search improves over outer iterations and this arm does not, the improvement comes from the feedback and not from trying more often.",
   ],
   independent: [
     "No loop: each framework is a fresh draw from the starting context.",
@@ -177,7 +177,7 @@ function Card({ node, id }: { node: Node; id: string }) {
 export function ProtocolExplorer() {
   const [arm, setArm] = useState<ArmKey>("l0");
   const n = (k: string) => nodeFor(arm, k);
-  const rounds = n("rounds");
+  const iterations = n("iterations");
   return (
     <figure className="px" aria-label="The protocol, step by step, for each arm">
       <div className="px-controls">
@@ -199,9 +199,9 @@ export function ProtocolExplorer() {
           </header>
           <Card node={n("ctx")} id="ctx" />
           <span className="px-arrow" aria-hidden="true" />
-          <div className={`px-loop px-loop-${rounds.state}`}>
+          <div className={`px-loop px-loop-${iterations.state}`}>
             <div className="px-loop-tag">
-              <b>{rounds.title}</b> {rounds.body}
+              <b>{iterations.title}</b> {iterations.body}
             </div>
             <div className="px-loop-row">
               <Card node={n("write")} id="write" />
@@ -210,7 +210,7 @@ export function ProtocolExplorer() {
               <Card node={n("report")} id="report" />
             </div>
             <div className={`px-return px-return-${n("report").state}`} aria-hidden="true">
-              <span>{arm === "independent" ? "no way back to the writer" : "back to L0 for the next round"}</span>
+              <span>{arm === "independent" ? "no way back to the writer" : "back to L0 for the next outer iteration"}</span>
             </div>
           </div>
           <span className="px-arrow" aria-hidden="true" />
@@ -408,18 +408,18 @@ const STEPS: { title: string; want: string; so: string }[] = [
     so: "So each task gets 3 separate L1 runs with different seeds. They never share anything, as in real use, where a researcher has one run and not the others.",
   },
   {
-    title: "Each run, rounds of models",
+    title: "Each run, iterations of models",
     want: "We want to judge what the framework makes L1 do with a fixed budget.",
-    so: "So L1 works for up to T₁ rounds (here 8) inside fixed token, CPU and time caps, and submits a model each round. Rounds whose model does not run or gives invalid output are marked ✕.",
+    so: "So L1 works for up to Kₘₐₓ iterations (here 8) inside fixed token, CPU and time caps, and submits a model each iteration. Iterations whose model does not run or gives invalid output are marked ✕.",
   },
   {
     title: "Five checkpoints, best so far",
     want: "We want to reward a framework that gets good early and stays good, under the same budget for everyone, without being fooled by luck.",
-    so: "So at 5 checkpoints (the first round, the last, and 3 evenly spaced: here 1, 3, 5, 6, 8) the harness takes every model built so far, picks the best on D1_sel, and scores that pick on D1_score, a window that played no part in the choice. Best so far is what a practitioner would hold at that point: a bad later round does not erase a good earlier model. A checkpoint with no valid model yet scores the failure value, −log 2.",
+    so: "So at 5 checkpoints (the first iteration, the last, and 3 evenly spaced: here 1, 3, 5, 6, 8) the harness takes every model built so far, picks the best on D1_sel, and scores that pick on D1_score, a window that played no part in the choice. Best so far is what a practitioner would hold at that point: a bad later iteration does not erase a good earlier model. A checkpoint with no valid model yet scores the failure value, −log 2.",
   },
   {
     title: "Mean over checkpoints",
-    want: "We want efficiency throughout the run, so that one lucky last round cannot decide the score.",
+    want: "We want efficiency throughout the run, so that one lucky last iteration cannot decide the score.",
     so: "So the five checkpoint scores are averaged: one number per run.",
   },
   {
@@ -504,7 +504,7 @@ export function ScoringWalkthrough() {
                               const it = i + 1;
                               const isCp = show(3) && CHECKPOINTS.includes(it);
                               return (
-                                <span key={it} className={`wv-it ${v == null ? "fail" : ""} ${isCp ? "cp" : ""}`} title={`Round ${it}`}>
+                                <span key={it} className={`wv-it ${v == null ? "fail" : ""} ${isCp ? "cp" : ""}`} title={`Iteration ${it}`}>
                                   {v == null ? "✕" : "●"}
                                   <small>{it}</small>
                                 </span>
@@ -518,7 +518,7 @@ export function ScoringWalkthrough() {
                               const b = bestSoFar(t);
                               return (
                                 <span key={t} className="wv-cp">
-                                  <b>cp {ci + 1}</b> rounds 1–{t}: pick round {b == null ? "—" : b + 1}, score {f2(CP_SCORES[ci])}
+                                  <b>cp {ci + 1}</b> iterations 1–{t}: pick iteration {b == null ? "—" : b + 1}, score {f2(CP_SCORES[ci])}
                                 </span>
                               );
                             })}
