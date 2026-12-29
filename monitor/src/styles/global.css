@@ -1951,3 +1951,5 @@ ol.argue { margin: 8px 0 14px; padding-left: 22px; display: grid; gap: 8px; colo
 .lit-sub { font-size: 24px; margin: 40px 0 10px; }
 .lit-intro { color: var(--ink-2); max-width: 760px; margin-bottom: 8px; }
 @media (max-width: 640px) { .lit-item { padding: 16px; } }
+.scene-tag.edge.removed { opacity: 0.25 !important; text-decoration: line-through; }
+.scene-tag.hidden { opacity: 0 !important; pointer-events: none; }
