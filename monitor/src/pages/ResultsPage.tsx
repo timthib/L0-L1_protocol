@@ -99,7 +99,7 @@ function CurvePlot({ data, version }: { data: ResultsFile; version: Version }) {
   const y = (v: number) => H - m.b - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * (H - m.t - m.b);
   const ticks = niceTicks(lo - pad, hi + pad, 4);
   return (
-    <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Sealed score of the framework elected after each round">
+    <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Sealed score of the framework elected after each outer iteration">
       {ticks.map((t) => (
         <g key={t}>
           <line x1={m.l} x2={W - m.r} y1={y(t)} y2={y(t)} className="grid" />
@@ -110,7 +110,7 @@ function CurvePlot({ data, version }: { data: ResultsFile; version: Version }) {
       ))}
       {[1, 2, 3, 4, 5].map((t) => (
         <text key={t} x={x(t)} y={H - 10} textAnchor="middle" className="tick">
-          {`loop ${t}`}
+          {`t = ${t}`}
         </text>
       ))}
       {(["l0", "no_feedback"] as Arm[]).map((a) => {
@@ -122,7 +122,7 @@ function CurvePlot({ data, version }: { data: ResultsFile; version: Version }) {
             <polyline points={line.map((p) => `${x(p.t)},${y(p.j0)}`).join(" ")} />
             {line.map((p) => (
               <circle key={p.t} cx={x(p.t)} cy={y(p.j0)} r={4}>
-                <title>{`${ARM[a]}, round ${p.t}: ${f3(p.j0)}`}</title>
+                <title>{`${ARM[a]}, outer iteration ${p.t}: ${f3(p.j0)}`}</title>
               </circle>
             ))}
             <text x={x(last.t) + 10} y={y(last.j0)} dy="0.32em" className="label">
@@ -135,7 +135,7 @@ function CurvePlot({ data, version }: { data: ResultsFile; version: Version }) {
   );
 }
 
-const tidy = (t: string) => t.replace(/sources/g, "tasks").replace(/rounds/g, "loops").replace(/\bsource\b/g, "task");
+const tidy = (t: string) => t.replace(/sources/g, "tasks").replace(/\brounds\b/g, "outer iterations").replace(/\bRound\b/g, "Outer iteration").replace(/\bround\b/g, "outer iteration").replace(/\bsource\b/g, "task");
 
 /** Forest plot: one row per measure and arm, the mean as a dot and the 95% interval as a bar. */
 function Forest({ rows, ref0 = 0 }: { rows: Measure[]; ref0?: number }) {
@@ -269,7 +269,7 @@ function GapPlot({ data, version }: { data: ResultsFile; version: Version }) {
   const ticks = niceTicks(lo - pad, hi + pad, 4);
   return (
     <figure className="strip">
-      <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Feedback gap over loops">
+      <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Feedback gap over outer iterations">
         {ticks.map((t) => (
           <g key={t}>
             <line x1={m.l} x2={W - m.r} y1={y(t)} y2={y(t)} className="grid" />
@@ -470,8 +470,8 @@ function Results({ data }: { data: ResultsFile }) {
           </dd>
           <dt>Formulas</dt>
           <dd>
-            Each table and plot below has its metric and formula beside it. The full notation, the same as in the
-            plan, is on the <Link to="/design#notation">design page</Link>.
+            Each table and plot below has its metric and formula beside it. The full notation, with the
+            plan's symbols where they differ, is on the <Link to="/design#notation">design page</Link>.
           </dd>
           <dt>D(g) and D̄</dt>
           <dd>
@@ -550,7 +550,7 @@ function Results({ data }: { data: ResultsFile }) {
           <p className="section-lede">The same statistic and rule, with no feedback in place of independent sampling.</p>
         </header>
         {testBlock("l0_vs_no_feedback")}
-        <h3 className="sub">The contrast over loops</h3>
+        <h3 className="sub">The contrast over outer iterations</h3>
         <MetricNote ids={["contrast"]} />
         <Forest rows={measures.filter((m) => m.group === "rq4" && m.lo != null)} />
       </section>
@@ -560,10 +560,10 @@ function Results({ data }: { data: ResultsFile }) {
       </section>
       <section className="section">
         <header className="section-head">
-          <h2>Over loops</h2>
+          <h2>Over outer iterations</h2>
           <p className="section-lede">
-            Sealed score J₀ of the framework that would have been elected after loops 1 to t, guided and without
-            feedback, mean over runs. Independent sampling has no loops.
+            Sealed score J₀ of the framework that would have been elected after outer iterations 1 to t, guided and without
+            feedback, mean over runs. Independent sampling has no outer iterations.
           </p>
         </header>
         <MetricNote ids={["curve", "short"]} />
@@ -730,7 +730,7 @@ function Results({ data }: { data: ResultsFile }) {
                 <th>Run</th>
                 <th>Arm</th>
                 <th>Elected</th>
-                <th className="num">From round</th>
+                <th className="num">From outer iteration</th>
                 <th className="num">Frameworks</th>
                 <th className="num">J_sel train</th>
                 <th className="num">J_sel election</th>

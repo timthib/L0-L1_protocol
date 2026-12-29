@@ -278,7 +278,7 @@ export function DesignPage() {
               sealed harness would change it enough that it would no longer be the published system.
             </li>
             <li>
-              <strong>A narrow design space, on purpose.</strong> A framework here is L1's instructions and T₁, and the
+              <strong>A narrow design space, on purpose.</strong> A framework here is L1's instructions and Kₘₐₓ, and the
               instructions may not name a forecasting method. ADAS's main strength, rewriting code freely, has no room
               in this space, and the conclusions are limited to it.
             </li>
@@ -337,9 +337,9 @@ export function DesignPage() {
           <div className="callout muted">
             <h3>What the 380 s limit covers</h3>
             <p>
-              It is the wall clock of one L1 run: one framework, on one task, with one seed. That covers every round of
+              It is the wall clock of one L1 run: one framework, on one task, with one seed. That covers every iteration of
               the run: L1's calls to the LLM, and the fit and check of each model it writes (at most 60 s per fit and its
-              predictions). The rounds of one run are sequential, since each round reads the result of the one before.
+              predictions). The iterations of one run are sequential, since each iteration reads the result of the one before.
               Scoring the picked models on D1_sel, D1_score and D0 happens afterwards, in separate jobs, each with its
               own 380 s limit.
             </p>
@@ -349,17 +349,17 @@ export function DesignPage() {
             <p>
               Separate L1 runs, yes: different tasks, seeds and frameworks ran side by side, up to 35 L1 runs at once,
               each pinned to 2 cores and 4 GB, with up to 24 search runs active and 32 scoring jobs. Inside one L1 run,
-              no: its rounds follow each other. Every limit is enforced by the harness, outside the LLM; telling an
+              no: its iterations follow each other. Every limit is enforced by the harness, outside the LLM; telling an
               agent its budget is only information.
             </p>
           </div>
         </div>
         <div className="callout muted">
-          <h3>T₁: hard limits of 6 and 20</h3>
+          <h3>Kₘₐₓ (T₁ in the plan): hard limits of 6 and 20</h3>
           <p>
-            L0 sets T₁, the rounds L1 gets, and the runner moves any value outside 6 to 20 to the nearest end. Both
+            L0 sets Kₘₐₓ, the iterations L1 gets, and the runner moves any value outside 6 to 20 to the nearest end. Both
             bounds are hard limits, set by hand without a measured basis. Every L1 run has the same tokens, CPU and time
-            whatever T₁ is, so a run ends at T₁ or at the first cap it reaches. The chart shows how L0 used the range in
+            whatever Kₘₐₓ is, so a run ends at Kₘₐₓ or at the first cap it reaches. The chart shows how L0 used the range in
             each arm, and so how often the bounds were reached. In the test phase, 296 of 4,365 L1 runs stopped early:
             295 at the token cap, 1 at the time limit.
           </p>
@@ -402,8 +402,9 @@ export function DesignPage() {
         <header className="section-head">
           <h2>Notation</h2>
           <p className="section-lede">
-            The symbols used on this site, the same as in the hashed plan. Each result on the results page gives its own
-            formula beside it.
+            One set of symbols for the whole site and the write-up, chosen for readability. Where the hashed plan and
+            the locked code use another symbol, the last column gives it, so every formula can be checked against the
+            hash. Each result on the results page gives its own formula beside it.
           </p>
         </header>
         <div className="formula-set">
@@ -423,6 +424,7 @@ export function DesignPage() {
               <tr>
                 <th>Symbol</th>
                 <th>Meaning</th>
+                <th>In the hashed plan</th>
               </tr>
             </thead>
             <tbody>
@@ -434,6 +436,7 @@ export function DesignPage() {
                   <td className="wrap">
                     <MathText text={x.meaning} />
                   </td>
+                  <td className="muted-cell">{x.plan ? <MathText text={x.plan} /> : "same"}</td>
                 </tr>
               ))}
             </tbody>
@@ -446,7 +449,7 @@ export function DesignPage() {
 
 const ARM_LABEL = { l0: "Guided", no_feedback: "No feedback", independent: "Independent" } as const;
 
-/** T₁ chosen by L0, per arm, as a share of the arm's frameworks; and how the search's L1 runs ended. */
+/** Kₘₐₓ chosen by L0, per arm, as a share of the arm's frameworks; and how the search's L1 runs ended. */
 function T1Chart() {
   const arms = ["l0", "no_feedback", "independent"] as const;
   const values = Array.from({ length: 15 }, (_, i) => i + 6);
@@ -485,7 +488,7 @@ function T1Chart() {
           </g>
         ))}
         <text x={(W + pad.l) / 2} y={H - 3} textAnchor="middle" className="axis">
-          T₁ set by L0 (6 and 20 are the hard limits)
+          Kₘₐₓ set by L0 (6 and 20 are the hard limits)
         </text>
       </svg>
       <figcaption>
@@ -502,11 +505,11 @@ function T1Chart() {
           <thead>
             <tr>
               <th>How each L1 run of the search ended</th>
-              <th className="num">At T₁</th>
+              <th className="num">At Kₘₐₓ</th>
               <th className="num">At the token cap</th>
               <th className="num">At the time limit</th>
-              <th className="num">At T₁ = 6</th>
-              <th className="num">At T₁ = 20</th>
+              <th className="num">At Kₘₐₓ = 6</th>
+              <th className="num">At Kₘₐₓ = 20</th>
             </tr>
           </thead>
           <tbody>
@@ -532,7 +535,7 @@ function T1Chart() {
         </table>
       </div>
       <p className="note">
-        Runs on training and election tasks during the search. A run stops at the first of T₁ rounds, the token cap and
+        Runs on training and election tasks during the search. A run stops at the first of Kₘₐₓ iterations, the token cap and
         the 380 s limit.
       </p>
     </figure>

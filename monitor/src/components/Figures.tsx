@@ -1,6 +1,6 @@
 import { ARMS, FOLDS, GROUPS, PROTOCOL_STEPS, SEALED_WINDOW, WINDOWS } from "../content/study";
 
-/** The seven protocol steps as a loop: steps 2 to 5 repeat for five rounds. */
+/** The seven protocol steps as a loop: steps 2 to 5 repeat for five outer iterations. */
 export function ProtocolLoop() {
   const loop = PROTOCOL_STEPS.filter((s) => s.n >= 2 && s.n <= 5);
   const before = PROTOCOL_STEPS.filter((s) => s.n < 2);
@@ -18,7 +18,7 @@ export function ProtocolLoop() {
     <figure className="protocol" aria-label="The seven steps of the L0-L1 protocol">
       <ol className="protocol-row">{before.map(card)}</ol>
       <div className="protocol-loop">
-        <span className="loop-tag">Repeated for 5 rounds</span>
+        <span className="loop-tag">Repeated for 5 outer iterations</span>
         <ol className="protocol-row">{loop.map(card)}</ol>
       </div>
       <ol className="protocol-row">{after.map(card)}</ol>

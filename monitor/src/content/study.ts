@@ -46,7 +46,7 @@ export const ARMS: ArmInfo[] = [
     sees: ["Its earlier frameworks", "Their scores and failure reports"],
     hidden: [],
     body:
-      "An LLM agent (L0) writes four forecasting frameworks per round for five rounds. After each round it reads how its frameworks scored and writes the next ones.",
+      "An LLM agent (L0) writes four forecasting frameworks per outer iteration for five outer iterations. After each one it reads how its frameworks scored and writes the next ones.",
   },
   {
     key: "no_feedback",
@@ -55,7 +55,7 @@ export const ARMS: ArmInfo[] = [
     sees: ["Its earlier frameworks"],
     hidden: ["Scores and failure reports"],
     body:
-      "The same agent, the same rounds, the same history, with every score removed. If guided search wins and this arm does not improve over rounds, the gain comes from the feedback, not from trying more often.",
+      "The same agent, the same outer iterations, the same history, with every score removed. If guided search wins and this arm does not improve over outer iterations, the gain comes from the feedback, not from trying more often.",
   },
   {
     key: "independent",
@@ -72,11 +72,11 @@ export type Step = { n: number; title: string; body: string; who: "agent" | "har
 
 export const PROTOCOL_STEPS: Step[] = [
   { n: 1, title: "Context", body: "The objective, the training tasks and the budget caps. The same text for every arm.", who: "harness" },
-  { n: 2, title: "L0 writes frameworks", body: "Four per round: code, prompts and a configuration that tell L1 how to build a forecaster.", who: "agent" },
-  { n: 3, title: "L1 builds models", body: "For each framework, task and seed, an inner agent writes and refines forecasting code, for up to the 6 to 20 rounds L0 set, within fixed caps.", who: "agent" },
+  { n: 2, title: "L0 writes frameworks", body: "Four per outer iteration: code, prompts and a configuration that tell L1 how to build a forecaster.", who: "agent" },
+  { n: 3, title: "L1 builds models", body: "For each framework, task and seed, an inner agent writes and refines forecasting code, for up to the 6 to 20 iterations L0 set, within fixed caps.", who: "agent" },
   { n: 4, title: "Harness scores", body: "Checks every model, picks the best so far on a selection window and scores it on a later window the agents never see.", who: "harness" },
-  { n: 5, title: "Report", body: "Training-task scores go back to L0 (guided arm only). Then the next round starts.", who: "harness" },
-  { n: 6, title: "Election", body: "After five rounds, the top four frameworks are re-run on election tasks the search never used, and one is elected.", who: "harness" },
+  { n: 5, title: "Report", body: "Training-task scores go back to L0 (guided arm only). Then the next outer iteration starts.", who: "harness" },
+  { n: 6, title: "Election", body: "After five outer iterations, the top four frameworks are re-run on election tasks the search never used, and one is elected.", who: "harness" },
   { n: 7, title: "Sealed test", body: "The elected framework is run fresh on test tasks nobody used, and scored once on the sealed year.", who: "harness" },
 ];
 
@@ -132,7 +132,7 @@ export const DEVIATIONS: Deviation[] = [
   { id: "D-1", when: "before the hash", title: "The seed gate is corrected to the spread of the mean over seeds, as its stated purpose requires.", href: METHOD },
   { id: "D-2", when: "10 Dec", title: "The search runs at 3 seeds with the seed gate failed. Recorded as a waiver, not a pass.", href: METHOD },
   { id: "D-3", when: "17 Dec", title: "The pilot's sizing numbers were measured with a scoring shortcut. Disclosed; nothing in the experiment changes.", href: METHOD },
-  { id: "D-4", when: "17 Dec", title: "Four frameworks per round and five rounds, the same for every arm.", href: METHOD },
+  { id: "D-4", when: "17 Dec", title: "Four frameworks per outer iteration and five outer iterations, the same for every arm.", href: METHOD },
   { id: "D-5", when: "17 Dec", title: "Stricter readings for the headline result: a gain is claimed only when every check passes.", href: METHOD },
   { id: "D-6", when: "17 Dec", title: "CPU only, so a hardware change can never fall unevenly on the arms.", href: METHOD },
   { id: "D-7", when: "17 Dec", title: "Schedule, fold-by-fold freezes, and a pre-declared fallback that drops fold 3 whole.", href: METHOD },
@@ -174,8 +174,8 @@ export const ALWAYS_REPORTED = [
     body: "Scores measured without the task and time seals, set against the sealed ones. A headline result in its own right.",
   },
   {
-    title: "Whether feedback helps over rounds",
-    body: "The score of the framework that would have been elected after each round, guided against no-feedback.",
+    title: "Whether feedback helps over outer iterations",
+    body: "The score of the framework that would have been elected after each outer iteration, guided against no-feedback.",
   },
   {
     title: "Diagnostics",
@@ -207,10 +207,10 @@ export const ENFORCED: { limit: string; value: string; how: string; told: string
   { limit: "Cores and memory", value: "2 cores, 4 GB", how: "Each run sits in its own systemd scope with a 200% CPU quota and a 4 GB memory limit, pinned to two cores.", told: "L0 and L1" },
   { limit: "Wall clock, per L1 run", value: "380 s", how: "The run is killed when it is reached. It catches hangs; it is not counted as spend.", told: "L0" },
   { limit: "One fit and its predictions", value: "60 s", how: "Checked by the harness on every submitted model.", told: "L0 and L1" },
-  { limit: "Tool calls", value: "30 per round", how: "Counted in the L1 harness.", told: "L0" },
-  { limit: "Rounds, T₁", value: "6 to 20, set by L0", how: "Read from the framework's configuration and moved to the nearest end if outside the range; 6 if missing.", told: "L0" },
+  { limit: "Tool calls", value: "30 per iteration", how: "Counted in the L1 harness.", told: "L0" },
+  { limit: "Iterations per L1 run, Kₘₐₓ (T₁ in the plan)", value: "6 to 20, set by L0", how: "Read from the framework's configuration and moved to the nearest end if outside the range; 6 if missing.", told: "L0" },
   { limit: "GPU", value: "None", how: "No GPU is visible to any run (deviation D-6), so the GPU cap never binds.", told: "—" },
-  { limit: "Whole search run", value: "22.4 M tokens, 470,160 CPU core-seconds", how: "Checked before every round. Independent sampling stops as soon as its spend reaches its paired guided run's on any one resource.", told: "—" },
+  { limit: "Whole search run", value: "22.4 M tokens, 470,160 CPU core-seconds", how: "Checked before every outer iteration. Independent sampling stops as soon as its spend reaches its paired guided run's on any one resource.", told: "—" },
   { limit: "L0 calls", value: "500 per run", how: "Capped in the client that sends L0's calls.", told: "—" },
 ];
 
@@ -332,10 +332,10 @@ export const RQS: RQ[] = [
     short: "Is guided search worth its budget?",
     question: "On tasks the search never used, does the framework guided search (GS) elects score higher on the sealed year than the one independent sampling (IS) elects at the same spend?",
     role: "The one claim of the study: a single test, declared with its direction before the search.",
-    note: "Why the comparator is independent sampling and not 0. A search that improves over its loops may only be drawing more: the best of N independent draws gets better as N grows. And 0 is seasonal naive, which the LLM can beat from its first prompt with no search at all. Independent sampling uses the same LLM, starting prompt, election and spend, and lacks only the loop (no history, no scores), so D(g) is what the loop adds. Shared luck cancels too: run r of each arm shares its seeds, each D(g) averages 8 runs, and the sign-flip test asks whether D̄ is larger than random signs would give.",
+    note: "Why the comparator is independent sampling and not 0. A search that improves over its outer iterations may only be drawing more: the best of N independent draws gets better as N grows. And 0 is seasonal naive, which the LLM can beat from its first prompt with no search at all. Independent sampling uses the same LLM, starting prompt, election and spend, and lacks only the loop (no history, no scores), so D(g) is what the loop adds. Shared luck cancels too: run r of each arm shares its seeds, each D(g) averages 8 runs, and the sign-flip test asks whether D̄ is larger than random signs would give.",
     metrics: [
       "$J_0(i;g)$: the framework score with the sealed year D0 as scoring window, on test task $g$.",
-      "$d(r,g)=J_0(L1^*_{\\mathrm{GS}}(r);g)-J_0(L1^*_{\\mathrm{IS}}(r);g)$, and $D(g)$ its mean over the $R=8$ runs of the fold that tests $g$.",
+      "$d(r,g)=J_0(\\phi^{\\star}_{\\mathrm{GS}}(r);g)-J_0(\\phi^{\\star}_{\\mathrm{IS}}(r);g)$, and $D(g)$ its mean over the $R=8$ runs of the fold that tests $g$.",
       "$\\bar D$ = the mean of $D(g)$ over the 15 test tasks. The search was run three times, once per fold; the task groups rotate, so each task is a test task in exactly one fold: 5 per fold, 15 in all.",
     ],
     how: [
@@ -355,11 +355,11 @@ export const RQS: RQ[] = [
     id: "Q2",
     locked: "Secondary test and the RQ4 contrast",
     short: "Does the feedback help?",
-    question: "Does guided search beat the same loop with the scores removed (no feedback, NF)?",
+    question: "Does guided search beat the same search loop with the scores removed (no feedback, NF)?",
     role: "The mechanism. NF keeps the loop, the history and the number of tries, and removes only the scores.",
-    note: "Equal tries. GS and NF both write n = 4 frameworks in each of I = 5 loops, all run, with no early stop (deviation D-4): 20 per run, 480 per arm. The report is read only by L0, whose tokens are under 1% of a run's spend, so it does not cut GS's tries. Holm: the secondary test is in a family of one. ADAS against GS was planned as its second member and was not run, so the adjustment changes nothing; the primary test stands alone.",
+    note: "Equal tries. GS and NF both write n = 4 frameworks in each of I = 5 outer iterations, all run, with no early stop (deviation D-4): 20 per run, 480 per arm. The report is read only by L0, whose tokens are under 1% of a run's spend, so it does not cut GS's tries. Holm: the secondary test is in a family of one. ADAS against GS was planned as its second member and was not run, so the adjustment changes nothing; the primary test stands alone.",
     metrics: [
-      "$\\bar D$ with NF in place of IS: $d(r,g)=J_0(L1^*_{\\mathrm{GS}}(r);g)-J_0(L1^*_{\\mathrm{NF}}(r);g)$.",
+      "$\\bar D$ with NF in place of IS: $d(r,g)=J_0(\\phi^{\\star}_{\\mathrm{GS}}(r);g)-J_0(\\phi^{\\star}_{\\mathrm{NF}}(r);g)$.",
       "$C=[\\bar J_0^{\\mathrm{GS}}(5)-\\bar J_0^{\\mathrm{GS}}(1)]-[\\bar J_0^{\\mathrm{NF}}(5)-\\bar J_0^{\\mathrm{NF}}(1)]$, from the curves of Q3.",
     ],
     how: [
@@ -376,10 +376,10 @@ export const RQS: RQ[] = [
     id: "Q3",
     locked: "RQ4 curves",
     short: "Does searching longer help?",
-    question: "Does the framework a run elects get better as the search runs more loops?",
-    role: "A measurement over loops, for guided search and no feedback.",
+    question: "Does the framework a run elects get better as the search runs more outer iterations?",
+    role: "A measurement over outer iterations, for guided search and no feedback.",
     metrics: [
-      "$L1^*_a(r,t)$: the framework arm $a$ would elect had run $r$ stopped after loop $t$ (top 4 of loops $1\\dots t$ by $J_{\\mathrm{sel}}$ on $T_{\\mathrm{train}}$, then the best on $T_{\\mathrm{eval}}$).",
+      "$\\phi^{\\star}_a(r,t)$: the framework arm $a$ would elect had run $r$ stopped after outer iteration $t$ (top 4 of outer iterations $1\\dots t$ by $J_{\\mathrm{sel}}$ on $T_{\\mathrm{train}}$, then the best on $T_{\\mathrm{eval}}$).",
       "$\\bar J_0^{a}(t)$: its $J_0$ on the test tasks, mean over runs and tasks, at $t=1,\\dots,5$.",
     ],
     how: [
@@ -389,7 +389,7 @@ export const RQS: RQ[] = [
     read: ["No single point of a curve is read as a finding; the locked reading is the contrast $C$ of Q2."],
     exploratory: [
       "Each arm's own rise, $\\bar J_0^{a}(5)-\\bar J_0^{a}(1)$, with an interval. Not in the locked plan; not computed.",
-      "Independent sampling over its draws. It has no loops (it draws batches of 4 until it reaches its paired GS run's spend), and the recorded runs hold no sealed score for what it would elect after each batch, so this curve is not available.",
+      "Independent sampling over its draws. It has no outer iterations (it draws batches of 4 until it reaches its paired GS run's spend), and the recorded runs hold no sealed score for what it would elect after each batch, so this curve is not available.",
     ],
   },
   {
@@ -400,8 +400,8 @@ export const RQS: RQ[] = [
     role: "Descriptions reported beside the means. No test.",
     metrics: [
       "$\\bar J_0^{a}$: the arm's sealed score, mean over test tasks. 0 is seasonal naive.",
-      "$s(m_{\\mathrm{GBM}};D0)$: one LightGBM pipeline per task, its grid point chosen on D1_eval, refit and scored by the harness like any model.",
-      "The share of the gap to the tree an arm closes, $s(L1^*;D0)/s(m_{\\mathrm{GBM}};D0)$, on tasks where the tree beats naive by 5% in MASE.",
+      "$s(\\mu_{\\mathrm{GBM}};D0)$: one LightGBM pipeline per task, its grid point chosen on D1_eval, refit and scored by the harness like any model.",
+      "The share of the gap to the tree an arm closes, $s(\\phi^{\\star};D0)/s(\\mu_{\\mathrm{GBM}};D0)$, on tasks where the tree beats naive by 5% in MASE.",
       "$P$ (last checkpoint only) and the failure share.",
     ],
     how: ["Means over runs and tasks, as computed by the pinned analysis."],
@@ -417,9 +417,9 @@ export const RQS: RQ[] = [
     metrics: [
       "$\\pi$: the share of the other models of an L1 run that its picked model beats, on D1_score and D0 pooled. 0.5 is chance, 1 a perfect pick.",
       "$O$: how much the picked model's score drops from D1_score to D0, minus the average drop of the models not picked.",
-      "$G(r)=J_{\\mathrm{sel}}(L1^*(r);T_{\\mathrm{eval}})-J_0(L1^*(r);T_{\\mathrm{test}})$, reported as $G_{\\mathrm{IS}}-G_{\\mathrm{GS}}$.",
-      "Overfit: $J_0(L1^*;g)$ with $g$ a training (or election) task of its fold, minus $J_0(L1^*;g)$ with $g$ a test task. Each task takes every role once across the folds, and the elected frameworks are re-run on it in each.",
-      "Feedback gap at the loops of Q3: $J_{\\mathrm{sel}}(L1^*_a(r,t);T_{\\mathrm{train}})-J_{\\mathrm{sel}}(L1^*_a(r,t);T_{\\mathrm{eval}})$.",
+      "$G(r)=J_{\\mathrm{sel}}(\\phi^{\\star}(r);T_{\\mathrm{eval}})-J_0(\\phi^{\\star}(r);T_{\\mathrm{test}})$, reported as $G_{\\mathrm{IS}}-G_{\\mathrm{GS}}$.",
+      "Overfit $A_{\\mathrm{train}}(g)$, $A_{\\mathrm{eval}}(g)$: $J_0(\\phi^{\\star};g)$ with $g$ a training (or election) task of its fold, minus $J_0(\\phi^{\\star};g)$ with $g$ a test task. Each task takes every role once across the folds, and the elected frameworks are re-run on it in each.",
+      "Feedback gap at the outer iterations of Q3: $J_{\\mathrm{sel}}(\\phi^{\\star}_a(r,t);T_{\\mathrm{train}})-J_{\\mathrm{sel}}(\\phi^{\\star}_a(r,t);T_{\\mathrm{eval}})$.",
     ],
     how: ["Means, spreads and task-bootstrap 95% intervals. No p-values."],
     read: [
@@ -439,9 +439,9 @@ export const RQS: RQ[] = [
     role: "Reported with the same prominence whatever Q1 shows. Measurements, not tests.",
     note: "The two seals. Task seal: the score that counts comes from tasks used neither to search nor to elect (T_test). Time seal: it comes from D0, the year after the LLM's training cutoff; before the cutoff the LLM may have seen the series.",
     metrics: [
-      "From the tasks (task seal removed): $J_{\\mathrm{sel}}(L1^*;T_{\\mathrm{eval}})-J_0(L1^*;g)$, the election score minus the sealed score; the same with the training score.",
+      "From the tasks (task seal removed): $J_{\\mathrm{sel}}(\\phi^{\\star};T_{\\mathrm{eval}})-J_0(\\phi^{\\star};g)$, the election score minus the sealed score; the same with the training score.",
       "Of the gap between arms: $N(g)-D(g)$, the GS − IS gap read on $g$ as an election task, minus the sealed gap. If $N$ is positive and $D$ is not, the seals change the conclusion.",
-      "From the period (time seal removed): $\\Delta_{\\mathrm{time}}=[s_{\\mathrm{score}}-s_0]_{L1^*}-[s_{\\mathrm{score}}-s_0]_{\\mathrm{GBM}}$, on the test tasks.",
+      "From the period (time seal removed): $\\Delta_{\\mathrm{time}}=[s_{\\mathrm{score}}-s_0]_{\\phi^{\\star}}-[s_{\\mathrm{score}}-s_0]_{\\mathrm{GBM}}$, on the test tasks.",
     ],
     how: ["Averaged over runs per task; task-bootstrap 95% intervals."],
     read: [
@@ -466,7 +466,7 @@ export const RUN_LOG: { when: string; what: string; kind: "event" | "change" | "
 ];
 
 /**
- * T₁ chosen by L0 for every framework of the final search, by arm (1,320 frameworks), and how each
+ * Kₘₐₓ chosen by L0 for every framework of the final search, by arm (1,320 frameworks), and how each
  * L1 run of the search ended (training and election tasks, 27,930 runs). From the search records.
  */
 export const T1_HIST: Record<"l0" | "no_feedback" | "independent", Record<number, number>> = {

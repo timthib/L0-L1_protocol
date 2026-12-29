@@ -10,7 +10,7 @@ const ARM_LABEL: Record<Arm, string> = {
 
 const ARM_NOTE: Record<Arm, string> = {
   l0: "The method under test. Switch arms to see what each control changes: changed steps glow, removed steps fade.",
-  no_feedback: "Only the report changes: L0 still sees what it wrote before, but not how it scored. If guided search improves over loops and this arm does not, the feedback is what helps, not the extra tries.",
+  no_feedback: "Only the report changes: L0 still sees what it wrote before, but not how it scored. If guided search improves over outer iterations and this arm does not, the feedback is what helps, not the extra tries.",
   independent: "No feedback loop: each framework is a fresh draw. It spends the same budget as its paired guided run. Any search method has to beat this to be worth its loop. The harness still scores every draw, only to pick the 4 handed over.",
 };
 
