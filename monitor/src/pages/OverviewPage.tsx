@@ -78,10 +78,9 @@ export function OverviewPage() {
           <p className="eyebrow">Where it sits</p>
           <h2>What recent work has found, and what is still open</h2>
           <p className="section-lede">
-            In 2026 several groups went back to the question random search once
-            posed for hyperparameters: when an LLM searches with feedback, is
-            the loop worth its budget? The answers so far point in different
-            directions.
+            Several 2026 studies asked whether an LLM that searches with
+            feedback beats simpler searches that spend the same. Their answers
+            point in different directions.
           </p>
         </header>
         <div className="lit">
@@ -109,43 +108,69 @@ export function OverviewPage() {
 
         <h3 className="lit-sub">What this study adds</h3>
         <p className="lit-intro">
-          None of its parts is new on its own. Masked-feedback arms,
-          pre-registration and post-cutoff tests each appear in the work above.
-          What is new is having them together, on one question about an agent
-          that designs systems:
+          Each part below exists somewhere in the work above. None of those
+          studies has all five.
         </p>
         <ol className="argue">
           <li>
-            <strong>Two controls on the same runs.</strong> Independent sampling
-            asks whether the loop is worth its budget; the same loop with the
-            scores removed asks whether the scores are what makes it worth it.
-            Both are paired with the guided arm by seed and share its starting
-            prompt, election and budget caps, so the two gaps are measured on
-            matched runs.
+            <strong>
+              Two comparisons that separate the loop from the scores.
+            </strong>{" "}
+            One arm on its own shows nothing; only the gap between two arms
+            does. Guided search minus independent sampling is what the loop adds
+            when both spend the same. Guided search minus the same loop without
+            scores is what the scores add, with the same number of frameworks.
+            With only the first gap, a gain could come from the scores or just
+            from trying several times in a row; the second gap tells them apart.
+            Yang &amp; Shi also hide the scores in one arm, on prompt and code
+            tasks.
           </li>
           <li>
-            <strong>The search designs systems, not solutions.</strong> The
-            searched object is a framework: instructions and code that lead a
-            second agent to write forecasting models. That is the setting of
-            ADAS-style design search, one level above the program and solution
-            search that most of the work above studies.
+            <strong>The same level as ADAS.</strong> AIDE and most
+            code-evolution systems search for the solution to one task. ADAS,
+            like this study, searches for an agent: here L0 writes the
+            instructions another agent, L1, follows to write the forecasting
+            models. Our search space is narrower than ADAS's: only L1's
+            instructions and its number of iterations, not its code.
           </li>
           <li>
-            <strong>A test that is held out three ways.</strong> The test tasks
-            played no part in search or election, the test year starts after the
-            model's stated cutoff, and the plan was hashed before the search.
-            Forecasting makes the time seal natural: the series keep going after
-            the cutoff.
+            <strong>A test protected three ways.</strong> Each protection closes
+            a known way for a search to look better than it is.
+            <ul className="argue-sub">
+              <li>
+                Electing and testing on the same tasks overstates the winner: by
+                13 to 20 points with 16 selection items in Hu &amp; Tang, and
+                Gideoni et al. saw drops of over 10% from validation to test.
+                Here the winner is elected on one group of tasks and tested on
+                another.
+              </li>
+              <li>
+                Test data older than the model's training cutoff may be in its
+                training data, a known problem for evaluating forecasters
+                (Paleka et al.). Here every test score comes from the year after
+                the cutoff: forecasting allows it because the series keep going.
+              </li>
+              <li>
+                An analysis chosen after seeing the results can find an effect
+                that is not there. Here the plan was hashed before the search.
+              </li>
+            </ul>
+            Xu et al. come closest: a pre-registered batch, with ten contests
+            held after the model's cutoff. Yang &amp; Shi and Hu &amp; Tang
+            pre-register and keep a test set apart from the search, without a
+            time cutoff.
           </li>
           <li>
-            <strong>A plan that can say no.</strong> The decision rule has three
-            outcomes fixed in advance, and one of them, "no gain of 5% or more",
-            is a bounded null rather than a failure to find something.
+            <strong>A plan that can say no.</strong> The decision rule fixes
+            three outcomes in advance. One of them, "no gain of 5% or more", is
+            a negative answer with a bound, so a null result still says
+            something.
           </li>
           <li>
-            <strong>The cost of skipping the seals, measured.</strong> The same
-            runs are also scored without each seal, which shows how far an
-            unsealed evaluation would have moved the gap between arms.
+            <strong>The cost of skipping the protections, measured.</strong> The
+            same runs are also scored the usual way: on the tasks used for the
+            election and on data from before the cutoff. The difference shows
+            how far the usual evaluation would have moved the gap between arms.
           </li>
         </ol>
       </section>
@@ -157,28 +182,28 @@ export function OverviewPage() {
         </div>
         <div className="prose">
           <p>
-            <strong>If guided search wins</strong> under all three conditions,
-            the field has a feedback gain that cannot come from extra tries,
-            from tasks seen in training, or from a plan chosen after the fact.
-            The no-feedback arm then says whether the scores or the iteration
-            carry it.
+            <strong>If guided search passes the pre-registered test</strong>,
+            its gain over independent sampling cannot come from extra spend,
+            from test data seen in training, or from an analysis chosen
+            afterwards. The comparison with the loop without scores then says
+            whether the scores carry that gain.
           </p>
           <p>
-            <strong>If the answer is "no gain of 5% or more"</strong>, the study
-            joins the simple-baseline findings with a test that rules out the
+            <strong>If the answer is "no gain of 5% or more"</strong>, it adds
+            to the simple-baseline findings above with a test that rules out the
             usual explanations: unequal budgets, leaked test data and selection
-            on the test. For anyone building such systems it says where a budget
-            is better spent.
+            on the test. For anyone building such systems, it says the budget is
+            better spent on independent tries.
           </p>
           <p>
             <strong>If it stays unresolved</strong>, the study still reports the
             smallest gain it rules out, and the spread across tasks and runs
-            that a larger study would need to plan its size.
+            that a larger study needs to choose its size.
           </p>
           <p>
-            In all three cases the secondary questions are reported the same
-            way: the feedback contrast, how much the election overstates the
-            winner, and what each seal changes. Those do not depend on the main
+            In all three cases the other questions are reported the same way:
+            what the scores add, how much the election overstates the winner,
+            and what each protection changes. They do not depend on the main
             answer.
           </p>
         </div>
