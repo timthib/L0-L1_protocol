@@ -33,7 +33,12 @@ the hash. This run does it.
    than prompt 5 (the known discrepancy). Otherwise the run does not start.
 2. `rivals.py check` passes: plan v3 hash verifies, the test-phase lock verifies on the checkout,
    the three fold freezes verify, the test phase is complete and its D0 batch has run, enough disk.
-3. A canary of 3 L1 runs on fold 1 finishes with the sandbox user (uid 999) and no infrastructure
+3. The sandbox gate passes as the sandbox user, before the canary and again after it:
+   `L0L1_GATE_NO_ROOT=1 L0L1_DENY_READ=<paths> setup/launch_gate.sh` (no root needed: its behaviour
+   checks run as l0l1agent through the same `sudo -n -u l0l1agent` the runner uses; only the
+   listing of the firewall rules is skipped). The denied paths include the test phase's sealed-year
+   scores and registries, its lock, and this run's root and score folders, all checked to exist first.
+4. A canary of 3 L1 runs on fold 1 finishes with the sandbox user (uid 999) and no infrastructure
    error.
 
 ## What is computed (file `rivals_summary.json`, read first by Tim)
