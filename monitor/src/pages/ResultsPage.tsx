@@ -1,24 +1,24 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { GBM_FAILURES, SEALED_WINDOW } from "../content/study";
-import { useResults, type Arm, type Comparison, type ResultsFile, type Version } from "../results/useResults";
+import { GBM_FAILURES, RQS, SEALED_WINDOW } from "../content/study";
+import { RqCard } from "../components/RQ";
+import { useResults, type Arm, type Comparison, type Measure, type ResultsFile, type Version } from "../results/useResults";
 
 const ARM: Record<string, string> = { l0: "Guided", no_feedback: "No feedback", independent: "Independent", contrast: "Contrast" };
 const CMP: Record<Comparison, string> = { l0_vs_independent: "Guided − independent", l0_vs_no_feedback: "Guided − no feedback" };
-const VER: Record<Version, string> = { main: "As recorded", d14: "D-14 sensitivity" };
 const FOLD_CLASS = ["", "f1", "f2", "f3"];
 const FAILURE_S = -Math.log(2);
 const isFailure = (v: number | null | undefined) => v != null && Math.abs(v - FAILURE_S) < 1e-6;
 
 /** What each group of measures is, in plain words. Definitions only, no reading. */
 const GROUPS: { group: string; title: string; text: string }[] = [
-  { group: "J0", title: "Sealed score", text: "J₀ averaged over each fold's test sources. P is the same score taken at the last round only. The log gap to gradient boosting compares J₀ with the reference, only on the sources where the reference beats seasonal naive by at least 5% in MASE on the sealed year." },
+  { group: "J0", title: "Sealed score", text: "J₀ averaged over each fold's test tasks. P is the same score taken at the last round only. The log gap to gradient boosting compares J₀ with the reference, only on the tasks where the reference beats seasonal naive by at least 5% in MASE on the sealed year." },
   { group: "failure", title: "Failures", text: "The share of sealed-year scores that are failures (no valid forecast), each counted at −log 2." },
-  { group: "b7", title: "How much an unsealed evaluation overstates", text: "From the tasks: the elected framework's score on the election (or training) sources during the search, minus its sealed score on the test sources. From the period: on the test sources, its score on the last D1 window minus its sealed score, minus the same difference for gradient boosting (so the 6 boosting failures enter this row). The arm-gap rows: the difference between two arms read on election sources (the naive gap) minus the same difference on the sealed year. Positive means the unsealed number is higher." },
+  { group: "b7", title: "How much an unsealed evaluation overstates", text: "From the tasks: the elected framework's score on the election (or training) tasks during the search, minus its sealed score on the test tasks. From the period: on the test tasks, its score on the last D1 window minus its sealed score, minus the same difference for gradient boosting (so the 6 boosting failures enter this row). The arm-gap rows: the difference between two arms read on election tasks (the naive gap) minus the same difference on the sealed year. Positive means the unsealed number is higher." },
   { group: "rq2", title: "Model election inside a run", text: "At the last round of each test unit. π: the share of the other models built there that the picked model beats on the sealed year. Optimism: the picked model's drop from its D1_score score to its sealed score, minus the average drop of the models not picked. Election gap: for each run, the elected framework's election score minus its sealed score; shown as independent minus guided." },
-  { group: "rq3", title: "Overfitting across the fold rotation", text: "Each source is a training source in one fold, an election source in another and a test source in the third. The sealed score of the arm's elected frameworks on a source in its training (or election) role, minus the same in its test role." },
+  { group: "rq3", title: "Overfitting across the fold rotation", text: "Each task is a training task in one fold, an election task in another and a test task in the third. The sealed score of the arm's elected frameworks on a task in its training (or election) role, minus the same in its test role." },
   { group: "rq4", title: "Rounds", text: "How the sealed score of the elected framework moves from round 1 to round 5, guided minus no feedback, and how many runs stopped before round 5." },
-  { group: "handover", title: "Hand-over", text: "The 4 frameworks a run hands over to the election step: how much their score drops from training to election sources, and which round they came from." },
+  { group: "handover", title: "Hand-over", text: "The 4 frameworks a run hands over to the election step: how much their score drops from training to election tasks, and which round they came from." },
   { group: "diversity", title: "Diversity", text: "How different a run's frameworks are from each other (1 − Jaccard similarity of their components) and how many model families a run uses." },
 ];
 
@@ -38,7 +38,7 @@ function Toggle<T extends string>({ value, options, onChange, label }: { value: 
   );
 }
 
-/** Horizontal dot plot: one row per source, a zero line and a δ line. */
+/** Horizontal dot plot: one row per task, a zero line and a δ line. */
 function SourcePlot({ rows }: { rows: { source: string; fold: number; D: number; naive_N: number | null }[] }) {
   const W = 640;
   const rowH = 26;
@@ -53,7 +53,7 @@ function SourcePlot({ rows }: { rows: { source: string; fold: number; D: number;
   const x = (v: number) => left + ((v - (lo - pad)) / (hi - lo + 2 * pad)) * (W - left - right);
   const ticks = niceTicks(lo - pad, hi + pad, 6);
   return (
-    <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mean difference per test source, with the naive gap">
+    <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mean difference per test task, with the naive gap">
       {ticks.map((t) => (
         <g key={t}>
           <line x1={x(t)} x2={x(t)} y1={top} y2={H - 30} className="grid" />
@@ -120,7 +120,7 @@ function CurvePlot({ data, version }: { data: ResultsFile; version: Version }) {
       ))}
       {[1, 2, 3, 4, 5].map((t) => (
         <text key={t} x={x(t)} y={H - 10} textAnchor="middle" className="tick">
-          {`round ${t}`}
+          {`loop ${t}`}
         </text>
       ))}
       {(["l0", "no_feedback"] as Arm[]).map((a) => {
@@ -142,6 +142,179 @@ function CurvePlot({ data, version }: { data: ResultsFile; version: Version }) {
         );
       })}
     </svg>
+  );
+}
+
+const tidy = (t: string) => t.replace(/sources/g, "tasks").replace(/rounds/g, "loops").replace(/\bsource\b/g, "task");
+
+/** Forest plot: one row per measure and arm, the mean as a dot and the 95% interval as a bar. */
+function Forest({ rows, ref0 = 0 }: { rows: Measure[]; ref0?: number }) {
+  if (!rows.length) return null;
+  const W = 480;
+  const rowH = 46;
+  const left = 14;
+  const right = 62;
+  const top = 6;
+  const H = top + rows.length * rowH + 28;
+  const vals = rows.flatMap((r) => [r.lo ?? r.mean ?? 0, r.hi ?? r.mean ?? 0]).concat([ref0]);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const pad = (hi - lo) * 0.08 || 0.05;
+  const x = (v: number) => left + ((v - (lo - pad)) / (hi - lo + 2 * pad)) * (W - left - right);
+  const ticks = niceTicks(lo - pad, hi + pad, 4);
+  return (
+    <svg className="plot forest" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Means with 95% intervals">
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={x(t)} x2={x(t)} y1={top} y2={H - 24} className="grid" />
+          <text x={x(t)} y={H - 8} textAnchor="middle" className="tick">
+            {t.toFixed(2)}
+          </text>
+        </g>
+      ))}
+      <line x1={x(ref0)} x2={x(ref0)} y1={top} y2={H - 24} className="zero" />
+      {rows.map((r, i) => {
+        const y0 = top + i * rowH;
+        const y = y0 + 31;
+        const name = tidy(r.measure);
+        return (
+          <g key={`${r.measure}-${r.arm}`} className={`arm-${r.arm}`}>
+            <text x={left} y={y0 + 13} className="flabel">
+              {name}
+              <tspan className="farm"> · {ARM[r.arm] ?? r.arm}</tspan>
+            </text>
+            {r.lo != null && r.hi != null ? <line x1={x(r.lo)} x2={x(r.hi)} y1={y} y2={y} className="fbar" /> : null}
+            {r.mean != null ? (
+              <circle cx={x(r.mean)} cy={y} r={5.5} className="fdot">
+                <title>{`${f3(r.mean)} [${f3(r.lo)}, ${f3(r.hi)}]`}</title>
+              </circle>
+            ) : null}
+            <text x={W - right + 10} y={y} dy="0.32em" className="fval">
+              {f3(r.mean)}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** A small table for measures without an interval. */
+function Plain({ rows }: { rows: Measure[] }) {
+  if (!rows.length) return null;
+  return (
+    <div className="table-wrap">
+      <table className="data">
+        <thead>
+          <tr>
+            <th>Measure</th>
+            <th>Arm</th>
+            <th className="num">Value</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((m) => (
+            <tr key={`${m.group}-${m.measure}-${m.arm}`}>
+              <td>{tidy(m.measure)}</td>
+              <td>{ARM[m.arm] ?? m.arm}</td>
+              <td className="num">
+                {m.mean == null ? "—" : m.group === "failure" ? `${(m.mean * 100).toFixed(1)}%` : Number.isInteger(m.mean) ? String(m.mean) : m.mean.toFixed(4)}
+              </td>
+              <td className="muted-cell">{m.note ? tidy(m.note) : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** One dot per value on a line, with 0 marked. */
+function Strip({ values, label }: { values: number[]; label: string }) {
+  if (!values.length) return null;
+  const W = 640;
+  const H = 86;
+  const lo = Math.min(0, ...values);
+  const hi = Math.max(0, ...values);
+  const pad = (hi - lo) * 0.08 || 0.05;
+  const x = (v: number) => 30 + ((v - (lo - pad)) / (hi - lo + 2 * pad)) * (W - 60);
+  const ticks = niceTicks(lo - pad, hi + pad, 6);
+  return (
+    <figure className="strip">
+      <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={x(t)} x2={x(t)} y1={10} y2={H - 26} className="grid" />
+            <text x={x(t)} y={H - 10} textAnchor="middle" className="tick">
+              {t.toFixed(2)}
+            </text>
+          </g>
+        ))}
+        <line x1={x(0)} x2={x(0)} y1={6} y2={H - 26} className="zero" />
+        {values.map((v, i) => (
+          <circle key={i} cx={x(v)} cy={22 + (i % 4) * 9} r={4} className="sdot">
+            <title>{f3(v)}</title>
+          </circle>
+        ))}
+      </svg>
+      <figcaption>{label}</figcaption>
+    </figure>
+  );
+}
+
+/** RQ3 feedback gap over the five loop points, guided and without feedback. */
+function GapPlot({ data, version }: { data: ResultsFile; version: Version }) {
+  const pts = (data.feedback_gap ?? []).filter((c) => c.version === version);
+  if (!pts.length) return null;
+  const W = 640;
+  const H = 230;
+  const m = { l: 56, r: 110, t: 14, b: 32 };
+  const ys = pts.map((p) => p.gap).concat([0]);
+  const lo = Math.min(...ys);
+  const hi = Math.max(...ys);
+  const pad = (hi - lo) * 0.15 || 0.05;
+  const x = (t: number) => m.l + ((t - 1) / 4) * (W - m.l - m.r);
+  const y = (v: number) => H - m.b - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * (H - m.t - m.b);
+  const ticks = niceTicks(lo - pad, hi + pad, 4);
+  return (
+    <figure className="strip">
+      <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Feedback gap over loops">
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={m.l} x2={W - m.r} y1={y(t)} y2={y(t)} className="grid" />
+            <text x={m.l - 8} y={y(t)} dy="0.32em" textAnchor="end" className="tick">
+              {t.toFixed(2)}
+            </text>
+          </g>
+        ))}
+        <line x1={m.l} x2={W - m.r} y1={y(0)} y2={y(0)} className="zero" />
+        {[1, 2, 3, 4, 5].map((t) => (
+          <text key={t} x={x(t)} y={H - 10} textAnchor="middle" className="tick">
+            {`point ${t}`}
+          </text>
+        ))}
+        {(["l0", "no_feedback"] as Arm[]).map((a) => {
+          const line = pts.filter((p) => p.arm === a).sort((p, q) => p.t - q.t);
+          if (!line.length) return null;
+          const last = line[line.length - 1];
+          return (
+            <g key={a} className={`arm-line arm-${a}`}>
+              <polyline points={line.map((p) => `${x(p.t)},${y(p.gap)}`).join(" ")} />
+              {line.map((p) => (
+                <circle key={p.t} cx={x(p.t)} cy={y(p.gap)} r={4}>
+                  <title>{`${ARM[a]}, point ${p.t}: ${f3(p.gap)}`}</title>
+                </circle>
+              ))}
+              <text x={x(last.t) + 10} y={y(last.gap)} dy="0.32em" className="label">
+                {ARM[a]}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <figcaption>Feedback gap: J_sel on training tasks − J_sel on election tasks of the framework elected at each of the five points, mean over runs.</figcaption>
+    </figure>
   );
 }
 
@@ -171,14 +344,14 @@ export function ResultsPage() {
 }
 
 function Results({ data }: { data: ResultsFile }) {
-  const [version, setVersion] = useState<Version>("main");
+  const version: Version = "main";
   const [cmp, setCmp] = useState<Comparison>("l0_vs_independent");
   const [fold, setFold] = useState<string>("all");
   const [arm, setArm] = useState<string>("all");
 
-  const headline = data.tests.filter((t) => t.failure_value === "-log 2");
-  const sens = data.tests.filter((t) => t.failure_value !== "-log 2");
-  const sources = useMemo(
+  const headline = data.tests.filter((t) => t.failure_value === "-log 2" && t.version === version);
+  const sens = data.tests.filter((t) => t.failure_value !== "-log 2" && t.version === version);
+  const tasks = useMemo(
     () => data.sources.filter((s) => s.version === version && s.comparison === cmp).sort((a, b) => a.fold - b.fold || b.D - a.D),
     [data, version, cmp],
   );
@@ -210,7 +383,7 @@ function Results({ data }: { data: ResultsFile }) {
         <dl className="glossary">
           <dt>Score s</dt>
           <dd>
-            −log(MASE of the model ÷ MASE of seasonal naive) on one source. 0 means as good as seasonal naive; higher is
+            −log(MASE of the model ÷ MASE of seasonal naive) on one task. 0 means as good as seasonal naive; higher is
             better. A score of 0.1 is about a 10% lower error than seasonal naive, −0.1 about 10% higher.
           </dd>
           <dt>Failure</dt>
@@ -220,7 +393,7 @@ function Results({ data }: { data: ResultsFile }) {
           </dd>
           <dt>J₀, the sealed score</dt>
           <dd>
-            The score on the sealed year ({SEALED_WINDOW}), on test sources no agent saw during the
+            The score on the sealed year ({SEALED_WINDOW}), on test tasks no agent saw during the
             search, of the framework a run elected. Scored once, in one batch.
           </dd>
           <dt>Arms</dt>
@@ -230,39 +403,48 @@ function Results({ data }: { data: ResultsFile }) {
           </dd>
           <dt>D(g) and D̄</dt>
           <dd>
-            On one test source g, the guided arm's J₀ minus the other arm's J₀, averaged over the 8 paired runs of the fold.
-            D̄ is the mean over the 15 test sources. Positive favours guided search.
+            On one test task g, the guided arm's J₀ minus the other arm's J₀, averaged over the 8 paired runs of the fold.
+            D̄ is the mean over the 15 test tasks. Positive favours guided search.
           </dd>
           <dt>Intervals and tests</dt>
           <dd>
-            Sign-flip p: the pre-registered exact one-sided test over the 15 sources. Source bootstrap: 10,000 draws over
-            sources; U is its 95th percentile. Two-level: runs resampled within each fold, then sources. Holm p: the
+            Sign-flip p: the pre-registered exact one-sided test over the 15 tasks. Task bootstrap: 10,000 draws over
+            tasks; U is its 95th percentile. Two-level: runs resampled within each fold, then tasks. Holm p: the
             adjusted p of the secondary comparison; its family has one member, so the adjustment changes nothing. δ =
             log 1.05 is the threshold the plan uses for its "no gain of δ or more" reading. The plan's decision rules
             are on the <Link to="/plan">plan page</Link>.
           </dd>
-          <dt>Two versions</dt>
+          <dt>One result set</dt>
           <dd>
-            As recorded: the units of the test phase as they ran. D-14 sensitivity: the 32 units affected by the
-            permission fault counted as failures. The plan reports both. The toggle below switches every table.
+            Every number here is the main analysis, the version locked as primary: all 4,365 test units, with the 32
+            units hit by a sandbox permission fault counted as their normal rerun (deviation D-14). The pre-registered
+            sensitivity that counts those 32 as failures is kept with the analysis archive and the D-14 record.
           </dd>
           <dt>Gradient boosting</dt>
           <dd>
-            A fixed reference model (LightGBM), not part of any test. It shows the failure score on 6 sources; see the
+            A fixed reference model (LightGBM), not part of any test. It shows the failure score on 6 tasks; see the
             note under the sealed-score table.
           </dd>
         </dl>
       </section>
 
-      <div className="sticky-controls">
-        <Toggle label="Version" value={version} options={VER} onChange={setVersion} />
-      </div>
+      <nav className="rq-nav" aria-label="Questions">
+        {RQS.map((q) => (
+          <a key={q.id} href={`#res-${q.id.toLowerCase().replace(".", "")}`}>
+            {q.id} · {q.short}
+          </a>
+        ))}
+      </nav>
+
+      <section className="section rq-band" id="res-rq1">
+        <RqCard rq={RQS[0]} compact />
+      </section>
 
       <section className="section">
         <header className="section-head">
           <h2>The primary test and the secondary comparison</h2>
           <p className="section-lede">
-            Mean over test sources of D(g), the difference in sealed score J<sub>0</sub> between the two arms' elected
+            Mean over test tasks of D(g), the difference in sealed score J<sub>0</sub> between the two arms' elected
             frameworks, averaged over the 8 paired runs. Positive favours guided search. Log units of MASE ratio.
           </p>
         </header>
@@ -270,14 +452,13 @@ function Results({ data }: { data: ResultsFile }) {
           <table className="data">
             <thead>
               <tr>
-                <th>Version</th>
                 <th>Comparison</th>
                 <th className="num">Mean D̄</th>
-                <th>Source bootstrap 95%</th>
+                <th>Task bootstrap 95%</th>
                 <th>Two-level 95%</th>
                 <th className="num">Sign-flip p</th>
                 <th className="num">Holm p</th>
-                <th className="num">Sources &gt; 0</th>
+                <th className="num">Tasks &gt; 0</th>
                 <th className="num">Fold 1</th>
                 <th className="num">Fold 2</th>
                 <th className="num">Fold 3</th>
@@ -287,8 +468,7 @@ function Results({ data }: { data: ResultsFile }) {
             </thead>
             <tbody>
               {headline.map((t) => (
-                <tr key={`${t.version}-${t.comparison}`} className={t.version === version ? "" : "dim"}>
-                  <td>{VER[t.version]}</td>
+                <tr key={`${t.version}-${t.comparison}`}>
                   <td>{CMP[t.comparison]}</td>
                   <td className="num strong">{f3(t.mean)}</td>
                   <td>{ci(t.ci95)}</td>
@@ -318,7 +498,6 @@ function Results({ data }: { data: ResultsFile }) {
             <table className="data">
               <thead>
                 <tr>
-                  <th>Version</th>
                   <th>Comparison</th>
                   <th>Failure score</th>
                   <th className="num">Mean D̄</th>
@@ -330,7 +509,6 @@ function Results({ data }: { data: ResultsFile }) {
               <tbody>
                 {sens.map((t) => (
                   <tr key={`${t.version}-${t.comparison}-${t.failure_value}`}>
-                    <td>{VER[t.version]}</td>
                     <td>{CMP[t.comparison]}</td>
                     <td>{t.failure_value}</td>
                     <td className="num">{f3(t.mean)}</td>
@@ -347,10 +525,10 @@ function Results({ data }: { data: ResultsFile }) {
 
       <section className="section">
         <header className="section-head">
-          <h2>Per test source</h2>
+          <h2>Per test task</h2>
           <p className="section-lede">
-            Solid dot: D(g) on the sealed year, the source in its test role. Hollow dot: the naive gap, the same
-            difference read on the source in its election role during the search. Solid line at 0, dashed at δ.
+            Solid dot: D(g) on the sealed year, the task in its test role. Hollow dot: the naive gap, the same
+            difference read on the task in its election role during the search. Solid line at 0, dashed at δ.
           </p>
         </header>
         <Toggle label="Comparison" value={cmp} options={CMP} onChange={setCmp} />
@@ -359,14 +537,14 @@ function Results({ data }: { data: ResultsFile }) {
           <span className="f2">Fold 2</span>
           <span className="f3">Fold 3</span>
         </div>
-        <SourcePlot rows={sources.map((s) => ({ source: s.source, fold: s.fold, D: s.D, naive_N: s.naive_N }))} />
+        <SourcePlot rows={tasks.map((s) => ({ source: s.source, fold: s.fold, D: s.D, naive_N: s.naive_N }))} />
       </section>
 
       <section className="section">
         <header className="section-head">
           <h2>Sealed score by arm</h2>
           <p className="section-lede">
-            J<sub>0</sub> of each arm's elected frameworks, mean over runs, per test source; gradient boosting on the
+            J<sub>0</sub> of each arm's elected frameworks, mean over runs, per test task; gradient boosting on the
             sealed year for reference. 0 = seasonal naive.
           </p>
         </header>
@@ -374,7 +552,7 @@ function Results({ data }: { data: ResultsFile }) {
           <table className="data">
             <thead>
               <tr>
-                <th>Source</th>
+                <th>Task</th>
                 <th className="num">Guided</th>
                 <th className="num">No feedback</th>
                 <th className="num">Independent</th>
@@ -411,7 +589,7 @@ function Results({ data }: { data: ResultsFile }) {
       <section className="section" id="gbm-note">
         <header className="section-head">
           <h2>
-            <sup>*</sup> Why gradient boosting shows the failure score on 6 sources
+            <sup>*</sup> Why gradient boosting shows the failure score on 6 tasks
           </h2>
           <p className="section-lede">
             These are real failures in the records, not a display error. The test-phase records give two causes. The
@@ -422,7 +600,7 @@ function Results({ data }: { data: ResultsFile }) {
           <table className="data">
             <thead>
               <tr>
-                <th>Source</th>
+                <th>Task</th>
                 <th>Cause</th>
                 <th>What happened</th>
               </tr>
@@ -447,63 +625,80 @@ function Results({ data }: { data: ResultsFile }) {
         </p>
       </section>
 
+      <section className="section rq-band" id="res-rq4">
+        <RqCard rq={RQS[1]} compact />
+      </section>
       <section className="section">
         <header className="section-head">
-          <h2>Over rounds</h2>
+          <h2>Over loops</h2>
           <p className="section-lede">
-            Sealed score of the framework that would have been elected after rounds 1 to t, guided and no feedback.
+            Sealed score J₀ of the framework that would have been elected after loops 1 to t, guided and without
+            feedback, mean over runs.
           </p>
         </header>
         <CurvePlot data={data} version={version} />
+        <Forest rows={measures.filter((m) => m.group === "rq4" && m.lo != null)} />
+        <Plain rows={measures.filter((m) => m.group === "rq4" && m.lo == null)} />
+      </section>
+
+      <section className="section rq-band" id="res-rq2">
+        <RqCard rq={RQS[2]} compact />
+      </section>
+      <section className="section">
+        <header className="section-head">
+          <h2>Election quality</h2>
+          <p className="section-lede">Means with task-bootstrap 95% intervals. π: 0.5 is chance, 1 a perfect pick.</p>
+        </header>
+        <Forest rows={measures.filter((m) => m.group === "rq2" && m.measure.startsWith("Model-election"))} ref0={0.5} />
+        <Forest rows={measures.filter((m) => m.group === "rq2" && !m.measure.startsWith("Model-election"))} />
+        <Strip values={(data.election_gap_diff ?? []).filter((v) => v.version === version).map((v) => v.value)} label="G(independent) − G(guided), one dot per paired run" />
+      </section>
+
+      <section className="section rq-band" id="res-rq3">
+        <RqCard rq={RQS[3]} compact />
+      </section>
+      <section className="section">
+        <header className="section-head">
+          <h2>Overfitting to tasks</h2>
+          <p className="section-lede">Means with task-bootstrap 95% intervals. Positive: better on the tasks it was chosen on.</p>
+        </header>
+        <Forest rows={measures.filter((m) => m.group === "rq3")} />
+        <GapPlot data={data} version={version} />
+      </section>
+
+      <section className="section rq-band" id="res-b7">
+        <RqCard rq={RQS[4]} compact />
+      </section>
+      <section className="section">
+        <header className="section-head">
+          <h2>Overstatement of an unsealed evaluation</h2>
+          <p className="section-lede">Means with task-bootstrap 95% intervals. Positive: the unsealed number is higher.</p>
+        </header>
+        <Forest rows={measures.filter((m) => m.group === "b7")} />
       </section>
 
       <section className="section">
         <header className="section-head">
-          <h2>Measures and diagnostics</h2>
-          <p className="section-lede">Means with source-bootstrap 95% intervals where the plan defines one.</p>
+          <h2>Descriptions</h2>
+          <p className="section-lede">Reported beside the tests, as the plan requires. Not tests.</p>
         </header>
         <dl className="glossary compact">
-          {GROUPS.map((g) => (
+          {GROUPS.filter((g) => ["J0", "failure", "handover", "diversity"].includes(g.group)).map((g) => (
             <div key={g.group}>
               <dt>{g.title}</dt>
               <dd>{g.text}</dd>
             </div>
           ))}
         </dl>
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Measure</th>
-                <th>Arm</th>
-                <th className="num">Value</th>
-                <th>95% interval</th>
-                <th>Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {measures.map((m) => (
-                <tr key={`${m.group}-${m.measure}-${m.arm}`}>
-                  <td>{m.measure}</td>
-                  <td>{ARM[m.arm] ?? m.arm}</td>
-                  <td className="num">
-                    {m.mean == null ? "—" : m.group === "failure" ? `${(m.mean * 100).toFixed(1)}%` : Number.isInteger(m.mean) ? String(m.mean) : m.mean.toFixed(4)}
-                  </td>
-                  <td>{m.lo == null || m.hi == null ? "" : `[${m.lo.toFixed(4)}, ${m.hi.toFixed(4)}]`}</td>
-                  <td className="muted-cell">{m.note ?? ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Plain rows={measures.filter((m) => ["J0", "failure", "handover", "diversity"].includes(m.group))} />
       </section>
 
       <section className="section">
         <header className="section-head">
           <h2>All 72 runs</h2>
           <p className="section-lede">
-            The elected framework of each run, its search scores on training and election sources, and its sealed score
-            (mean over the fold's test sources). For guided runs, d is the paired difference with the same run index of
+            The elected framework of each run, its search scores on training and election tasks, and its sealed score
+            (mean over the fold's test tasks). For guided runs, d is the paired difference with the same run index of
             the other arm. Values as recorded.
           </p>
         </header>
@@ -525,7 +720,7 @@ function Results({ data }: { data: ResultsFile }) {
                 <th className="num">J₀ sealed</th>
                 <th className="num">d vs indep.</th>
                 <th className="num">d vs no fb.</th>
-                <th className="num">D-14 units</th>
+                <th className="num">Rerun units (D-14)</th>
               </tr>
             </thead>
             <tbody>

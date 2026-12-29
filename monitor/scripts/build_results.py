@@ -77,7 +77,7 @@ def build(m11c: Path, archive_sha: str) -> dict:
         raise SystemExit("the recomputed report differs from analysis_report.json; nothing written")
     index = ScoreIndex(study)
 
-    tests, sources, arm_sources, curves, measures = [], [], [], [], []
+    tests, sources, arm_sources, curves, measures, fgap, g_diff = [], [], [], [], [], [], []
     for version, rep in reports.items():
         fold_of = {}
         for fold in (1, 2, 3):
@@ -115,6 +115,11 @@ def build(m11c: Path, archive_sha: str) -> dict:
             c = rep["rq4"]["arms"][arm]
             for t, j in zip(c["iteration"], c["j0"]):
                 curves.append({"version": version, "arm": arm, "t": t, "j0": r(j)})
+            # RQ3 feedback gap at the same five points: J_sel(T_train) − J_sel(T_eval) of L1*(r, t), mean over runs.
+            for t, g in enumerate(rep["rq3"]["arms"][arm]["feedback_gap"] or [], start=1):
+                fgap.append({"version": version, "arm": arm, "t": t, "gap": r(g)})
+        for v in rep["rq2"]["g_independent_minus_l0"]:
+            g_diff.append({"version": version, "value": r(v)})
 
         def m(group, measure, arm, mean, ci=None, note=None):
             measures.append({"version": version, "group": group, "measure": measure, "arm": arm, "mean": r(mean),
@@ -193,7 +198,7 @@ def build(m11c: Path, archive_sha: str) -> dict:
             "note": "Per-run values are recomputed from the analysis registry with the pinned analysis code; the recomputed report equals the official one exactly.",
         },
         "tests": tests, "sources": sources, "arm_sources": arm_sources, "curves": curves,
-        "measures": measures, "runs": runs,
+        "measures": measures, "runs": runs, "feedback_gap": fgap, "election_gap_diff": g_diff,
     }
 
 

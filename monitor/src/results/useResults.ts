@@ -55,6 +55,8 @@ export type ResultsFile = {
   curves: CurvePoint[];
   measures: Measure[];
   runs: RunRow[];
+  feedback_gap?: { version: Version; arm: Arm; t: number; gap: number }[];
+  election_gap_diff?: { version: Version; value: number }[];
 };
 
 type State = { state: "loading" } | { state: "absent" } | { state: "ok"; data: ResultsFile };

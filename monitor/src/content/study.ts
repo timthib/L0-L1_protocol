@@ -28,8 +28,8 @@ export const SEALED_WINDOW = "1 July 2025 to 30 June 2026";
 export type Fact = { value: string; label: string };
 
 export const HEADLINE_FACTS: Fact[] = [
-  { value: "15", label: "independent data sources, one series each" },
-  { value: "3", label: "folds, each source tested exactly once" },
+  { value: "15", label: "independent public sources, one series each" },
+  { value: "3", label: "folds, each task tested exactly once" },
   { value: "72", label: "search runs, 24 per arm" },
   { value: "1,320", label: "frameworks written by the agents" },
   { value: "4,365", label: "sealed test-phase units" },
@@ -73,11 +73,11 @@ export type Step = { n: number; title: string; body: string; who: "agent" | "har
 export const PROTOCOL_STEPS: Step[] = [
   { n: 1, title: "Context", body: "The objective, the training tasks and the budget caps. The same text for every arm.", who: "harness" },
   { n: 2, title: "L0 writes frameworks", body: "Four per round: code, prompts and a configuration that tell L1 how to build a forecaster.", who: "agent" },
-  { n: 3, title: "L1 builds models", body: "For each framework, source and seed, an inner agent writes and refines forecasting code, for up to the 6 to 20 rounds L0 set, within fixed caps.", who: "agent" },
+  { n: 3, title: "L1 builds models", body: "For each framework, task and seed, an inner agent writes and refines forecasting code, for up to the 6 to 20 rounds L0 set, within fixed caps.", who: "agent" },
   { n: 4, title: "Harness scores", body: "Checks every model, picks the best so far on a selection window and scores it on a later window the agents never see.", who: "harness" },
   { n: 5, title: "Report", body: "Training-task scores go back to L0 (guided arm only). Then the next round starts.", who: "harness" },
-  { n: 6, title: "Election", body: "After five rounds, the top four frameworks are re-run on election sources the search never used, and one is elected.", who: "harness" },
-  { n: 7, title: "Sealed test", body: "The elected framework is run fresh on test sources nobody used, and scored once on the sealed year.", who: "harness" },
+  { n: 6, title: "Election", body: "After five rounds, the top four frameworks are re-run on election tasks the search never used, and one is elected.", who: "harness" },
+  { n: 7, title: "Sealed test", body: "The elected framework is run fresh on test tasks nobody used, and scored once on the sealed year.", who: "harness" },
 ];
 
 export type FoldRow = { fold: number; train: string; elect: string; test: string };
@@ -148,16 +148,16 @@ export const DEVIATIONS: Deviation[] = [
 export type Milestone = { date: string; title: string; body: string; state: "done" | "now" | "next" };
 
 export const TIMELINE: Milestone[] = [
-  { date: "Nov 2026", state: "done", title: "Protocol and design", body: "The seven-step protocol, the 15 sources chosen under a written contamination rule, and the fold assignment." },
+  { date: "Nov 2026", state: "done", title: "Protocol and design", body: "The seven-step protocol, the 15 tasks chosen under a written contamination rule, and the fold assignment." },
   { date: "4 Dec", state: "done", title: "Pilot", body: "One fold, used only to size the study. Its runs are discarded." },
   { date: "19–20 Dec", state: "done", title: "First search", body: "Plan v1 hashed and 72 runs completed. An audit then found that most inner-agent runs failed because of our harness, so this search was replaced (D-8)." },
   { date: "22–23 Dec", state: "done", title: "Corrected harness and plan v3", body: "Harness fixed, plan v3 hashed, and a gate pilot with pass thresholds set in advance. It failed once, was fixed and then passed (D-9, D-11)." },
   { date: "24–25 Dec", state: "done", title: "Search, on the corrected harness", body: "72 runs and 1,320 frameworks across 3 folds, through a full disk, an API billing stop and a host outage. Fold 3 was brought back after its cut-off (D-13)." },
-  { date: "25 Dec", state: "done", title: "Freeze and sealed test phase", body: "Each fold frozen, the test-phase runner locked, then 4,365 units run fresh on test sources (D-14)." },
+  { date: "25 Dec", state: "done", title: "Freeze and sealed test phase", body: "Each fold frozen, the test-phase runner locked, then 4,365 units run fresh on test tasks (D-14)." },
   { date: "25 Dec", state: "done", title: "Sealed scores and analysis", body: "The sealed year scored once, in one batch. The pre-registered analysis and its sensitivity version were run as hashed." },
   { date: "27 Dec", state: "done", title: "Raw results published", body: "The study's lead read the sealed results first, as the plan requires. The raw numbers are now public, with explanations and without interpretation." },
   { date: "Now", state: "now", title: "Interpreting the results", body: "The readings the plan defines, and the discussion, are being written." },
-  { date: "Next", state: "next", title: "Write-up", body: "The results, every deviation and both versions of the analysis, reported whatever they show." },
+  { date: "Next", state: "next", title: "Write-up", body: "The results and every deviation, reported whatever they show." },
 ];
 
 export const ALWAYS_REPORTED = [
@@ -188,7 +188,7 @@ export const ALWAYS_REPORTED = [
 ];
 
 /**
- * Sources where the gradient-boosting reference scores the failure value. Found by reading the
+ * Tasks where the gradient-boosting reference scores the failure value. Found by reading the
  * test-phase records (27 Dec 2026); the pinned analysis is unchanged.
  */
 export const GBM_FAILURES: { source: string; cause: "gap" | "timeout"; detail: string }[] = [
@@ -219,7 +219,7 @@ export const MODEL_DECISIONS: { want: string; decision: string; detail?: string 
   {
     want: "Scores that compare across series with very different scales, where doubling the error and halving it are equally far from the baseline.",
     decision: "A model's score is −log(MASE ÷ MASE of seasonal naive) on a window. 0 means as good as repeating the last season; higher is better.",
-    detail: "The mean of these scores over sources is the log of the geometric mean of the error ratios, the usual way to average relative errors.",
+    detail: "The mean of these scores over tasks is the log of the geometric mean of the error ratios, the usual way to average relative errors.",
   },
   {
     want: "A model is never judged on data used to build or to pick it.",
@@ -242,8 +242,8 @@ export const MODEL_DECISIONS: { want: string; decision: string; detail?: string 
     detail: "The analysis is repeated with −log 1.5 and −log 4, and failure rates are reported beside the scores.",
   },
   {
-    want: "No search data of any source overlaps the test year of any source, and the test year is after the LLM's training cutoff.",
-    decision: "The sealed year starts on the same date, 1 July 2025, for every source.",
+    want: "No search data of any task overlaps the test year of any task, and the test year is after the LLM's training cutoff.",
+    decision: "The sealed year starts on the same date, 1 July 2025, for every task.",
   },
 ];
 
@@ -258,4 +258,162 @@ export const SOURCES_COMPARATOR: { label: string; href: string; note: string }[]
     href: "https://arxiv.org/abs/2408.08435",
     note: "ADAS, the agent-design search compared above; the closest prior design to L0.",
   },
+];
+
+/** Agentic search systems the study is often compared with: what each searches over, and how this study differs. */
+export const RELATED_SYSTEMS: { name: string; href: string; cite: string; searches: string; judged: string; here: string }[] = [
+  {
+    name: "ADAS",
+    cite: "Hu, Lu and Clune, Automated Design of Agentic Systems, ICLR 2025, arXiv:2408.08435",
+    href: "https://arxiv.org/abs/2408.08435",
+    searches: "A meta agent writes new agent designs in code, guided by an archive of earlier designs and their scores.",
+    judged: "On held-out questions of the benchmark it searched on, and on transfer to other domains and models.",
+    here: "The closest design to L0: a search over agents. Here the agent L0 designs (L1) is itself a search over models.",
+  },
+  {
+    name: "AIDE",
+    cite: "Jiang et al., AIDE: AI-Driven Exploration in the Space of Code, arXiv:2502.13138 (2025)",
+    href: "https://arxiv.org/abs/2502.13138",
+    searches: "A tree search over solution code for one machine-learning task: draft, debug, improve.",
+    judged: "On that task's held-out metric.",
+    here: "Close to what one L1 run does: a search over models for one series.",
+  },
+  {
+    name: "AlphaEvolve, ShinkaEvolve",
+    cite: "Novikov et al., AlphaEvolve, arXiv:2506.13131 (2025); Lange, Imajuku and Cetin, ShinkaEvolve, arXiv:2509.19349 (2025)",
+    href: "https://arxiv.org/abs/2506.13131",
+    searches: "Evolution of programs by an LLM, with an automatic evaluator choosing which programs survive.",
+    judged: "By the evaluator's score on the problem being solved.",
+    here: "One level: they search for a solution. L0 searches for a way of searching for solutions.",
+  },
+];
+
+export const HOW_WE_DIFFER: { title: string; body: string }[] = [
+  {
+    title: "Two levels",
+    body: "L0's output is not a model or a program but a search method (a framework). A framework is judged by how good the models it makes L1 find are, on tasks it was not searched on.",
+  },
+  {
+    title: "A sealed test",
+    body: "The final score comes from tasks the search never used and from a year that starts after the LLM's training cutoff.",
+  },
+  {
+    title: "An equal-budget control, fixed in advance",
+    body: "The headline test is pre-registered: guided search against independent sampling at the same cost, with search without feedback as the mechanism control.",
+  },
+];
+
+/**
+ * The research questions as the plan and methodology define them: question, metric, how it is
+ * measured, how it is read. Wording follows methodology.md B.3 to B.5 and B.7 and plan v3 section 9.
+ */
+export type RQ = { id: string; short: string; question: string; role: string; metrics: string[]; how: string[]; read: string[] };
+
+export const RQS: RQ[] = [
+  {
+    id: "RQ1",
+    short: "Does guided search beat independent sampling?",
+    question: "On tasks the search never used, does the framework guided search elects score higher on the sealed year than the one independent sampling elects, at the same budget?",
+    role: "The one primary test, declared with its direction before the search.",
+    metrics: [
+      "J₀: the framework score J_sel with the sealed year D0 as the scoring window, on the test tasks.",
+      "For each run r and test task g: d(r, g) = J₀ of guided's elected framework − J₀ of independent's. D(g) = the mean over the 8 runs. D̄ = the mean of D(g) over the 15 tasks.",
+    ],
+    how: [
+      "Exact sign-flip test over all 2¹⁵ sign patterns of D(g), one-sided (guided higher), α = 0.05.",
+      "Task bootstrap, 10,000 draws: 95% interval and U, its 95th percentile.",
+      "Two-level bootstrap (runs within each fold, then tasks): a second interval and U_2L.",
+      "The three fold means of D(g).",
+      "Secondary: guided against no feedback, same rules, Holm-adjusted (a family of one).",
+    ],
+    read: [
+      "\"Guided search is more efficient\" only if the sign-flip passes, the two-level interval excludes 0 and all three fold means are positive.",
+      "Otherwise \"no gain of 5% or more\" if U and U_2L are both below δ = log 1.05.",
+      "Otherwise \"unresolved\". In every case the smallest gain the design rules out, e^U − 1 in MASE, is reported.",
+      "With 15 tasks the design detects an effect of about 0.65 standard deviations of D(g) at 80% power; smaller effects stay unresolved.",
+    ],
+  },
+  {
+    id: "RQ4",
+    short: "Feedback, or just more tries?",
+    question: "If guided search beats independent sampling, is it because of the feedback, or because a search that runs for many loops gets more tries?",
+    role: "The mechanism. A plot with one pre-registered contrast, not a family of tests.",
+    metrics: [
+      "L1*(r, t): the framework that would be elected if the run stopped after loop t (top 4 of loops 1..t by J_sel on T_train, then the best on T_eval).",
+      "Its J₀ on the test tasks at t = 1 … 5, averaged over runs, for guided search and for search without feedback.",
+      "Contrast: [guided(5) − guided(1)] − [no feedback(5) − no feedback(1)].",
+    ],
+    how: [
+      "The elections at each point are made by the harness during the search and never shown to an agent.",
+      "Each point's framework is run on the test tasks in the test phase and scored on D0.",
+      "The contrast gets a task-bootstrap 95% interval.",
+    ],
+    read: [
+      "If the two curves rise together, the gain is more tries.",
+      "If guided search pulls away and search without feedback does not, the gain is the feedback.",
+      "If guided search does not beat independent sampling, the curves still show whether feedback did anything.",
+    ],
+  },
+  {
+    id: "RQ2",
+    short: "Does the election pick well?",
+    question: "When the protocol picks a model, and then a framework, does it pick a good one?",
+    role: "A diagnostic: it shows whether RQ1 could be an artifact of the election.",
+    metrics: [
+      "(a) Model election π: the share of the other models a seed built that its picked model beats, on the window after (D1_score then D0). 0.5 is chance, 1 a perfect pick.",
+      "(b) Optimism O: how much the picked model's score drops from D1_score to D0, minus the average drop of the models not picked.",
+      "(c) Election gap G(r) = J_sel(L1*; T_eval) − J₀(L1*; T_test), reported as G(independent) − G(guided).",
+    ],
+    how: ["Means, spreads and task-bootstrap 95% intervals. No p-values."],
+    read: [
+      "A bias is declared only if its interval excludes 0.",
+      "G(independent) − G(guided) centred on 0 means guided search's optimism is only that of picking a maximum, not extra optimism from feedback.",
+    ],
+  },
+  {
+    id: "RQ3",
+    short: "Does the elected framework overfit its tasks?",
+    question: "Does the elected framework score as well on tasks it never saw as on the tasks used to search or to elect it?",
+    role: "A diagnostic: it shows whether RQ1 could be an artifact of the tasks.",
+    metrics: [
+      "Overfit to training tasks: J₀(L1*; T_train) − J₀(L1*; T_test).",
+      "Overfit to election tasks: J₀(L1*; T_eval) − J₀(L1*; T_test).",
+      "Feedback gap at the RQ4 points: J_sel(L1*(r, t); T_train) − J_sel(L1*(r, t); T_eval), read as guided minus no feedback.",
+    ],
+    how: [
+      "L1* is re-run fresh on its fold's training and election tasks in the test phase and scored on D0, so only the role of the task changes.",
+      "Per task, through the fold rotation (each task is training, election and test task once). Task-bootstrap 95% intervals.",
+    ],
+    read: [
+      "Positive overfit means the framework does better on tasks it was chosen on. L1* differs between folds; that is the limit of this diagnostic.",
+      "A feedback gap that grows over loops for guided search and not without feedback is overfitting through the feedback.",
+    ],
+  },
+  {
+    id: "B.7",
+    short: "How much does a naive evaluation overstate?",
+    question: "What would a study without the task and time seals have reported?",
+    role: "Reported with the same prominence whatever RQ1 shows. Measurements, not tests.",
+    metrics: [
+      "From the tasks: the elected framework's score on its election (or training) tasks during the search, minus its sealed score on the test tasks.",
+      "Of the arm gap: the guided − independent gap read on election tasks (the naive gap N(g)) minus the sealed gap D(g).",
+      "From the period: on the test tasks, [J_score − J₀] of the elected framework minus the same difference for gradient boosting.",
+    ],
+    how: ["Averaged over runs per task; task-bootstrap 95% intervals."],
+    read: ["Positive means the unsealed number is higher than the sealed one, by that much."],
+  },
+];
+
+/** Milestones of the search and test phase, Paris time, with the changes made during or after the search. */
+export const RUN_LOG: { when: string; what: string; kind: "event" | "change" | "stop" }[] = [
+  { when: "23 Dec, 21:51", what: "Search starts on the corrected harness, plan v3 hashed (705fe16d…).", kind: "event" },
+  { when: "24 Dec, morning", what: "Server disk full: 21 runs fail and are resumed from their saved state. No result is re-drawn.", kind: "stop" },
+  { when: "24 Dec, 11:56", what: "API billing stop: the search waits; resumed 25 Dec 07:34. Calls that failed were never cached.", kind: "stop" },
+  { when: "25 Dec, 10:21", what: "Search done for all three folds: 72 runs, 1,320 frameworks.", kind: "event" },
+  { when: "25 Dec", what: "D-13: fold 3 is kept, after its cut-off had been passed because of the outages. Decided before any test-phase output.", kind: "change" },
+  { when: "25 Dec, 20:21", what: "D-14: 32 test units hit by a sandbox permission fault were run again. Rule confirmed before the sealed scores: main analysis uses the reruns; a sensitivity counts them as failures.", kind: "change" },
+  { when: "25 Dec, 22:37", what: "Sealed year scored, once, in one batch.", kind: "event" },
+  { when: "25 Dec, 22:49", what: "D-15: the model drift checks ran late; the last one after the sealed batch had started.", kind: "change" },
+  { when: "25 Dec, 23:00", what: "Pre-registered analysis run as hashed.", kind: "event" },
+  { when: "27 Dec", what: "Raw results published, without interpretation.", kind: "event" },
 ];
