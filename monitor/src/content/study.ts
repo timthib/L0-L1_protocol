@@ -234,7 +234,7 @@ export const MODEL_DECISIONS: { want: string; decision: string; detail?: string 
   {
     want: "A score counts only if the model is usable, can be rebuilt, and used no data it should not have.",
     decision: "Three checks before scoring: valid output (the right number of finite values); a rebuild from scratch with the stored seed whose error on D1_sel is within 5% of the original's; and no read beyond the history the model was handed.",
-    detail: "The goal of the rebuild check is stable performance, not identical predictions: models may use randomness by design, and one rule covers every model, so nobody decides case by case which models may vary. Whether predictions are bit-identical is recorded, not required. The 5% tolerance was fixed before the study, with the rule.",
+    detail: "The goal of the rebuild check is stable performance, not identical predictions: models may use randomness by design, and one rule covers every model, so nobody decides case by case which models may vary. Whether predictions are bit-identical is recorded, not required. The check is explained in full below.",
   },
   {
     want: "A broken model counts as a bad result, never as a missing one.",
@@ -307,100 +307,147 @@ export const HOW_WE_DIFFER: { title: string; body: string }[] = [
  * The research questions as the plan and methodology define them: question, metric, how it is
  * measured, how it is read. Wording follows methodology.md B.3 to B.5 and B.7 and plan v3 section 9.
  */
-export type RQ = { id: string; short: string; question: string; role: string; metrics: string[]; how: string[]; read: string[] };
+/**
+ * The questions, in the order of the study's rationale: one claim (is the protocol useful), then how the
+ * protocol behaves. `locked` names the analysis of the hashed plan each one maps to, so a reader can check
+ * it against the hash. `exploratory` lists additions that are not in the locked plan.
+ */
+export type RQ = {
+  id: string;
+  locked: string;
+  short: string;
+  question: string;
+  role: string;
+  note?: string;
+  metrics: string[];
+  how: string[];
+  read: string[];
+  exploratory?: string[];
+};
 
 export const RQS: RQ[] = [
   {
-    id: "RQ1",
-    short: "Does guided search beat independent sampling?",
-    question: "On tasks the search never used, does the framework guided search elects score higher on the sealed year than the one independent sampling elects, at the same budget?",
-    role: "The one primary test, declared with its direction before the search.",
+    id: "Q1",
+    locked: "RQ1, the primary test",
+    short: "Is guided search worth its budget?",
+    question: "On tasks the search never used, does the framework guided search (GS) elects score higher on the sealed year than the one independent sampling (IS) elects at the same spend?",
+    role: "The one claim of the study: a single test, declared with its direction before the search.",
+    note: "Why the comparator is independent sampling and not 0. A search that improves over its loops may only be drawing more: the best of N independent draws gets better as N grows. And 0 is seasonal naive, which the LLM can beat from its first prompt with no search at all. Independent sampling uses the same LLM, starting prompt, election and spend, and lacks only the loop (no history, no scores), so D(g) is what the loop adds. Shared luck cancels too: run r of each arm shares its seeds, each D(g) averages 8 runs, and the sign-flip test asks whether D̄ is larger than random signs would give.",
     metrics: [
-      "J₀: the framework score J_sel with the sealed year D0 as the scoring window, on the test tasks.",
-      "For each run r and test task g: d(r, g) = J₀ of guided's elected framework − J₀ of independent's. D(g) = the mean over the 8 runs. D̄ = the mean of D(g) over the 15 tasks.",
+      "$J_0(i;g)$: the framework score with the sealed year D0 as scoring window, on test task $g$.",
+      "$d(r,g)=J_0(L1^*_{\\mathrm{GS}}(r);g)-J_0(L1^*_{\\mathrm{IS}}(r);g)$, and $D(g)$ its mean over the $R=8$ runs of the fold that tests $g$.",
+      "$\\bar D$ = the mean of $D(g)$ over the 15 test tasks. The search was run three times, once per fold; the task groups rotate, so each task is a test task in exactly one fold: 5 per fold, 15 in all.",
     ],
     how: [
-      "Exact sign-flip test over all 2¹⁵ sign patterns of D(g), one-sided (guided higher), α = 0.05.",
-      "Task bootstrap, 10,000 draws: 95% interval and U, its 95th percentile.",
-      "Two-level bootstrap (runs within each fold, then tasks): a second interval and U_2L.",
-      "The three fold means of D(g).",
-      "Secondary: guided against no feedback, same rules, Holm-adjusted (a family of one).",
+      "Exact sign-flip test over all $2^{15}$ sign patterns of $D(g)$, one-sided (GS higher), $\\alpha=0.05$.",
+      "Task bootstrap, 10,000 draws: 95% interval and $U$, its 95th percentile.",
+      "Two-level bootstrap (runs within each fold, then tasks): a second interval and $U_{2\\mathrm{L}}$.",
+      "The three fold means of $D(g)$.",
     ],
     read: [
       "\"Guided search is more efficient\" only if the sign-flip passes, the two-level interval excludes 0 and all three fold means are positive.",
-      "Otherwise \"no gain of 5% or more\" if U and U_2L are both below δ = log 1.05.",
-      "Otherwise \"unresolved\". In every case the smallest gain the design rules out, e^U − 1 in MASE, is reported.",
+      "Otherwise \"no gain of 5% or more\" if $U$ and $U_{2\\mathrm{L}}$ are both below $\\delta=\\log 1.05$.",
+      "Otherwise \"unresolved\". In every case the smallest gain the design rules out, $e^{U}-1$ in MASE, is reported.",
       "With 15 tasks the design detects an effect of about 0.65 standard deviations of D(g) at 80% power; smaller effects stay unresolved.",
     ],
   },
   {
-    id: "RQ4",
-    short: "Feedback, or just more tries?",
-    question: "If guided search beats independent sampling, is it because of the feedback, or because a search that runs for many loops gets more tries?",
-    role: "The mechanism. A plot with one pre-registered contrast, not a family of tests.",
+    id: "Q2",
+    locked: "Secondary test and the RQ4 contrast",
+    short: "Does the feedback help?",
+    question: "Does guided search beat the same loop with the scores removed (no feedback, NF)?",
+    role: "The mechanism. NF keeps the loop, the history and the number of tries, and removes only the scores.",
+    note: "Equal tries. GS and NF both write n = 4 frameworks in each of I = 5 loops, all run, with no early stop (deviation D-4): 20 per run, 480 per arm. The report is read only by L0, whose tokens are under 1% of a run's spend, so it does not cut GS's tries. Holm: the secondary test is in a family of one. ADAS against GS was planned as its second member and was not run, so the adjustment changes nothing; the primary test stands alone.",
     metrics: [
-      "L1*(r, t): the framework that would be elected if the run stopped after loop t (top 4 of loops 1..t by J_sel on T_train, then the best on T_eval).",
-      "Its J₀ on the test tasks at t = 1 … 5, averaged over runs, for guided search and for search without feedback.",
-      "Contrast: [guided(5) − guided(1)] − [no feedback(5) − no feedback(1)].",
+      "$\\bar D$ with NF in place of IS: $d(r,g)=J_0(L1^*_{\\mathrm{GS}}(r);g)-J_0(L1^*_{\\mathrm{NF}}(r);g)$.",
+      "$C=[\\bar J_0^{\\mathrm{GS}}(5)-\\bar J_0^{\\mathrm{GS}}(1)]-[\\bar J_0^{\\mathrm{NF}}(5)-\\bar J_0^{\\mathrm{NF}}(1)]$, from the curves of Q3.",
+    ],
+    how: [
+      "The test: the same sign-flip, bootstraps and rule as Q1, Holm-adjusted.",
+      "The contrast: per task, then averaged over the 15 test tasks, with a task-bootstrap 95% interval. No p-value.",
+    ],
+    read: [
+      "The test, by the rule of Q1: the scores help, add less than 5%, or unresolved.",
+      "$C$'s interval above 0: the feedback adds to iterating. Containing 0: no separation, read with both curves. Below 0: the feedback misdirects.",
+      "Q1 can hold without Q2 (iterating on one's own frameworks may be what helps), and the reverse.",
+    ],
+  },
+  {
+    id: "Q3",
+    locked: "RQ4 curves",
+    short: "Does searching longer help?",
+    question: "Does the framework a run elects get better as the search runs more loops?",
+    role: "A measurement over loops, for guided search and no feedback.",
+    metrics: [
+      "$L1^*_a(r,t)$: the framework arm $a$ would elect had run $r$ stopped after loop $t$ (top 4 of loops $1\\dots t$ by $J_{\\mathrm{sel}}$ on $T_{\\mathrm{train}}$, then the best on $T_{\\mathrm{eval}}$).",
+      "$\\bar J_0^{a}(t)$: its $J_0$ on the test tasks, mean over runs and tasks, at $t=1,\\dots,5$.",
     ],
     how: [
       "The elections at each point are made by the harness during the search and never shown to an agent.",
       "Each point's framework is run on the test tasks in the test phase and scored on D0.",
-      "The contrast gets a task-bootstrap 95% interval.",
     ],
-    read: [
-      "If the two curves rise together, the gain is more tries.",
-      "If guided search pulls away and search without feedback does not, the gain is the feedback.",
-      "If guided search does not beat independent sampling, the curves still show whether feedback did anything.",
+    read: ["No single point of a curve is read as a finding; the locked reading is the contrast $C$ of Q2."],
+    exploratory: [
+      "Each arm's own rise, $\\bar J_0^{a}(5)-\\bar J_0^{a}(1)$, with an interval. Not in the locked plan; not computed.",
+      "Independent sampling over its draws. It has no loops (it draws batches of 4 until it reaches its paired GS run's spend), and the recorded runs hold no sealed score for what it would elect after each batch, so this curve is not available.",
     ],
   },
   {
-    id: "RQ2",
-    short: "Does the election pick well?",
-    question: "When the protocol picks a model, and then a framework, does it pick a good one?",
-    role: "A diagnostic: it shows whether RQ1 could be an artifact of the election.",
+    id: "Q4",
+    locked: "Reference rows (descriptions)",
+    short: "Are the models strong?",
+    question: "How do the elected frameworks of each arm compare with seasonal naive and with a fixed gradient-boosting model?",
+    role: "Descriptions reported beside the means. No test.",
     metrics: [
-      "(a) Model election π: the share of the other models a seed built that its picked model beats, on the window after (D1_score then D0). 0.5 is chance, 1 a perfect pick.",
-      "(b) Optimism O: how much the picked model's score drops from D1_score to D0, minus the average drop of the models not picked.",
-      "(c) Election gap G(r) = J_sel(L1*; T_eval) − J₀(L1*; T_test), reported as G(independent) − G(guided).",
+      "$\\bar J_0^{a}$: the arm's sealed score, mean over test tasks. 0 is seasonal naive.",
+      "$s(m_{\\mathrm{GBM}};D0)$: one LightGBM pipeline per task, its grid point chosen on D1_eval, refit and scored by the harness like any model.",
+      "The share of the gap to the tree an arm closes, $s(L1^*;D0)/s(m_{\\mathrm{GBM}};D0)$, on tasks where the tree beats naive by 5% in MASE.",
+      "$P$ (last checkpoint only) and the failure share.",
+    ],
+    how: ["Means over runs and tasks, as computed by the pinned analysis."],
+    read: ["0 is as good as seasonal naive; a share of 1 is as good as the tree."],
+    exploratory: ["A test of an arm against a reference. Not in the locked plan; not computed."],
+  },
+  {
+    id: "Q5",
+    locked: "RQ2 and RQ3",
+    short: "Does the election pick well, and how biased is it?",
+    question: "When the protocol picks a model, then a framework, does it pick a good one, and how much better does the pick look than it is?",
+    role: "Diagnostics: they show whether Q1 could be an artifact of the election or of the tasks.",
+    metrics: [
+      "$\\pi$: the share of the other models of an L1 run that its picked model beats, on D1_score and D0 pooled. 0.5 is chance, 1 a perfect pick.",
+      "$O$: how much the picked model's score drops from D1_score to D0, minus the average drop of the models not picked.",
+      "$G(r)=J_{\\mathrm{sel}}(L1^*(r);T_{\\mathrm{eval}})-J_0(L1^*(r);T_{\\mathrm{test}})$, reported as $G_{\\mathrm{IS}}-G_{\\mathrm{GS}}$.",
+      "Overfit: $J_0(L1^*;g)$ with $g$ a training (or election) task of its fold, minus $J_0(L1^*;g)$ with $g$ a test task. Each task takes every role once across the folds, and the elected frameworks are re-run on it in each.",
+      "Feedback gap at the loops of Q3: $J_{\\mathrm{sel}}(L1^*_a(r,t);T_{\\mathrm{train}})-J_{\\mathrm{sel}}(L1^*_a(r,t);T_{\\mathrm{eval}})$.",
     ],
     how: ["Means, spreads and task-bootstrap 95% intervals. No p-values."],
     read: [
-      "A bias is declared only if its interval excludes 0.",
-      "G(independent) − G(guided) centred on 0 means guided search's optimism is only that of picking a maximum, not extra optimism from feedback.",
+      "A bias is declared only if its interval excludes 0. None of these can rescue or overturn Q1.",
+      "$G_{\\mathrm{IS}}-G_{\\mathrm{GS}}$ centred on 0: guided search's optimism is that of picking a maximum, not extra optimism from feedback.",
+      "Positive overfit: the framework does better on tasks it was chosen on. L1* differs between folds, which limits this reading.",
     ],
-  },
-  {
-    id: "RQ3",
-    short: "Does the elected framework overfit its tasks?",
-    question: "Does the elected framework score as well on tasks it never saw as on the tasks used to search or to elect it?",
-    role: "A diagnostic: it shows whether RQ1 could be an artifact of the tasks.",
-    metrics: [
-      "Overfit to training tasks: J₀(L1*; T_train) − J₀(L1*; T_test).",
-      "Overfit to election tasks: J₀(L1*; T_eval) − J₀(L1*; T_test).",
-      "Feedback gap at the RQ4 points: J_sel(L1*(r, t); T_train) − J_sel(L1*(r, t); T_eval), read as guided minus no feedback.",
-    ],
-    how: [
-      "L1* is re-run fresh on its fold's training and election tasks in the test phase and scored on D0, so only the role of the task changes.",
-      "Per task, through the fold rotation (each task is training, election and test task once). Task-bootstrap 95% intervals.",
-    ],
-    read: [
-      "Positive overfit means the framework does better on tasks it was chosen on. L1* differs between folds; that is the limit of this diagnostic.",
-      "A feedback gap that grows over loops for guided search and not without feedback is overfitting through the feedback.",
+    exploratory: [
+      "The elected framework against the three other candidates it was elected against, all scored on D0 on the test tasks. The plan cut this before the hash for cost, and most candidates have no sealed score, so it is not available.",
     ],
   },
   {
     id: "B.7",
-    short: "How much does a naive evaluation overstate?",
-    question: "What would a study without the task and time seals have reported?",
-    role: "Reported with the same prominence whatever RQ1 shows. Measurements, not tests.",
+    locked: "B.7 (2)",
+    short: "How much would an evaluation without the seals have overstated?",
+    question: "Most search papers report the winner's score on the tasks it was chosen on, in a period the LLM may have seen. On the same runs, how far is that number from the sealed one?",
+    role: "Reported with the same prominence whatever Q1 shows. Measurements, not tests.",
+    note: "The two seals. Task seal: the score that counts comes from tasks used neither to search nor to elect (T_test). Time seal: it comes from D0, the year after the LLM's training cutoff; before the cutoff the LLM may have seen the series.",
     metrics: [
-      "From the tasks: the elected framework's score on its election (or training) tasks during the search, minus its sealed score on the test tasks.",
-      "Of the arm gap: the guided − independent gap read on election tasks (the naive gap N(g)) minus the sealed gap D(g).",
-      "From the period: on the test tasks, [J_score − J₀] of the elected framework minus the same difference for gradient boosting.",
+      "From the tasks (task seal removed): $J_{\\mathrm{sel}}(L1^*;T_{\\mathrm{eval}})-J_0(L1^*;g)$, the election score minus the sealed score; the same with the training score.",
+      "Of the gap between arms: $N(g)-D(g)$, the GS − IS gap read on $g$ as an election task, minus the sealed gap. If $N$ is positive and $D$ is not, the seals change the conclusion.",
+      "From the period (time seal removed): $\\Delta_{\\mathrm{time}}=[s_{\\mathrm{score}}-s_0]_{L1^*}-[s_{\\mathrm{score}}-s_0]_{\\mathrm{GBM}}$, on the test tasks.",
     ],
     how: ["Averaged over runs per task; task-bootstrap 95% intervals."],
-    read: ["Positive means the unsealed number is higher than the sealed one, by that much."],
+    read: [
+      "Positive: the unsealed number is higher than the sealed one, by that much.",
+      "$\\Delta_{\\mathrm{time}}$ mixes possible memorisation with any change of regime that affects LLM-built models and the tree differently. On the 6 tasks where the tree shows the failure score, its own change is 0 by construction, so no correction applies there.",
+    ],
   },
 ];
 
@@ -417,3 +464,18 @@ export const RUN_LOG: { when: string; what: string; kind: "event" | "change" | "
   { when: "25 Dec, 23:00", what: "Pre-registered analysis run as hashed.", kind: "event" },
   { when: "27 Dec", what: "Raw results published, without interpretation.", kind: "event" },
 ];
+
+/**
+ * T₁ chosen by L0 for every framework of the final search, by arm (1,320 frameworks), and how each
+ * L1 run of the search ended (training and election tasks, 27,930 runs). From the search records.
+ */
+export const T1_HIST: Record<"l0" | "no_feedback" | "independent", Record<number, number>> = {
+  l0: { 6: 175, 7: 17, 8: 117, 9: 11, 10: 80, 11: 5, 12: 60, 14: 4, 20: 11 },
+  no_feedback: { 6: 143, 7: 24, 8: 116, 9: 13, 10: 87, 11: 5, 12: 60, 13: 4, 14: 14, 15: 3, 16: 6, 17: 1, 18: 2, 20: 2 },
+  independent: { 6: 127, 7: 15, 8: 86, 10: 76, 12: 49, 14: 4, 15: 1, 16: 1, 20: 1 },
+};
+export const L1_STOPS: Record<"l0" | "no_feedback" | "independent", { completed: number; tokens: number; time: number }> = {
+  l0: { completed: 9560, tokens: 813, time: 112 },
+  no_feedback: { completed: 9745, tokens: 770, time: 90 },
+  independent: { completed: 5974, tokens: 702, time: 164 },
+};

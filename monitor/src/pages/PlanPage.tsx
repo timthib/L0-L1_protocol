@@ -131,8 +131,10 @@ export function PlanPage() {
         <header className="section-head">
           <h2>Research questions</h2>
           <p className="section-lede">
-            RQ1 is the one test. RQ4 explains it. RQ2 and RQ3 check whether it could be an artifact of the election or of
-            the tasks. B.7 is reported whatever RQ1 shows.
+            First one claim: is the protocol useful (Q1). Then how the protocol behaves: does the feedback help, does
+            searching longer help, are the models strong, does the election pick well. B.7 is reported whatever Q1 shows.
+            Each question names the analysis of the hashed plan it maps to, so it can be checked against the hash.
+            Anything not in that plan is marked exploratory.
           </p>
         </header>
         <nav className="rq-nav" aria-label="Questions">
@@ -151,7 +153,7 @@ export function PlanPage() {
 
       <section className="section">
         <header className="section-head">
-          <h2>How RQ1 is read</h2>
+          <h2>How Q1 is read (RQ1 in the plan)</h2>
           <p className="section-lede">The decision rule, in the order the plan applies it.</p>
         </header>
         <DecisionRule />

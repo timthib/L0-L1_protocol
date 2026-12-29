@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import katex from "katex";
+import "katex/dist/katex.min.css";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { COLORS, clamp01, easeOutBack, fitPath, glow, solid, span, type FitKey, type Stage } from "./engine";
 import type { BuiltScene, Chapter, Hotspot, Label } from "./ScenePlayer";
@@ -167,8 +169,8 @@ export function buildScoringScene(stage: Stage): BuiltScene {
   root.add(fwA);
 
   // Time line.
-  const T = { fw: [0.3, 2.5], seeds: [5, 7.5], cubes: [10, 15], cp: [18, 26], mean: [29, 32], med: [35, 38.5], jsel: [41.5, 45] };
-  const DUR = 49;
+  const T = { fw: [0.3, 2.5], seeds: [5, 7.5], cubes: [10, 15], cp: [18, 26], mean: [29, 32], med: [35, 38.5], copy: [40.5, 42.2], plus: [43, 43.6], sum: [44.5, 45.2], div: [46.3, 47], jsel: [48.5, 51], formula: [52, 53] };
+  const DUR = 58;
   const chapters: Chapter[] = [
     { t: 0, title: "One framework, five tasks", text: "We want to know how well a framework works across different series, not on one. So it is run on every task of the task set: five tasks, each its own series." },
     { t: 4, title: "Each task, three seeds", text: "One run of an LLM agent is noisy. We want the framework's typical outcome on a task, not one lucky or broken run. So each task gets 3 separate L1 runs that share nothing." },
@@ -176,15 +178,23 @@ export function buildScoringScene(stage: Stage): BuiltScene {
     { t: 16.5, title: "Five checkpoints, best so far", text: "We want to reward a framework that gets good early and stays good, without being fooled by luck. So at rounds 1, 3, 5, 6 and 8 the harness picks the best model so far on D1_sel (gold ring) and scores that pick on D1_score, a window no choice used. No valid model yet: −log 2." },
     { t: 27.5, title: "Mean over checkpoints", text: "We want efficiency throughout the run, so that one lucky last round cannot decide the score. So the five checkpoint scores are averaged: one number per run." },
     { t: 33.5, title: "Median over seeds", text: "We want one lucky or one broken seed not to move the result. So each task keeps the median of its 3 runs." },
-    { t: 40, title: "Mean over tasks: J_sel", text: "We want one number per framework that treats every task alike, on series with very different scales. So the five task scores are averaged. That number is J_sel: L0's feedback, and the score that elects frameworks." },
+    { t: 40, title: "Mean over tasks", text: "We want one number per framework that treats every task alike, on series with very different scales. So the five task medians are added up and divided by five." },
+    { t: 48, title: "J_sel, written out", text: "That number is J_sel: L0's feedback, and the score that elects frameworks. In full: the mean over tasks of the median over seeds of the mean over checkpoints of the score on D1_score." },
   ];
 
+  let layout: "wide" | "narrow" | null = null;
   const labels: Label[] = [];
   const hot: Hotspot[] = [];
   const push = (l: Label) => labels.push(l) - 1;
   push({ anchor: fwA, text: "L1 framework", tone: "fw", show: (t) => span(t, T.fw[1] - 1, T.fw[1]) * (1 - span(t, T.jsel[0] - 0.5, T.jsel[0])) });
   push({ anchor: blocks[0].panel, text: "Task 1", tone: "src", show: (t) => span(t, 2.5, 3.5) * (1 - span(t, 8, 9)) });
-  push({ anchor: blocks[0].seeds[0], text: "Seed 1", tone: "l1", show: (t) => span(t, T.seeds[1] - 0.5, T.seeds[1]) * (1 - span(t, 10, 11)) });
+  // Seed names next to their orange points, task 1, until the rounds fill the row.
+  [0, 1, 2].forEach((s) => {
+    const a = new THREE.Object3D();
+    a.position.set(-0.72, 0.3 - s * ROW, 0.2);
+    blocks[0].g.add(a);
+    push({ anchor: a, text: `Seed ${s + 1}`, tone: "l1", center: true, show: (t) => span(t, T.seeds[0] + 0.6 + s * 0.3, T.seeds[0] + 1.2 + s * 0.3) * (1 - span(t, T.cubes[0] - 0.2, T.cubes[0] + 0.4)) });
+  });
   // Checkpoint values: task 1, seed 1.
   const cpIdx: number[] = [];
   CPS.forEach((_, j) =>
@@ -207,14 +217,46 @@ export function buildScoringScene(stage: Stage): BuiltScene {
     );
     medIdx.push(push({ anchor: b.medA, text: `median ${fmt(D.tasks[k].median)}`, tone: "fw", cls: "num", center: true, show: (t) => span(t, T.med[0] + 0.8 + k * 0.3, T.med[0] + 1.4 + k * 0.3) }));
   });
-  push({ anchor: jA, text: `J_sel = ${fmt(D.jsel)}`, tone: "fw", cls: "big", show: (t) => span(t, T.jsel[1] - 1, T.jsel[1]) });
+
+  // The mean over tasks, written out: the five medians copied below, added, divided by five.
+  // Written with the medians as shown (2 decimals), so the sum and the quotient add up on screen.
+  const med2 = D.tasks.map((t) => Math.round(t.median * 100) / 100);
+  const sum = med2.reduce((a, v) => a + v, 0);
+  const jv = sum / 5;
+  const fmt3 = (v: number) => (v < 0 ? `−${Math.abs(v).toFixed(3)}` : v.toFixed(3));
+  push({ anchor: jA, text: `J_sel = ${fmt3(jv)}`, tone: "fw", cls: "big", show: (t) => span(t, T.jsel[1] - 1, T.jsel[1]) });
+  const chipA = D.tasks.map(() => new THREE.Object3D());
+  chipA.forEach((a) => root.add(a));
+  D.tasks.forEach((_, k) =>
+    push({ anchor: chipA[k], text: k > 0 ? Math.abs(med2[k]).toFixed(2) : fmt(med2[k]), tone: "fw", cls: "num", center: true, show: (t) => span(t, T.copy[0] + k * 0.35, T.copy[0] + 0.3 + k * 0.35) }),
+  );
+  const plusA = [0, 1, 2, 3].map(() => new THREE.Object3D());
+  plusA.forEach((a) => root.add(a));
+  plusA.forEach((a, k) => push({ anchor: a, text: med2[k + 1] < 0 ? "−" : "+", tone: "plain", cls: "op", center: true, show: (t) => span(t, T.plus[0] + k * 0.12, T.plus[0] + 0.3 + k * 0.12) }));
+  const sumA = new THREE.Object3D();
+  const divA = new THREE.Object3D();
+  root.add(sumA, divA);
+  push({ anchor: sumA, text: `= ${fmt(sum)}`, tone: "plain", cls: "num", center: true, show: (t) => span(t, T.sum[0], T.sum[1]) });
+  push({ anchor: divA, text: `÷ 5 = ${fmt3(jv)}`, tone: "fw", cls: "num", center: true, show: (t) => span(t, T.div[0], T.div[1]) });
+  const tex = (wide: boolean) => {
+    const body = String.raw`J_{\mathrm{sel}}(i;T)=\operatorname*{mean}_{\tau\in T}\ \operatorname*{median}_{k\le 3}\ \operatorname*{mean}_{c\le 5}\ s\big(\hat m_c(i,\tau,k);\,D1_{\mathrm{score}}\big)`;
+    const v = fmt3(jv).replace("−", "-");
+    return katex.renderToString(wide ? `${body}=${v}` : String.raw`\begin{aligned}&${body}\\&=${v}\end{aligned}`, { throwOnError: false });
+  };
+  const formA = new THREE.Object3D();
+  root.add(formA);
+  push({ anchor: formA, text: tex(true), html: true, tone: "fw", cls: "formula", center: true, show: (t) => (layout === "wide" ? span(t, T.formula[0], T.formula[1]) : 0) });
+  push({ anchor: formA, text: tex(false), html: true, tone: "fw", cls: "formula", center: true, show: (t) => (layout === "narrow" ? span(t, T.formula[0], T.formula[1]) : 0) });
+  const EQ = {
+    wide: { chips: [-7.6, -5.2, -2.8, -0.4, 2.0].map((x) => [x, -2.25]), sum: [4.4, -2.25], div: [7.4, -2.25], form: [0, -3.3] },
+    narrow: { chips: [-3.0, -1.5, 0, 1.5, 3.0].map((x) => [x, -8.55]), sum: [-1.4, -9.35], div: [1.5, -9.35], form: [0, -10.45] },
+  };
   void cpIdx;
   void seedIdx;
   void medIdx;
 
   hot.push({ object: fw, tone: "fw", title: "The framework being scored", text: "One framework, run on the 5 tasks of its task set. Its score, J_sel, is L0's feedback and elects frameworks." });
 
-  let layout: "wide" | "narrow" | null = null;
   const place = (narrow: boolean) => {
     const B = narrow ? BLOCKS.narrow : BLOCKS.wide;
     blocks.forEach((b, k) => b.g.position.set(B[k][0], B[k][1], 0));
@@ -278,6 +320,19 @@ export function buildScoringScene(stage: Stage): BuiltScene {
       b.link.visible = lk > 0.01;
       (b.link.material as THREE.LineBasicMaterial).opacity = 0.75 * lk;
     });
+    // Equation: chips travel from each task's median to the row below.
+    const E = narrow ? EQ.narrow : EQ.wide;
+    chipA.forEach((a, k) => {
+      const b = blocks[k];
+      const from = new THREE.Vector3(b.g.position.x + b.medA.position.x, b.g.position.y + b.medA.position.y, 0.3);
+      const q = clamp01((t - T.copy[0] - k * 0.35) / 1.1);
+      const e = q * q * (3 - 2 * q);
+      a.position.set(from.x + (E.chips[k][0] - from.x) * e, from.y + (E.chips[k][1] - from.y) * e, 0.3);
+    });
+    plusA.forEach((a, k) => a.position.set((E.chips[k][0] + E.chips[k + 1][0]) / 2, E.chips[k][1], 0.3));
+    sumA.position.set(E.sum[0], E.sum[1], 0.3);
+    divA.position.set(E.div[0], E.div[1], 0.3);
+    formA.position.set(E.form[0], E.form[1], 0.3);
     (fwGlow.material as THREE.SpriteMaterial).opacity = 0.5 + 0.5 * span(t, T.jsel[1] - 1, T.jsel[1]);
     st.camera.fov = 36;
     st.camera.updateProjectionMatrix();
@@ -288,20 +343,24 @@ export function buildScoringScene(stage: Stage): BuiltScene {
 }
 
 const CAM_WIDE: FitKey[] = [
-  { t: 0, at: [0, 1.2, 0], dir: [0, 0.1, 1], w: 20.6, h: 4.7 },
-  { t: 16, at: [0, 1.0, 0], dir: [0, 0.1, 1], w: 20.6, h: 4.7 },
-  { t: 18.5, at: [-8.0, 0.12, 0], dir: [0.02, 0.1, 1], w: 4.6, h: 2.25 },
-  { t: 27.5, at: [-8.0, 0.12, 0], dir: [0.02, 0.1, 1], w: 4.6, h: 2.25 },
-  { t: 29.5, at: [0, 0.9, 0], dir: [0, 0.1, 1], w: 20.6, h: 4.9 },
-  { t: 49, at: [0, 0.9, 0], dir: [0.04, 0.12, 1], w: 20.6, h: 4.9 },
+  { t: 0, at: [0, 1.2, 0], dir: [0, 0, 1], w: 20.6, h: 4.7 },
+  { t: 16, at: [0, 1.0, 0], dir: [0, 0, 1], w: 20.6, h: 4.7 },
+  { t: 18.5, at: [-8.0, 0.12, 0], dir: [0, 0, 1], w: 4.6, h: 2.25 },
+  { t: 27.5, at: [-8.0, 0.12, 0], dir: [0, 0, 1], w: 4.6, h: 2.25 },
+  { t: 29.5, at: [0, 0.9, 0], dir: [0, 0, 1], w: 20.6, h: 4.9 },
+  { t: 40, at: [0, 0.9, 0], dir: [0, 0, 1], w: 20.6, h: 4.9 },
+  { t: 42, at: [0, -0.15, 0], dir: [0, 0, 1], w: 20.6, h: 7.4 },
+  { t: 58, at: [0, -0.15, 0], dir: [0, 0, 1], w: 20.6, h: 7.4 },
 ];
 
 const CAM_NARROW: FitKey[] = [
-  { t: 0, at: [0, -2.35, 0], dir: [0, 0.08, 1], w: 7.6, h: 11.6 },
-  { t: 16, at: [0, -2.35, 0], dir: [0, 0.08, 1], w: 7.6, h: 11.6 },
-  { t: 18.5, at: [-1.75, 0.3, 0], dir: [0.12, 0.1, 1], w: 3.8, h: 3.2 },
-  { t: 27.5, at: [-1.75, 0.3, 0], dir: [0.12, 0.1, 1], w: 3.8, h: 3.2 },
-  { t: 29.5, at: [0, -2.35, 0], dir: [0, 0.08, 1], w: 7.6, h: 11.6 },
-  { t: 49, at: [0, -2.35, 0], dir: [0.03, 0.1, 1], w: 7.6, h: 11.6 },
+  { t: 0, at: [0, -2.35, 0], dir: [0, 0, 1], w: 7.6, h: 11.6 },
+  { t: 16, at: [0, -2.35, 0], dir: [0, 0, 1], w: 7.6, h: 11.6 },
+  { t: 18.5, at: [-1.75, 0.3, 0], dir: [0, 0, 1], w: 3.8, h: 3.2 },
+  { t: 27.5, at: [-1.75, 0.3, 0], dir: [0, 0, 1], w: 3.8, h: 3.2 },
+  { t: 29.5, at: [0, -2.35, 0], dir: [0, 0, 1], w: 7.6, h: 11.6 },
+  { t: 40, at: [0, -2.35, 0], dir: [0, 0, 1], w: 7.6, h: 11.6 },
+  { t: 42, at: [0, -3.8, 0], dir: [0, 0, 1], w: 7.8, h: 15.2 },
+  { t: 58, at: [0, -3.8, 0], dir: [0, 0, 1], w: 7.8, h: 15.2 },
 ];
 
