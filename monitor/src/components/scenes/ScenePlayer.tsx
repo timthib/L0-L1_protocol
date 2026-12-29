@@ -16,6 +16,8 @@ export type Label = {
   cls?: string;
   /** World size (w, h) the tag should cover; the font scales with it. */
   fit?: [number, number];
+  /** text is trusted HTML built by the scene (KaTeX output), not user input. */
+  html?: boolean;
 };
 export type Hotspot = { object: THREE.Object3D; title: string; text: string; tone?: string };
 export type BuiltScene = {
@@ -99,7 +101,8 @@ export function ScenePlayer({ build, title, still, variant, controls, note, aspe
     const tags = built.labels.map((l, li) => {
       const d = document.createElement("span");
       d.className = baseCls[li];
-      d.textContent = l.text;
+      if (l.html) d.innerHTML = l.text;
+      else d.textContent = l.text;
       if (l.hotspot != null) {
         const i = l.hotspot;
         const at = (ev: PointerEvent | MouseEvent) => {

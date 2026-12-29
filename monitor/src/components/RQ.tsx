@@ -1,4 +1,5 @@
 import type { RQ } from "../content/study";
+import { MathText } from "./Math";
 
 /** One research question laid out as question → metric → how it is measured → how it is read. */
 export function RqCard({ rq, compact }: { rq: RQ; compact?: boolean }) {
@@ -10,12 +11,16 @@ export function RqCard({ rq, compact }: { rq: RQ; compact?: boolean }) {
           <h3>{rq.short}</h3>
           <p className="rq-q">{rq.question}</p>
           <p className="rq-role">{rq.role}</p>
+          <p className="rq-locked">In the hashed plan: {rq.locked}</p>
         </div>
       </header>
+      {!compact && rq.note ? <p className="rq-note">{rq.note}</p> : null}
       {compact ? (
         <ul className="rq-metrics">
           {rq.metrics.map((m) => (
-            <li key={m}>{m}</li>
+            <li key={m}>
+                <MathText text={m} />
+              </li>
           ))}
         </ul>
       ) : (
@@ -26,7 +31,9 @@ export function RqCard({ rq, compact }: { rq: RQ; compact?: boolean }) {
           </h4>
           <ul>
             {rq.metrics.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m}>
+                <MathText text={m} />
+              </li>
             ))}
           </ul>
         </section>
@@ -36,7 +43,9 @@ export function RqCard({ rq, compact }: { rq: RQ; compact?: boolean }) {
           </h4>
           <ul>
             {rq.how.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m}>
+                <MathText text={m} />
+              </li>
             ))}
           </ul>
         </section>
@@ -46,12 +55,26 @@ export function RqCard({ rq, compact }: { rq: RQ; compact?: boolean }) {
           </h4>
           <ul>
             {rq.read.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m}>
+                <MathText text={m} />
+              </li>
             ))}
           </ul>
         </section>
       </div>
       )}
+      {rq.exploratory?.length ? (
+        <div className="rq-explore">
+          <h4>Exploratory, not in the locked plan</h4>
+          <ul>
+            {rq.exploratory.map((m) => (
+              <li key={m}>
+                <MathText text={m} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </article>
   );
 }
