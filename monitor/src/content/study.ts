@@ -479,3 +479,37 @@ export const L1_STOPS: Record<"l0" | "no_feedback" | "independent", { completed:
   no_feedback: { completed: 9745, tokens: 770, time: 90 },
   independent: { completed: 5974, tokens: 702, time: 164 },
 };
+
+/** Recent work the Overview page positions the study against. Each paper was opened and read before citing. */
+export const LIT: { head: string; body: string; refs: { id: string; label: string }[] }[] = [
+  {
+    head: "Simple baselines often match LLM search",
+    body: "Independent sampling or greedy controls, at equal cost, matched code evolution in mathematics, agent scaffolds, combinatorial heuristics and ML competitions, and matched agent-harness evolution on Terminal-Bench. On scaffolds, noisy evaluation led search to pick weaker designs, with accuracy dropping by over 10% from validation to test.",
+    refs: [
+      { id: "2602.16805", label: "Gideoni, Risi & Gal 2026" },
+      { id: "2612.04951", label: "Tran & Hamid 2026" },
+      { id: "2607.12227", label: "Wang et al. 2026" },
+    ],
+  },
+  {
+    head: "Budget accounting changes the ranking",
+    body: "Counted in tokens rather than proposals, evolution leads independent sampling by 5% or less on 12 of 15 task-method pairs. Much of the reported advantage comes from how the budget is counted.",
+    refs: [{ id: "2610.23977", label: "Oved et al. 2026" }],
+  },
+  {
+    head: "Feedback sometimes helps, and not always the way assumed",
+    body: "In a pre-registered token-fair study on ALE-Bench, refining one program beat best-of-N, though the lead did not separate on other benchmarks. In pre-registered runs with an arm that hides the scores, inheriting a parent drove most of the progress; feedback mostly sped up the early rounds.",
+    refs: [
+      { id: "2611.40326", label: "Xu et al. 2026" },
+      { id: "2610.41157", label: "Yang & Shi 2026" },
+    ],
+  },
+  {
+    head: "Selecting on a noisy score overstates the winner",
+    body: "In pre-registered self-improvement loops, the final selection score exceeded held-out accuracy by 13 to 20 points with 16 selection items, and by 1 to 5 with 256. For forecasters, leakage across time is a known threat to any evaluation.",
+    refs: [
+      { id: "2610.09239", label: "Hu & Tang 2026" },
+      { id: "2506.00723", label: "Paleka et al. 2026" },
+    ],
+  },
+];

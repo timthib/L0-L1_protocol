@@ -1941,3 +1941,15 @@ table.notation td:first-child { white-space: nowrap; }
 h3.sub { margin: 30px 0 12px; font-size: 20px; }
 .callout-sub { margin: 18px 0 2px; font-size: 17px; }
 ol.argue { margin: 8px 0 14px; padding-left: 22px; display: grid; gap: 8px; color: var(--ink-2); }
+
+/* Overview: positioning against recent work */
+.lit { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
+.lit-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; }
+.lit-item h3 { font-size: 19px; margin-bottom: 8px; }
+.lit-item p { color: var(--ink-2); font-size: 15.5px; }
+.lit-refs { margin-top: 10px; font-size: 14px !important; }
+.lit-sub { font-size: 24px; margin: 40px 0 10px; }
+.lit-intro { color: var(--ink-2); max-width: 760px; margin-bottom: 8px; }
+@media (max-width: 640px) { .lit-item { padding: 16px; } }
+.scene-tag.edge.removed { opacity: 0.25 !important; text-decoration: line-through; }
+.scene-tag.hidden { opacity: 0 !important; pointer-events: none; }

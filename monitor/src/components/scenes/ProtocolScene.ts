@@ -4,9 +4,10 @@ import { COLORS, fitCamera, glow, lerp, solid, type Stage } from "./engine";
 import type { BuiltScene, Hotspot, Label } from "./ScenePlayer";
 
 /**
- * The protocol as a graph, after the study lead's drawing: context -> L0 -> 4 L1 frameworks ->
- * L1 loop on T_train -> eval + checks -> report, back to context while loop < 5; at loop 5 the top
- * 4 go to one L1 loop each on T_eval, the best is L1*, and L1* is tested on T_test. Under the L1
+ * The protocol as a graph, in the spirit of the study lead's drawing, checked against the plan and the code:
+ * context -> L0 -> 4 frameworks -> L1 loop on T_train -> harness scores J_sel -> report back to L0
+ * while t < 5 (GS, NF without scores; IS has no report, only new independent batches until the
+ * paired spend); then hand-over of the top 4, election on T_eval, phi*, sealed test. Under the L1
  * loop: tasks -> seeds -> models -> checks -> report, Kₘₐₓ times. Under eval: checkpoints, best so far,
  * score, J_sel. Hover (tap) a node for its explanation. The arm toggle shows what the other two arms
  * change, with guided search as the reference.
@@ -38,89 +39,93 @@ const NODES: NodeDef[] = [
   {
     id: "l0", label: "L0", tone: "l0", wide: [-8.7, 2], narrow: [-1.7, 12.5], size: [1.5, 1.1],
     title: "L0: a search over frameworks",
-    text: "An LLM agent. Each outer iteration it writes 4 L1 frameworks. In this arm it reads the report on its earlier frameworks, scores included.",
+    text: "An LLM agent. In each of the I = 5 outer iterations it writes n = 4 frameworks. From the second outer iteration on, it also reads the frameworks it wrote before and the report on them.",
     arms: {
-      no_feedback: { state: "changed", label: "L0", title: "L0, without scores", text: "The same agent and prompt. It sees its earlier frameworks but none of their scores." },
-      independent: { state: "changed", label: "LLM", title: "The same LLM, fresh each time", text: "Each framework is drawn from the starting context alone: no history, no scores, no loop." },
+      no_feedback: { state: "changed", label: "L0", title: "L0, without scores", text: "The same agent, prompt and 5 outer iterations. It reads the frameworks it wrote before, but no score and no failure count." },
+      independent: { state: "changed", label: "LLM", title: "The same LLM, fresh each time", text: "No outer loop. Every batch of 4 is written from the starting context alone: no history, no report. The LLM never learns how any draw did." },
     },
   },
   {
-    id: "fw", label: "4 L1\nframeworks", short: "4 L1\nframeworks", tone: "fw", wide: [-6.1, 2], narrow: [-1.7, 11], size: [2.2, 1.1],
-    title: "4 L1 frameworks per outer iteration",
-    text: "Each is code, prompts and a configuration: L1's context, its search method over models, its training method, and Kₘₐₓ, the number of iterations L1 gets (6 to 20).",
-    arms: { independent: { state: "changed", label: "4 frameworks,\ndrawn apart", short: "4 drawn\napart", text: "Four independent draws per batch. Batches continue until this arm has spent what its paired guided run spent, on any one resource." } },
+    id: "fw", label: "4 frameworks φ", short: "4 frameworks φ", tone: "fw", wide: [-6.1, 2], narrow: [-1.7, 11], size: [2.2, 1.1],
+    title: "A framework φ",
+    text: "The instructions L1 works from: a prompts file (L1 reads its first 1,500 characters) and Kₘₐₓ, the number of iterations L1 gets (6 to 20). Its code only starts the L1 loop. It may not name a forecasting method.",
+    arms: { independent: { state: "changed", label: "4 frameworks,\nindependent", short: "4 frameworks,\nindependent", text: "Four independent draws per batch, in the same format." } },
   },
   {
     id: "loop", label: "L1 loop\non T_train", tone: "l1", wide: [-3.0, 2], narrow: [-1.7, 9.5], size: [2.3, 1.1],
     title: "L1 loop on the training tasks",
-    text: "Each framework runs on the 5 training tasks with 3 seeds: 15 separate L1 runs. Each run is an LLM agent that writes a model per iteration, for Kₘₐₓ iterations, inside fixed token, CPU and time caps.",
+    text: "Each framework runs on the 5 training tasks with 3 seeds: 15 separate L1 runs. Each is an LLM agent that writes one model per iteration, for up to Kₘₐₓ iterations, inside fixed token, CPU and time caps. The steps are below.",
   },
   {
-    id: "eval", label: "Eval +\nchecks", tone: "harness", wide: [0.6, 2], narrow: [-1.7, 8], size: [2.1, 1.1],
-    title: "Eval and checks, by the harness",
-    text: "The harness, never an agent, checks every model (valid output, rebuild within 5% on D1_sel, no leakage) and scores each framework: one number, J_sel. The steps are below.",
+    id: "eval", label: "Harness\nscores J_sel", tone: "harness", wide: [0.6, 2], narrow: [-1.7, 8], size: [2.1, 1.1],
+    title: "Scoring, by the harness",
+    text: "The harness, never an agent, picks and checks models at 5 checkpoints and scores each framework with one number, J_sel(φ; T_train). The steps are below.",
   },
   {
-    id: "report", label: "Report", tone: "l0", wide: [3.6, 2], narrow: [-1.7, 6.5], size: [2.1, 1.0],
+    id: "report", label: "Report\nto L0", short: "Report\nto L0", tone: "l0", wide: [-1.2, 4.0], narrow: [-1.7, 6.5], size: [2.1, 1.0],
     title: "Report to L0",
-    text: "Its frameworks, their J_sel, and per framework the share of valid models, the commonest errors and the stop reasons. Training tasks only.",
+    text: "For each framework: J_sel, two gaps between windows, the Kₘₐₓ it ran with, the share of L1 runs that ended with a valid model, the commonest errors and the stop reasons. Training tasks only. Only L0 reads it.",
     arms: {
-      no_feedback: { state: "changed", label: "Report,\nno scores", short: "Report,\nno scores", title: "Report without scores", text: "Only L0's earlier frameworks. Every score, valid-model share and error summary is removed." },
-      independent: { state: "removed", title: "No report", text: "Nothing goes back. Each draw starts from scratch." },
+      no_feedback: { state: "changed", label: "Report,\nno scores", short: "Report,\nno scores", title: "Report without scores", text: "The frameworks and the Kₘₐₓ each ran with. Every score, gap, valid-model share and error count is removed." },
+      independent: { state: "removed", title: "No report", text: "Nothing goes back to the LLM." },
     },
   },
   {
-    id: "select", label: "Select\ntop 4", tone: "harness", wide: [6.6, 2], narrow: [-1.7, 5], size: [2.1, 1.1],
-    title: "Hand-over: the top 4",
-    text: "After 5 outer iterations (20 frameworks), the 4 with the best J_sel on the training tasks, over all outer iterations. The same rule in every arm.",
-    arms: { independent: { state: "same", text: "The 4 best by J_sel on the training tasks, among every batch it drew. The same rule as the other arms." } },
+    id: "select", label: "Hand over\ntop 4", tone: "harness", wide: [4.45, 2], narrow: [-1.7, 5], size: [2.1, 1.1],
+    title: "Hand-over: the top 4, E_r",
+    text: "After the 5th outer iteration, the 4 frameworks of the run with the best J_sel on the training tasks, out of all 20. The same rule in every arm.",
+    arms: { independent: { state: "same", text: "Once the spend is reached, the 4 with the best J_sel on the training tasks, out of every draw (4 to 32 per run). The same rule as the other arms." } },
   },
   {
-    id: "teval", label: "1 L1 loop each\non T_eval", short: "L1 loop\non T_eval", tone: "l1", wide: [6.6, -0.4], narrow: [-1.7, 3.5], size: [2.8, 1.1],
+    id: "teval", label: "Election\non T_eval", short: "Election\non T_eval", tone: "l1", wide: [7.35, 2], narrow: [-1.7, 3.5], size: [2.4, 1.1],
     title: "Election on T_eval",
-    text: "The 4 run in full, frozen, on the 5 election tasks with 3 seeds, and are scored the same way. No agent sees these scores.",
+    text: "The 4, frozen, run in full on the 5 election tasks with 3 seeds and are scored the same way. The best by J_sel(φ; T_eval) is elected. No agent sees these scores. For the curve over outer iterations, the top 4 after outer iterations 1 to 4 are elected the same way, at the end of the run.",
+    arms: { independent: { state: "same", text: "The 4, frozen, run in full on the 5 election tasks with 3 seeds and are scored the same way. The best by J_sel(φ; T_eval) is elected. No outer iterations, so no curve." } },
   },
   {
-    id: "star", label: "L1*", tone: "fw", wide: [9.4, -0.4], narrow: [-1.7, 2], size: [1.5, 1.0],
-    title: "L1*: the elected framework",
-    text: "The one of the 4 with the best J_sel on the election tasks. This is what the protocol would hand to a researcher.",
+    id: "star", label: "φ*", tone: "fw", wide: [9.85, 2], narrow: [-1.7, 2], size: [1.5, 1.0],
+    title: "φ*: the elected framework",
+    text: "The one of the 4 with the best J_sel on the election tasks: what the run hands to a researcher.",
   },
   {
-    id: "test", label: "Test on T_test\nsealed year D0", short: "Test on T_test\nsealed D0", tone: "test", wide: [12.2, -0.4], narrow: [-1.7, 0.4], size: [2.9, 1.1],
+    id: "test", label: "Test on T_test\nsealed year D0", short: "Test on T_test\nsealed D0", tone: "test", wide: [12.5, 2], narrow: [-1.7, 0.4], size: [2.9, 1.1],
     title: "The sealed test",
-    text: "L1* runs fresh on 5 test tasks the search never saw, and its models are scored once on the sealed year (1 Jul 2025 to 30 Jun 2026). That score is J₀: how good the whole process really is.",
+    text: "φ* runs again, fresh, on the 5 test tasks the search never saw, with the run's 3 seeds. The same checkpoints pick models on D1_sel; the picked models are scored on the sealed year D0 (1 Jul 2025 to 30 Jun 2026). Aggregated like J_sel, that gives J₀.",
   },
   // Inside the L1 loop.
   {
     id: "tasks", label: "5 tasks", tone: "plain", wide: [-4.6, -0.1], narrow: [2.3, 11.2], size: [2.1, 0.85],
-    title: "5 training tasks", text: "One real series each, from independent public sources. The same 5 for every framework of the run.",
+    title: "5 training tasks", text: "One series each, from independent public sources. The same 5 for every framework of the run.",
   },
   {
     id: "seeds", label: "× 3 seeds", tone: "l1", wide: [-4.6, -1.4], narrow: [2.3, 10.1], size: [2.1, 0.85],
-    title: "3 seeds per task", text: "Three separate L1 runs per task. They share nothing, so the spread between them measures the luck of one run.",
+    title: "3 seeds per task", text: "Three separate L1 runs per task. They share nothing, so the spread between them measures the luck of one run. The three arms use the same seeds.",
   },
   {
-    id: "model", label: "Model m_t\ntrained on D1_train", short: "Model m_t\non D1_train", tone: "model", wide: [-4.6, -2.8], narrow: [2.3, 8.9], size: [2.6, 1.05],
-    title: "A model per iteration", text: "Plain fit and predict code that L1 writes in iteration t, trained on the D1_train window (the first 50% of the series' history).",
+    id: "model", label: "L1 writes μ_j\nfit + predict", short: "L1 writes μ_j", tone: "model", wide: [-4.6, -2.8], narrow: [2.3, 8.9], size: [2.6, 1.05],
+    title: "Iteration j: L1 writes a model μ_j",
+    text: "L1 writes fit and predict code from the framework's prompts file. It never sees the raw series and never sees a score. Two tries per iteration.",
   },
   {
-    id: "check", label: "Eval + checks\non D1_eval", short: "Checks\non D1_eval", tone: "harness", wide: [-1.6, -2.8], narrow: [2.3, 7.6], size: [2.3, 1.05],
-    title: "Checked by the harness", text: "The model is fitted and predicts on D1_eval (the next 20%), within 60 s on 2 cores. Errors and scores go into L1's report.",
+    id: "check", label: "Check on\nD1_eval", short: "Check on\nD1_eval", tone: "harness", wide: [-1.6, -2.8], narrow: [2.3, 7.6], size: [2.3, 1.05],
+    title: "Check on D1_eval",
+    text: "The harness fits the model on D1_train (the first 50% of the past) and predicts every origin of D1_eval (the next 20%), within 60 s on 2 cores. Valid output passes.",
   },
   {
-    id: "l1report", label: "Report\nto L1", tone: "l1", wide: [-1.6, -1.4], narrow: [2.3, 6.4], size: [2.1, 0.95],
-    title: "Report to L1", text: "How the model did. L1 reads it and writes the next model: each iteration is built on the previous one. This repeats Kₘₐₓ times.",
+    id: "l1report", label: "Pass / fail\nto L1", tone: "l1", wide: [-1.6, -1.4], narrow: [2.3, 6.4], size: [2.1, 0.95],
+    title: "Pass or fail, back to L1",
+    text: "L1 learns only whether the check passed and, if not, the type of error. Never a score. Its next iteration continues the same conversation, so it builds on what it wrote.",
   },
-  // Inside eval.
+  // Inside the harness scoring.
   {
-    id: "ckpt", label: "5 checkpoints:\nbest so far on D1_sel", short: "5 checkpoints\nbest on D1_sel", tone: "harness", wide: [2.6, -0.1], narrow: [2.3, 4.8], size: [4.0, 1.05],
+    id: "ckpt", label: "5 checkpoints: best\nso far on D1_sel", short: "5 checkpoints\nbest on D1_sel", tone: "harness", wide: [2.6, -0.1], narrow: [2.3, 4.8], size: [4.0, 1.05],
     title: "Best so far at 5 checkpoints",
-    text: "At iterations 1, Kₘₐₓ and 3 evenly between, the harness takes every model the seed has built so far and picks the best on D1_sel (the next 15%).",
+    text: "With K iterations completed, the checkpoints are iteration 1, iteration K and 3 evenly between (every iteration if K < 5). At each, the harness takes every model built so far and picks the best on D1_sel (the next 15%).",
   },
   {
-    id: "score", label: "Score it\non D1_score", tone: "harness", wide: [2.6, -1.45], narrow: [2.3, 3.6], size: [4.0, 0.95],
-    title: "Scored on a window nobody chose on",
-    text: "The picked model is scored on D1_score (the last 15%), a window no agent and no choice ever used. A failure scores −log 2.",
+    id: "score", label: "Checks, then score\non D1_score", short: "Checks, score\non D1_score", tone: "harness", wide: [2.6, -1.45], narrow: [2.3, 3.6], size: [4.0, 0.95],
+    title: "Checked, then scored on a window nobody chose on",
+    text: "The picked model must give valid output, rebuild within 5% of its D1_sel error, and read no data beyond its history. Then it is scored on D1_score (the last 15%), a window no agent and no choice used. A failure scores −log 2.",
   },
   {
     id: "jsel", label: "J_sel = mean over tasks\nmedian over seeds\nmean over checkpoints", short: "J_sel\ntasks·seeds·checkpoints", tone: "fw", wide: [2.6, -2.95], narrow: [2.3, 2.2], size: [4.0, 1.4],
@@ -128,28 +133,48 @@ const NODES: NodeDef[] = [
     text: "Average the 5 checkpoints of a seed, take the median of the 3 seeds of a task, then the mean over the 5 tasks. The section below builds it step by step.",
   },
   {
-    id: "mscore", label: "Model score\ns = −log(MASE / MASE naive)", short: "s = −log(MASE /\nMASE naive)", tone: "model", wide: [7.4, -2.95], narrow: [2.3, 0.5], size: [4.0, 1.05],
+    id: "mscore", label: "Model score\ns = −log(MASE / MASE naive)", short: "s = −log(MASE /\nMASE naive)", tone: "model", wide: [7.6, -1.45], narrow: [2.3, 0.5], size: [3.9, 1.05],
     title: "Model score",
     text: "MASE is the mean absolute error, scaled. 0 means as good as seasonal naive, positive means better. A model that fails scores −log 2, as if its error were twice the naive one.",
   },
 ];
 
-type EdgeDef = { a: string; b: string; label?: string; lo?: { wide: [number, number]; narrow: [number, number] }; armLabel?: Partial<Record<Arm, string>>; bend?: number; kind?: "main" | "inner" | "loop"; arms?: Partial<Record<Arm, State>>; via?: (n: Record<string, THREE.Vector3>, narrow: boolean) => THREE.Vector3[] };
+type EdgeDef = { a: string; b: string; label?: string; short?: string; lo?: { wide: [number, number]; narrow: [number, number] }; armLabel?: Partial<Record<Arm, string>>; bend?: number; kind?: "main" | "inner" | "loop"; arms?: Partial<Record<Arm, EdgeState>>; via?: (n: Record<string, THREE.Vector3>, narrow: boolean) => THREE.Vector3[] };
+type EdgeState = State | "hidden";
 
 const EDGES: EdgeDef[] = [
   { a: "ctx", b: "l0" },
   { a: "l0", b: "fw" },
   { a: "fw", b: "loop" },
   { a: "loop", b: "eval" },
-  { a: "eval", b: "report", arms: { independent: "removed" } },
   {
-    a: "report", b: "ctx", kind: "loop", label: "if t < 5", arms: { independent: "changed" }, armLabel: { independent: "next batch, until equal spend" }, lo: { wide: [0, 0.3], narrow: [0.3, 0] },
+    a: "eval", b: "report", arms: { independent: "removed" },
     via: (n, narrow) =>
       narrow
-        ? [n.report.clone().add(new THREE.Vector3(-1.1, 0, 0)), new THREE.Vector3(-3.55, n.report.y, 0), new THREE.Vector3(-3.55, n.ctx.y, 0), n.ctx.clone().add(new THREE.Vector3(-1.15, 0, 0))]
-        : [n.report.clone().add(new THREE.Vector3(0, 0.55, 0)), new THREE.Vector3(n.report.x, 4.3, 0), new THREE.Vector3(n.ctx.x, 4.3, 0), n.ctx.clone().add(new THREE.Vector3(0, 0.6, 0))],
+        ? [n.eval.clone().add(new THREE.Vector3(0, -0.6, 0)), n.report.clone().add(new THREE.Vector3(0, 0.55, 0))]
+        : [n.eval.clone().add(new THREE.Vector3(0, 0.6, 0)), new THREE.Vector3(n.eval.x, n.report.y, 0), n.report.clone().add(new THREE.Vector3(1.1, 0, 0))],
   },
-  { a: "report", b: "select", label: "if t = 5", arms: { independent: "changed" }, armLabel: { independent: "at equal spend" }, lo: { wide: [0, 0.42], narrow: [0.95, 0] } },
+  {
+    a: "report", b: "l0", kind: "loop", label: "next outer iteration, while t < 5", short: "t < 5", arms: { independent: "removed" }, lo: { wide: [0, 0.3], narrow: [0.15, 0] },
+    via: (n, narrow) =>
+      narrow
+        ? [n.report.clone().add(new THREE.Vector3(-1.1, 0, 0)), new THREE.Vector3(-3.55, n.report.y, 0), new THREE.Vector3(-3.55, n.l0.y, 0), n.l0.clone().add(new THREE.Vector3(-0.8, 0, 0))]
+        : [n.report.clone().add(new THREE.Vector3(-1.1, 0, 0)), new THREE.Vector3(n.l0.x, n.report.y, 0), n.l0.clone().add(new THREE.Vector3(0, 0.6, 0))],
+  },
+  {
+    a: "eval", b: "l0", kind: "loop", label: "draw 4 more until the paired GS spend; nothing passed back", short: "4 more", arms: { l0: "hidden", no_feedback: "hidden", independent: "changed" }, lo: { wide: [0, -0.3], narrow: [0.15, 0] },
+    via: (n, narrow) =>
+      narrow
+        ? [n.eval.clone().add(new THREE.Vector3(-1.1, 0, 0)), new THREE.Vector3(-3.25, n.eval.y, 0), new THREE.Vector3(-3.25, n.l0.y - 0.3, 0), n.l0.clone().add(new THREE.Vector3(-0.8, -0.3, 0))]
+        : [n.eval.clone().add(new THREE.Vector3(-0.35, 0.6, 0)), new THREE.Vector3(n.eval.x - 0.35, 3.3, 0), new THREE.Vector3(n.l0.x + 0.35, 3.3, 0), n.l0.clone().add(new THREE.Vector3(0.35, 0.6, 0))],
+  },
+  {
+    a: "eval", b: "select", label: "after t = 5", short: "t = 5", arms: { independent: "changed" }, armLabel: { independent: "spend reached" }, lo: { wide: [0, 0.32], narrow: [0.55, 0] },
+    via: (n, narrow) =>
+      narrow
+        ? [n.eval.clone().add(new THREE.Vector3(1.1, 0, 0)), new THREE.Vector3(-0.25, n.eval.y, 0), new THREE.Vector3(-0.25, n.select.y, 0), n.select.clone().add(new THREE.Vector3(1.1, 0, 0))]
+        : [n.eval.clone().add(new THREE.Vector3(1.11, 0, 0)), n.select.clone().add(new THREE.Vector3(-1.11, 0, 0))],
+  },
   { a: "select", b: "teval" },
   { a: "teval", b: "star" },
   { a: "star", b: "test" },
@@ -159,16 +184,22 @@ const EDGES: EdgeDef[] = [
   { a: "model", b: "check", kind: "inner" },
   { a: "check", b: "l1report", kind: "inner" },
   {
-    a: "l1report", b: "model", kind: "loop", label: "× Kₘₐₓ", lo: { wide: [-0.45, 0], narrow: [-0.05, 0] },
+    a: "l1report", b: "model", kind: "loop", label: "j + 1 ≤ Kₘₐₓ", short: "j + 1", lo: { wide: [-0.55, 0], narrow: [-0.05, 0] },
     via: (n, narrow) =>
       narrow
-        ? [n.l1report.clone().add(new THREE.Vector3(1.1, 0, 0)), new THREE.Vector3(3.95, n.l1report.y, 0), new THREE.Vector3(3.95, n.model.y, 0), n.model.clone().add(new THREE.Vector3(1.25, 0, 0))]
-        : [n.l1report.clone().add(new THREE.Vector3(-1.1, 0, 0)), new THREE.Vector3(-3.1, n.l1report.y, 0), new THREE.Vector3(-3.1, n.model.y, 0), n.model.clone().add(new THREE.Vector3(1.25, 0, 0))],
+        ? [n.l1report.clone().add(new THREE.Vector3(1.1, 0, 0)), new THREE.Vector3(3.95, n.l1report.y, 0), new THREE.Vector3(3.95, n.model.y, 0), n.model.clone().add(new THREE.Vector3(1.35, 0, 0))]
+        : [n.l1report.clone().add(new THREE.Vector3(-1.1, 0, 0)), new THREE.Vector3(-3.1, n.l1report.y, 0), new THREE.Vector3(-3.1, n.model.y, 0), n.model.clone().add(new THREE.Vector3(1.35, 0, 0))],
   },
   { a: "eval", b: "ckpt", kind: "inner" },
   { a: "ckpt", b: "score", kind: "inner" },
   { a: "score", b: "jsel", kind: "inner" },
-  { a: "mscore", b: "jsel", kind: "inner" },
+  {
+    a: "mscore", b: "score", kind: "inner",
+    via: (n, narrow) =>
+      narrow
+        ? [n.mscore.clone().add(new THREE.Vector3(1.98, 0, 0)), new THREE.Vector3(4.42, n.mscore.y, 0), new THREE.Vector3(4.42, n.score.y, 0), n.score.clone().add(new THREE.Vector3(2.06, 0, 0))]
+        : [n.mscore.clone().add(new THREE.Vector3(-2.01, 0, 0)), n.score.clone().add(new THREE.Vector3(2.06, 0, 0))],
+  },
 ];
 
 const TONE_COLOR: Record<Tone, number> = {
@@ -324,7 +355,7 @@ export function buildProtocolScene(stage: Stage): BuiltScene {
     const st = NODES.find((n) => n.id === id)?.arms?.[arm]?.state ?? "same";
     return st === "removed" ? 0.12 : 1;
   };
-  const edgeTarget = (e: EdgeDef) => (e.arms?.[arm] === "removed" ? 0.06 : 1);
+  const edgeTarget = (e: EdgeDef) => (e.arms?.[arm] === "hidden" ? 0 : e.arms?.[arm] === "removed" ? 0.06 : 1);
   let anim = 0;
 
   const setVariant = (v: string) => {
@@ -379,7 +410,7 @@ export function buildProtocolScene(stage: Stage): BuiltScene {
     st.camera.fov = 30;
     st.camera.updateProjectionMatrix();
     if (narrow) fitCamera(st.camera, new THREE.Vector3(0.2, 7.2, 0), 8.6, 15.2, new THREE.Vector3(0.03, -0.05, 1), 1.0);
-    else fitCamera(st.camera, new THREE.Vector3(0.75, 0.45, 0), 27.8, 8.8, new THREE.Vector3(0.04, -0.06, 1), 1.0);
+    else fitCamera(st.camera, new THREE.Vector3(0.8, 0.45, 0), 28.2, 8.8, new THREE.Vector3(0.04, -0.06, 1), 1.0);
   };
 
   return {
@@ -395,7 +426,7 @@ export function buildProtocolScene(stage: Stage): BuiltScene {
       if (!n) {
         const ei = Object.keys(edgeLabelIdx).find((k) => edgeLabelIdx[Number(k)] === i);
         const e = ei != null ? EDGES[Number(ei)] : undefined;
-        return e ? (e.armLabel?.[arm] ?? e.label ?? null) : null;
+        return e ? (narrowNow ? e.armLabel?.[arm] ?? e.short ?? e.label ?? null : e.armLabel?.[arm] ?? e.label ?? null) : null;
       }
       const o = n.arms?.[arm];
       const base = narrowNow ? (o?.short ?? n.short ?? o?.label ?? n.label) : (o?.label ?? n.label);
@@ -405,6 +436,7 @@ export function buildProtocolScene(stage: Stage): BuiltScene {
       if (i >= NODES.length) {
         const ei = Object.keys(edgeLabelIdx).find((k) => edgeLabelIdx[Number(k)] === i);
         const e = ei != null ? EDGES[Number(ei)] : undefined;
+        if (e && e.arms?.[arm] === "hidden") return "hidden";
         if (e && e.arms?.[arm] === "removed") return "removed";
         return "";
       }

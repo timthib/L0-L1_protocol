@@ -9,9 +9,9 @@ const ARM_LABEL: Record<Arm, string> = {
 };
 
 const ARM_NOTE: Record<Arm, string> = {
-  l0: "The method under test. Switch arms to see what each control changes: changed steps glow, removed steps fade.",
-  no_feedback: "Only the report changes: L0 still sees what it wrote before, but not how it scored. If guided search improves over outer iterations and this arm does not, the feedback is what helps, not the extra tries.",
-  independent: "No feedback loop: each framework is a fresh draw. It spends the same budget as its paired guided run. Any search method has to beat this to be worth its loop. The harness still scores every draw, only to pick the 4 handed over.",
+  l0: "The method under test: 5 outer iterations of 4 frameworks, each written after reading the report on the earlier ones. Switch arms to see what each control changes: changed steps glow, removed steps fade.",
+  no_feedback: "Only the report changes: L0 still sees the frameworks it wrote before, but no score. Same 5 outer iterations, same 20 frameworks. If guided search beats this arm, the scores are what helps, not the iterating.",
+  independent: "No outer loop and no report: every batch of 4 is drawn from the starting context alone. Batches continue until the run has spent what its paired guided run spent on tokens or CPU, whichever comes first (4 to 32 frameworks per run). The harness still scores every draw, only to pick the 4 handed over.",
 };
 
 export default function ProtocolGraph3D() {
@@ -21,7 +21,7 @@ export default function ProtocolGraph3D() {
       build={buildProtocolScene}
       still
       variant={arm}
-      title="The protocol as a graph: context, L0, four L1 frameworks, the L1 loop on training tasks, evaluation, report, election on T_eval, and the sealed test"
+      title="The protocol as a graph: context, L0, four frameworks, the L1 loop on the training tasks, scoring by the harness, report to L0, hand-over, election on T_eval, and the sealed test"
       aspect={{ wide: "2.7 / 1", narrow: "0.56 / 1" }}
       controls={
         <>
